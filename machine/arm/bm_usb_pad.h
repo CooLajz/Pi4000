@@ -18,11 +18,20 @@ struct usb_pad {
     enum pad_kind kind;
     int slot, port, present;
     int led_pending;
+    const struct frf_hid_map *use;   /* PAD_HID: its map, or twin_map */
+    int twin;                    /* 1: the second socket of the adapter in the other place */
     uint32_t id;                 /* vendor << 16 | product (bm_xhci.c) */
     uint32_t buttons;
     uint16_t joy;
 };
 static struct usb_pad pads[2];
+/* v1.70: adapters with two sockets give both controllers in one interface,
+   told apart by the report ID. The second one takes the other place here
+   (and with it the other Amiga port) at its first button or direction: an
+   empty socket sends too, and must not keep a real controller out. */
+static struct frf_hid_map twin_map;
+static struct usb_pad *twin_pad;             /* the adapter, NULL: none */
+static uint8_t twin_id;
 static unsigned pad_count;
 
 /* Existing weak F11 hook. */
@@ -102,8 +111,21 @@ static struct usb_pad *pad_probe(int slot, enum pad_kind kind, unsigned mps,
     if (kind == PAD_HID) {
         /* One complete input state per report. Split reports require
            separate state per ID and are deliberately left unclaimed. */
-        if (!frf_hid_gamepad_parse(&p->map, desc, len) || p->map.has_ids ||
-            p->map.report_bits[0] > mps * 8) return 0;
+        if (!frf_hid_gamepad_parse(&p->map, desc, len)) return 0;
+        p->use = &p->map;
+        if (p->map.has_ids) {        /* v1.70: fine when one ID holds the whole controller */
+            static struct frf_hid_map all;
+            uint8_t id[2];
+            all = p->map;
+            unsigned n = frf_hid_gamepad_full_ids(&all, id);
+            if (!n || all.report_bits[id[0]] + 8u > mps * 8) return 0;
+            frf_hid_gamepad_only(&p->map, &all, id[0]);
+            if (n == 2 && !twin_pad && all.report_bits[id[1]] + 8u <= mps * 8) {
+                frf_hid_gamepad_only(&twin_map, &all, id[1]);
+                twin_id = id[1];
+                twin_pad = p;
+            }
+        } else if (p->map.report_bits[0] > mps * 8) return 0;
     }
     p->slot = slot;
     p->kind = kind;
@@ -185,15 +207,36 @@ static void pad_x360_decode(struct usb_pad *p, const uint8_t *d)
         ((d[4] >= 128) << 11) | ((d[5] >= 128) << 12);
 }
 
+/* a report of the adapter's second socket: whose it is, NULL while nobody is there */
+static struct usb_pad *twin_second(struct usb_pad *p, const uint8_t *d, unsigned len)
+{
+    struct usb_pad *q = p == pads ? &pads[1] : &pads[0];
+    if (q->twin) return q;
+    uint16_t joy; int fire; uint32_t b = 0, mask = 0;
+    if (!frf_hid_gamepad_decode(&twin_map, d, len, &joy, &fire)) return 0;
+    frf_hid_gamepad_decode_buttons(&twin_map, d, len, &b, &mask);
+    if (q->slot || !(joy | (b & mask))) return 0;
+    memset(q, 0, sizeof *q);
+    q->port = -1;
+    q->slot = p->slot;
+    q->kind = PAD_HID;
+    q->use = &twin_map;
+    q->twin = 1;
+    q->id = p->id;
+    pad_presence(q, 1);
+    return q;
+}
+
 static void pad_report(struct usb_pad *p, const uint8_t *d, unsigned len)
 {
+    if (p == twin_pad && len && d[0] == twin_id && !(p = twin_second(p, d, len))) return;
     uint32_t old_buttons = p->buttons;
     uint16_t old_joy = p->joy;
     if (p->kind == PAD_HID) {
         int fire;
         uint32_t buttons, mask;
-        if (!frf_hid_gamepad_decode(&p->map, d, len, &p->joy, &fire)) return;
-        if (frf_hid_gamepad_decode_buttons(&p->map, d, len, &buttons, &mask))
+        if (!frf_hid_gamepad_decode(p->use, d, len, &p->joy, &fire)) return;
+        if (frf_hid_gamepad_decode_buttons(p->use, d, len, &buttons, &mask))
             p->buttons = buttons & mask;
         else p->buttons = fire ? 1u : 0u;
     } else {
@@ -219,6 +262,12 @@ static void pad_release(struct usb_pad *p)
 
 static void pad_remove(struct usb_pad *p)
 {
+    if (p == twin_pad) {                     /* both sockets go with the adapter */
+        struct usb_pad *q = p == pads ? &pads[1] : &pads[0];
+        twin_pad = 0;
+        if (q->twin) { pad_presence(q, 0); q->twin = 0; q->slot = 0; }
+        frf_hid_gamepad_forget(&twin_map);
+    }
     pad_presence(p, 0);
     if (p->kind == PAD_HID) frf_hid_gamepad_forget(&p->map);
     p->slot = 0;

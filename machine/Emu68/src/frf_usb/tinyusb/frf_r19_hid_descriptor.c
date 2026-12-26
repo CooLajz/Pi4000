@@ -188,6 +188,31 @@ unsigned frf_hid_gamepad_report_capabilities(const struct frf_hid_map *m,uint8_t
   }
   return flags;
 }
+unsigned frf_hid_gamepad_full_ids(const struct frf_hid_map *m,uint8_t id[2])
+{
+  unsigned n=0;
+  id[0]=id[1]=0;
+  if(!m || !m->valid || !m->has_ids)return 0;
+  for(unsigned r=1;r<FRF_HID_REPORTS && n<2u;++r)
+    if(m->report_bits[r] && frf_hid_gamepad_report_capabilities(m,(uint8_t)r)==3u)id[n++]=(uint8_t)r;
+  return n;
+}
+void frf_hid_gamepad_only(struct frf_hid_map *out,const struct frf_hid_map *in,uint8_t id)
+{
+  int x=0,y=0;
+  memset(out,0,sizeof(*out));
+  for(unsigned i=0;i<in->count;++i)
+    if(in->field[i].report_id==id){x|=in->field[i].kind==AXIS_X;y|=in->field[i].kind==AXIS_Y;}
+  for(unsigned i=0;i<in->count;++i) {
+    const struct frf_hid_field *f=&in->field[i];
+    if(f->report_id!=id)continue;
+    if(x && y && (f->kind==AXIS_DX || f->kind==AXIS_DY))continue;   /* the right stick, or a trigger */
+    out->field[out->count++]=*f;
+  }
+  out->has_ids=1;out->first_id=id;out->report_bits[id]=in->report_bits[id];
+  out->valid=out->count>0;
+  cal_forget(out);
+}
 static uint32_t extract_bits(const uint8_t *p,uint16_t len,unsigned bit,
                              unsigned width) {
   if(width==0 || width>32 || bit+width>(unsigned)len*8u)return 0u;

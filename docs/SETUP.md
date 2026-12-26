@@ -244,6 +244,17 @@ own, by default the controller's buttons 3 (green), 4 (yellow), 5 and 6
 or the menu button stays that; the row then says "in use". Off by default.
 In Amiga port 1 it is there while a controller is used, not the mouse.
 
+With the CD32 pad on, **L2 and R2** are also keys of the Amiga (v1.70): raw
+keys $5A and $5B, for programs that ask for them. Their two rows are below
+Play/Pause.
+
+**Controller setup** (v1.70, all models): every controller numbers its buttons
+in its own way. In **F11 → Controller setup** you can say which one is L1, R1,
+L2 and so on. Press a button on the controller first, choose **Assign all** and
+press what the menu asks for; Enter on the keyboard means "it has none", Esc
+stops. Each row can also be set alone, and **Remove setup** goes back. Then
+**Save**. The setup belongs to the controller type; up to four are kept.
+
 The three devices tested on a Pi 400 were a Microsoft receiver with an
 Xbox 360 wireless controller, an Arduino adapter using wired Xbox 360
 input and an Arduino HID joystick (`2341:8036`). Each was tested separately.

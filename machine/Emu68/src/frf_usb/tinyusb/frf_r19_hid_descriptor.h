@@ -22,6 +22,11 @@ int frf_hid_gamepad_decode_buttons(const struct frf_hid_map*,const uint8_t*,uint
 int frf_hid_gamepad_decode_buttons_ordered(const struct frf_hid_map*,const uint8_t*,uint16_t,uint32_t*,uint32_t*);
 int frf_hid_gamepad_decode(const struct frf_hid_map*,const uint8_t*,
                            uint16_t,uint16_t*,int*);
+/* v1.70: the report IDs that hold a whole controller each (directions and
+   buttons). Two: an adapter with two sockets ("Twin USB Joystick"). */
+unsigned frf_hid_gamepad_full_ids(const struct frf_hid_map*,uint8_t id[2]);
+/* ... and the map of one of them alone: X/Y and buttons, no second stick */
+void frf_hid_gamepad_only(struct frf_hid_map *out,const struct frf_hid_map *in,uint8_t id);
 /* 2W_Amiga: forget the learned axis centres of this map (new device in it) */
 void frf_hid_gamepad_forget(const struct frf_hid_map*);
 #endif

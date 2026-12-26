@@ -2,6 +2,12 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.70
+
+- **Controller setup** (all models; not tested on real hardware yet): a new area in the F11 menu says which button of a controller is which – the directions, the four action buttons, L1, R1, L2, R2, L3, R3, Select, Start and Home. "Assign all" asks for one after the other (Enter: the controller has no such button), or each row is set on its own. It is kept for each controller type, up to four, after "Save". After it, the area Controller also shows the names ("Button 5 (L1)"), and fire, the menu button and the others stay on the button they were on. Without a setup everything is as before.
+- **L2 and R2 as Amiga keys** (Pi 4, 400 and 500 with every controller, Pi 3 with HID and Bluetooth controllers; not tested on real hardware yet): with the CD32 pad on, L2 is the raw key $5A and R2 is $5B, down while held, without repeat. Two rows in F11 → Controller, by default buttons 12 and 13 (LT and RT of an Xbox 360 controller). On an Amiga 4000 keyboard these are "(" and ")" of the number pad, so a program that knows nothing of it may see those characters. A button that is already fire, jump, autofire or the menu button stays that.
+- **Cheap USB adapters and controllers with report IDs** (Pi 4, 400 and 500; not tested on real hardware yet): adapters with two sockets ("Twin USB Joystick" and the like) and controllers that number their reports were not taken at all. Now they work, on an adapter both sockets, one for each Amiga port. On a Pi 3 the empty socket no longer lets go what is held on the other one. A controller that cannot be used is named in the log.
+
 ## v1.69
 
 - **Damaged files on the card fixed** (all models; found in a log of Munjetta, issue #36): when a file was emptied, replaced or deleted over the network share while Pi4000 or the Amiga was still writing it, the writing went on in the old place, which was free by then. The next new file on the card could get the same place, and both were damaged. It could happen to `amiga/sys/log.txt` when it was replaced over the share with the Pi running, and to files in a folder drive that the Amiga and a PC change at the same time. HDFs, ADFs and CDs in use were never affected: the share refuses changes to them. Now the file system looks up where a file is before every change. A `log.txt` damaged by an older version is repaired at the start. Checked on the PC with 57,500 random operations on 13 cards; not tested on real hardware yet.

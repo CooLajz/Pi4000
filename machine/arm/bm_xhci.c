@@ -1129,12 +1129,12 @@ static void setup_device(int rport, uint32_t route, int speed, int tt_slot, int 
                 if (c != 1) continue;
             }
             e->pad = pad_probe(d.slot, e->kind, want[i].mps, scratch, want[i].rlen);
-            if (!e->pad) continue;
+            if (!e->pad) { LOG("[XHCI] port %d: controller %04x:%04x not used (report layout, or both places taken)\n", rport, vid, pid); continue; }
             e->pad->id = (uint32_t)vid << 16 | pid;
             int index = e->pad - pads;
             if (!pad_dma[index].buf) pad_dma[index].buf = dma_alloc(64, 64);
             if (!pad_dma[index].ring) pad_dma[index].ring = dma_alloc(16 * 16, 64);
-            if (!pad_dma[index].buf || !pad_dma[index].ring) { e->pad->slot = 0; continue; }
+            if (!pad_dma[index].buf || !pad_dma[index].ring) { pad_remove(e->pad); continue; }
             e->buf = pad_dma[index].buf;
             ring_init_at(&e->r, pad_dma[index].ring, 16, 1);
             /* One asynchronous query for a pad already on when plugged in.

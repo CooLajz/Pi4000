@@ -29,6 +29,7 @@ struct pad_itf {
     uint32_t buttons_state;
     uint16_t published_joy;
     uint8_t published_fire, published_valid;
+    uint32_t buttons_twin[2];
 };
 static struct pad_itf pads[FRF_PAD_SLOTS];
 volatile uint8_t frf_r26_receiver_addr;
@@ -298,6 +299,7 @@ void frf_tinyusb_pad_mount(uint8_t addr,uint8_t idx,
         if(slot>=0) {
             struct pad_itf *p=&pads[slot];
             p->addr=addr;p->idx=idx;p->report_is_common=4u;
+            p->buttons_twin[0]=p->buttons_twin[1]=0;
             p->desc_map=parsed;p->report_id=parsed.first_id;
             frf_hid_gamepad_forget(&p->desc_map);   /* 2W_Amiga: new stick, new centre */
             p->next_submit_ms=tusb_time_millis_api()+500u;
@@ -558,6 +560,13 @@ void frf_tinyusb_pad_report(uint8_t addr,uint8_t idx,
             const int have_buttons=
                 frf_hid_gamepad_decode_buttons_ordered(&p->desc_map,data,len,&state,&present);
             if(have_buttons) {
+              /* v1.70: an adapter with two sockets: each has its own buttons -
+                 the empty one's reports let go what was held on the other */
+              uint8_t full[2];
+              if(frf_hid_gamepad_full_ids(&p->desc_map,full)==2u) {
+                  p->buttons_twin[data[0]==full[1]]=state&present;
+                  p->buttons_state=p->buttons_twin[0]|p->buttons_twin[1];
+              } else
               p->buttons_state=(p->buttons_state&~present)|(state&present);
               p->fire_report_state=(uint8_t)((p->buttons_state&1u)!=0u);
               frf_r32_last_buttons=p->buttons_state;

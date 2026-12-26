@@ -161,5 +161,45 @@ int main(void)
     assert(joy[1] == 1 && !joy[0] && !fire[0]);
     pad_remove(a);
     assert(!frf_tinyusb_gamepad_count() && !joy[1]);
+    pad_remove(a); pad_remove(digital_xy);
+    assert(!frf_tinyusb_gamepad_count());
+
+    /* v1.70: an adapter for two PlayStation controllers (as 0810:0001, "Twin
+       USB Joystick"): ID, Z, Rz, X, Y, cross + 4 buttons, 8 buttons, vendor */
+    static uint8_t half[101] = {
+        5,1,9,4,0xa1,1,0xa1,2,0x85,1,0x15,0,0x26,0xff,0,0x35,0,0x46,0xff,0,0x75,8,0x95,4,9,0x32,9,0x35,9,0x30,9,0x31,0x81,2,
+        0x25,7,0x46,0x3b,1,0x75,4,0x95,1,0x65,0x14,9,0x39,0x81,0x42,0x65,0,0x25,1,0x45,1,0x75,1,0x95,12,5,9,0x19,1,0x29,12,0x81,2,
+        6,0,0xff,0x75,1,0x95,8,0x25,1,0x45,1,9,1,0x81,2,0xc0,0xa1,2,0x75,8,0x95,4,0x26,0xff,0,0x46,0xff,0,9,2,0x91,2,0xc0,0xc0 };
+    uint8_t twin[202];
+    memcpy(twin, half, 101); memcpy(twin + 101, half, 101); twin[101 + 9] = 2;
+    a = pad_probe(5, PAD_HID, 8, twin, sizeof twin);
+    assert(a == pads);
+    a->id = 0x08100001;
+    pad_mounted(a);
+    joy[0] = joy[1] = fire[0] = fire[1] = 0;
+    for (int i = 0; i < 5; i++) { SEND(a,1,128,128,128,128,15,0,0); SEND(a,2,128,128,128,128,15,0,0); }
+    assert(frf_tinyusb_gamepad_count() == 1 && !pads[1].slot);     /* the empty socket is nobody */
+    SEND(a,1,128,128,0,128,0x1f,0,0);
+    assert(joy[1] == 0x300 && fire[1] && learned == 1);
+    SEND(a,2,128,128,128,128,15,0,0);                              /* it takes nothing away */
+    assert(joy[1] == 0x300 && fire[1] && !fire[0]);
+    SEND(a,1,0,255,128,128,0x0f,0xc0,0);                           /* right stick: no direction; buttons 11, 12 */
+    assert(!joy[1] && !fire[1] && learned == 0xc00);
+    SEND(a,1,128,128,128,128,2,0,0);                               /* the cross as a hat */
+    assert(joy[1] == 3);
+    SEND(a,2,128,128,128,255,0x2f,0,0);                            /* the second player */
+    assert(frf_tinyusb_gamepad_count() == 2 && joy[0] == 1 && buttons[0] == 2 && joy[1] == 3 && pads[1].id == 0x08100001);
+    assert(!pad_probe(6, PAD_WIRED, 32, NULL, 0));
+    SEND(a,3,1,2,3,4,5,6,7); SEND(a,1,0);                          /* other IDs, short reports: nothing */
+    assert(joy[0] == 1 && joy[1] == 3);
+    pad_remove(a);
+    assert(!frf_tinyusb_gamepad_count() && !joy[0] && !joy[1] && !buttons[0] && !pads[1].slot);
+    /* one controller with a report ID; the ID's buttons and directions apart are still not taken */
+    memcpy(twin, half, 101);
+    a = pad_probe(5, PAD_HID, 8, twin, 101); assert(a && !twin_pad); pad_mounted(a);
+    SEND(a,1,128,128,128,128,15,0,0); SEND(a,1,128,128,255,128,0x2f,0,0);
+    assert(joy[1] == 3 && learned == 2);
+    pad_remove(a);
+    assert(!pad_probe(5, PAD_HID, 7, twin, 101) && !pads[0].slot);
     return 0;
 }
