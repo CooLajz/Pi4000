@@ -77,9 +77,10 @@ int bm_padset_named(void) { return pm_find(pm_first_key) || (pm_first_key && pm_
 static int pm_named;
 static void pm_rows(void)
 {
+    bm_pad_red = 1; bm_pad_blue = 2;               /* cross, circle */
     bm_pad_green = 3; bm_pad_yellow = 4;           /* square, triangle */
     bm_pad_rew = 5; bm_pad_ffw = 6;                /* L1, R1 */
-    bm_pad_l2 = 7; bm_pad_r2 = 8; bm_pad_sel = 9;  /* Amiga keys $5A, $5B, $5C */
+    bm_pad_l2 = 7; bm_pad_r2 = 8; bm_pad_sel = 9; bm_pad_home = 13;   /* Amiga keys $5A - $5D */
     bm_pad_play = 10;                              /* Start */
     bm_pad_cd32 = 1;
     pm_named = 1;
@@ -96,10 +97,10 @@ void bm_padset_put(uint32_t key, const uint8_t *src)
     if (!key) return;
     struct padmap *m = pm_find(key);
     if (key == pm_first_key || !pm_first_key) {
-        volatile int *const v[13] = { &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_menu,
-                                      &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play, &bm_pad_l2, &bm_pad_r2, &bm_pad_sel };
+        volatile int *const v[16] = { &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_menu,
+                                      &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play, &bm_pad_l2, &bm_pad_r2, &bm_pad_sel, &bm_pad_home, &bm_pad_red, &bm_pad_blue };
         int stay = src && src[0] && src[1] && bm_pad_fire == 1 && bm_pad_fire2 == 2;
-        for (int i = stay ? 2 : 0; i < (src ? 5 : 13); i++) {
+        for (int i = stay ? 2 : 0; i < (src ? 5 : 16); i++) {
             int n = *v[i], s, k = 0;
             if (n < 1 || n > 28) continue;
             s = m && n <= PM_BUTTONS ? m->src[n - 1] : n;            /* the button itself */
@@ -110,7 +111,7 @@ void bm_padset_put(uint32_t key, const uint8_t *src)
                 for (int q = 0; q < BM_PADSET_N; q++) if (src[q] == s) { taken = 1; if (q < PM_BUTTONS && !k) k = q + 1; }
                 if (!taken && s > PM_BUTTONS && s <= 28) k = s;
             }
-            *v[i] = k ? k : i < 2 ? i + 1 : 0;                        /* gone: fire and fire 2 never without a button */
+            *v[i] = k ? k : i < 2 ? i + 1 : i >= 14 ? i - 13 : 0;     /* gone: fire and fire 2 never without a button */
         }
         if (!src) { if (m) pm_named = 0; }
         else if (!pm_named) pm_rows();

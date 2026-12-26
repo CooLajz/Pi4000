@@ -365,13 +365,13 @@ void aga_virtual_pad_buttons(int port,uint32_t buttons)
         }
     }
  }
- {   /* v1.70: L2, R2 and Select as keys of the Amiga; none while the menu has the pad */
+ {   /* v1.70: L2, R2, Select and Home as keys of the Amiga; none while the menu has the pad */
     static uint32_t btn[2]; static uint8_t held; static volatile uint8_t busy;
     extern void frf_vcia_keyboard_amiga(uint8_t raw);
     extern int aga_kbd_allowed(void);
-    uint8_t k[3];
+    uint8_t k[4];
     while(__atomic_test_and_set(&busy,__ATOMIC_ACQUIRE)){}     /* USB on core 1, Bluetooth on core 2 */
-    btn[port]=aga_osd_hide||!(buttons&(PAD_KEY_L2|PAD_KEY_R2|PAD_KEY_SEL))||!aga_kbd_allowed()?0:buttons;
+    btn[port]=aga_osd_hide||!(buttons&(PAD_KEY_L2|PAD_KEY_R2|PAD_KEY_SEL|PAD_KEY_HOME))||!aga_kbd_allowed()?0:buttons;
     int n=frf_pad_keys(&held,btn[0]|btn[1],k);
     for(int i=0;i<n;i++)frf_vcia_keyboard_amiga(k[i]);
     __atomic_clear(&busy,__ATOMIC_RELEASE);

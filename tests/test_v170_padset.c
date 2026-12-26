@@ -6,7 +6,7 @@
 #include <string.h>
 #include "../machine/arm/bm_cfg.h"
 extern volatile int bm_pad_fire, bm_pad_fire2, bm_pad_up, bm_pad_auto, bm_pad_menu, bm_pad_menu_held,
-                    bm_pad_cd32, bm_pad_green, bm_pad_yellow, bm_pad_rew, bm_pad_ffw, bm_pad_play, bm_pad_l2, bm_pad_r2, bm_pad_sel;
+                    bm_pad_cd32, bm_pad_green, bm_pad_yellow, bm_pad_rew, bm_pad_ffw, bm_pad_play, bm_pad_l2, bm_pad_r2, bm_pad_sel, bm_pad_home;
 uint32_t bm_pad_map(uint32_t raw, int first, int *up, int *autof);
 #define K 0x045e028eu
 
@@ -37,14 +37,18 @@ int main(void)
         for (int b = 0; b < 28; b++) {
             j = 0;
             uint32_t l = bm_pad_map(bm_pad_setup(K, 1, 1, 1u << b, &j), 1, &u, &a);
-            if (round < 2 && b != 7 && b != 11 && b != 4) {         /* v1.71: the names; menu, jump and autofire keep theirs */
-                uint32_t w = b == 2 ? 8 : b == 3 ? 16 : b == 5 ? 32 : b == 6 ? 1024 : b == 12 ? 512 : was[b];
-                assert(l == w);
-            }
-            assert(u == wu[b] && a == wa[b] && bm_pad_menu_held == wm[b] && !j);
+            if (round < 2) {         /* v1.71: the setup has switched the CD32 pad on, by the names; the menu's button stays */
+                static const uint32_t w[28] = { 1, 2, 8, 16, 64, 32, 1024, 0, 0, 0, 2048, 256, 512 };
+                assert(l == w[b] && bm_pad_cd32);
+                bm_pad_cd32 = 0;                                     /* off: everything as it was */
+                j = 0; l = bm_pad_map(bm_pad_setup(K, 1, 1, 1u << b, &j), 1, &u, &a);
+                assert(bm_pad_menu_held == wm[b]);
+                bm_pad_cd32 = 1;
+            } else { bm_pad_cd32 = 0; j = 0; l = bm_pad_map(bm_pad_setup(K, 1, 1, 1u << b, &j), 1, &u, &a); }
+            assert(l == was[b] && u == wu[b] && a == wa[b] && bm_pad_menu_held == wm[b] && !j);
         }
         if (round < 2) assert(bm_pad_menu == 10 && bm_pad_up == 7 && bm_pad_auto == 5 && bm_pad_play == 10 && bm_pad_cd32 && bm_padset_has());
-        else assert(bm_pad_menu == 8 && bm_pad_up == 12 && bm_pad_play == 8 && bm_pad_l2 == 12 && bm_pad_r2 == 13 && bm_pad_sel == 7 && !bm_padset_has());
+        else assert(bm_pad_menu == 8 && bm_pad_up == 12 && bm_pad_play == 8 && bm_pad_l2 == 12 && bm_pad_r2 == 13 && bm_pad_sel == 7 && bm_pad_home == 11 && !bm_padset_has());
     }
 
     /* directions: every state of the stick comes through a setup as it was */

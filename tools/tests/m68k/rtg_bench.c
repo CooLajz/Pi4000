@@ -195,6 +195,19 @@ int main(int argc, char **argv)
     wr(BI + 578 + 3 * 5, 0x12, 1); wr(BI + 578 + 3 * 5 + 1, 0x34, 1); wr(BI + 578 + 3 * 5 + 2, 0x56, 1);
     q[0] = 5; q[1] = 1; call("SetColorArray", rd(BI + 286, 4), q);
     check(rd(PAGE + 0x20200 + 4 * 5, 4) == 0x123456 && rd(PAGE + 0x180, 4) == 1, "SetColorArray -> Farbe 5 auf der Seite, clut_seq 1");
+    {   /* v1.71: FillRect draws what it is given; colours outside the palette are counted for the log (#48), twelve at most */
+        uint32_t ri = 0x6000, mem = 0x200000, f = rd(BI + 382, 4), d4[] = { 0x123456, 0x563412, 0x563412, 0x808080, 0xcc0000 }, want[] = { 0, 1, 1, 1, 2 };
+        wr(ri, mem, 4); wr(ri + 4, 64, 2); wr(ri + 8, 6, 4);
+        int ok = 1;
+        for (int i = 0; i < 40; i++) {
+            uint32_t z[16] = { 1, 1, 3, 2, i < 5 ? d4[i] : 0x010000u * (unsigned)i, 0xff, 0, 6, BI, ri }, c = z[4];
+            wr(mem + 64, 0, 4); wr(mem + 64 + 16, 0, 4);
+            call("FillRect", f, z);
+            if (rd(mem + 68, 4) != c || rd(mem + 128 + 12, 4) != c || rd(mem + 64, 4) || rd(mem + 80, 4)) ok = 0;
+            if (i < 5 && (rd(PAGE + 0x18c, 4) >> 8 & 255) != want[i]) ok = 0;
+        }
+        check(ok && (rd(PAGE + 0x18c, 4) >> 8 & 255) == 12, "FillRect 32 Bit, fremde Farben gezaehlt");
+    }
     /* v1.21: the hardware sprite */
     check(rd(BI + 186, 4) & 1u, "BIF_HARDWARESPRITE");
     {

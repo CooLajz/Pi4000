@@ -238,16 +238,18 @@ Amiga port, it takes priority.
 
 **CD32 pad** (v1.68, all models, USB and Bluetooth): with **F11 → Controller
 → CD32 pad** on, the controller is the seven button pad of the CD32 for games
-that know it. Red is Fire, blue is Fire 2. The other five have rows of their
-own, by default the controller's buttons 3 (green), 4 (yellow), 5 and 6
-(shoulders) and 8 (Play/Pause). A button that is already fire, jump, autofire
-or the menu button stays that; the row then says "in use". Off by default.
-In Amiga port 1 it is there while a controller is used, not the mouse.
+that know it. Each of its buttons has a row of its own, by default the
+controller's buttons 1 (red, fire), 2 (blue), 3 (green), 4 (yellow), 5 and 6
+(shoulders) and 8 (Play/Pause). While it is on, Fire, Fire 2, Jump and Autofire
+rest; switched off, only those count, just as you set them (v1.71). The menu
+button always stays the menu button; a row on the same button says "in use".
+Off by default. In Amiga port 1 it is there while a controller is used, not the
+mouse.
 
-With the CD32 pad on, **L2, R2 and Select** are also keys of the Amiga: raw
-keys $5A, $5B (v1.70) and $5C (v1.71), for programs that ask for them. Their
-three rows are below Play/Pause. Select has no button until there is a
-controller setup.
+With the CD32 pad on, **L2, R2, Select and Home** are also keys of the Amiga:
+raw keys $5A, $5B (v1.70), $5C and $5D (v1.71), for programs that ask for them.
+Their rows are below Play/Pause. Select and Home have no button until there is
+a controller setup.
 
 **Controller setup** (v1.70, all models): every controller numbers its buttons
 in its own way. In **F11 → Controller setup** you can say which one is L1, R1,
@@ -255,8 +257,9 @@ L2 and so on. Press a button on the controller first, choose **Assign all** and
 press what the menu asks for; Enter on the keyboard means "it has none", Esc
 stops. Each row can also be set alone, and **Remove setup** goes back. Then
 **Save**. The first setup also sets the rows in F11 → Controller by the names
-(v1.71): Square green, Triangle yellow, L1 and R1 the shoulders, Start
-Play/Pause, L2, R2 and Select the three keys, and switches the CD32 pad on.
+(v1.71): Cross red, Circle blue, Square green, Triangle yellow, L1 and R1 the
+shoulders, Start Play/Pause, L2, R2, Select and Home the four keys, and
+switches the CD32 pad on. For a layout of your own switch it off again.
 What you change there afterwards stays. The setup belongs to the controller type; up to four are kept.
 
 The three devices tested on a Pi 400 were a Microsoft receiver with an

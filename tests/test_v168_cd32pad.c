@@ -87,27 +87,34 @@ int main(void)
                    | (raw & 2048 ? PAD_KEY_L2 : 0) | (raw & 4096 ? PAD_KEY_R2 : 0);
         assert(l == w);
     }
-    bm_pad_up = 3; bm_pad_auto = 5; bm_pad_menu = 8;             /* taken: they stay what they are */
-    assert(bm_pad_map(0x9c, 1, &up, &au) == CD32_YELLOW && up && au);
-    bm_pad_up = bm_pad_auto = bm_pad_menu = 0;
-    bm_pad_fire = 4;
+    /* v1.71: with the CD32 pad on fire, fire 2, jump and autofire rest; only the menu's button stays that */
+    extern volatile int bm_pad_red, bm_pad_blue;
+    bm_pad_up = 3; bm_pad_auto = 5; bm_pad_menu = 8; bm_pad_fire = 4; bm_pad_fire2 = 6;
+    assert(bm_pad_map(0xff, 1, &up, &au) == (CD32_RED | CD32_BLUE | CD32_GREEN | CD32_YELLOW | CD32_FORWARD | CD32_REVERSE) && !up && !au);
+    bm_pad_cd32 = 0;                                             /* off: as set */
+    assert(bm_pad_map(0x3c, 1, &up, &au) == 3 && up && au && bm_pad_map(3, 1, &up, &au) == 0 && !up && !au);
+    bm_pad_cd32 = 1;
+    bm_pad_up = bm_pad_auto = bm_pad_menu = 0; bm_pad_fire = 1; bm_pad_fire2 = 2;
+    bm_pad_red = 4;
     assert(bm_pad_map(8, 1, &up, &au) == CD32_RED);
+    bm_pad_red = 1;
     /* v1.70: L2 and R2 - not when the button is something else already; the keys go down once and up once */
     extern volatile int bm_pad_l2, bm_pad_r2;
-    bm_pad_fire = 1; bm_pad_up = 12; bm_pad_menu = 13;
-    assert(bm_pad_map(0x1800, 1, &up, &au) == 0 && up);
+    bm_pad_menu = 13; bm_pad_red = 12;
+    assert(bm_pad_map(0x1800, 1, &up, &au) == CD32_RED);
+    bm_pad_red = 1;
     bm_pad_up = bm_pad_menu = 0; bm_pad_l2 = 7; bm_pad_r2 = 0;
     assert(bm_pad_map(0x1840, 1, &up, &au) == PAD_KEY_L2);
     extern volatile int bm_pad_sel;
     bm_pad_sel = 9; assert(bm_pad_map(0x100, 1, &up, &au) == PAD_KEY_SEL);
     bm_pad_menu = 9; assert(bm_pad_map(0x100, 1, &up, &au) == 0); bm_pad_menu = 0;
-    uint8_t h = 0, k[3];
+    uint8_t h = 0, k[4];
     assert(frf_pad_keys(&h, 0xff, k) == 0);
     assert(frf_pad_keys(&h, PAD_KEY_L2, k) == 1 && k[0] == 0x5a && frf_pad_keys(&h, PAD_KEY_L2 | 1, k) == 0);
     assert(frf_pad_keys(&h, PAD_KEY_R2, k) == 2 && k[0] == 0xda && k[1] == 0x5b);
     assert(frf_pad_keys(&h, 0, k) == 1 && k[0] == 0xdb && frf_pad_keys(&h, 0, k) == 0);
-    assert(frf_pad_keys(&h, PAD_KEY_L2 | PAD_KEY_R2 | PAD_KEY_SEL, k) == 3 && k[0] == 0x5a && k[1] == 0x5b && k[2] == 0x5c);
-    assert(frf_pad_keys(&h, 0, k) == 3 && k[2] == 0xdc);
+    assert(frf_pad_keys(&h, PAD_KEY_L2 | PAD_KEY_R2 | PAD_KEY_SEL | PAD_KEY_HOME, k) == 4 && k[0] == 0x5a && k[1] == 0x5b && k[2] == 0x5c && k[3] == 0x5d);
+    assert(frf_pad_keys(&h, 0, k) == 4 && k[2] == 0xdc && k[3] == 0xdd);
     puts("CD32 pad: ok");
     return 0;
 }

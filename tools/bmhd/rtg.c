@@ -408,6 +408,31 @@ static int usable(ULONG fmt, ULONG mask, ULONG *bpp)
     return 1;
 }
 
+/* v1.71 (#48: areas with red and blue swapped in a browser, 32 bit): the first
+   few fill colours that are none of the screen's palette go into the log, and
+   whether one is a palette colour with red and blue swapped. Only looks.
+   The count is in rtg.pad1[1], bits 8-15, the last colour in rtg.pad1[0]. */
+#define FILL_LOG 12u
+static void fill_log(APTR bi, ULONG pen, ULONG fmt)
+{
+    volatile struct bmhd_shared *m = page_of(bi);
+    ULONG c = pen & 0xffffffu, swp = (c & 0xff00u) | (c >> 16) | ((c & 0xffu) << 16);
+    if (fmt != RGBFB_A8R8G8B8 || swp == c || !m) return;
+    ULONG n = m->rtg.pad1[1] >> 8 & 0xffu, hit = 0;
+    if (n >= FILL_LOG || m->rtg.pad1[0] == c) return;
+    const UBYTE *p = (const UBYTE *)bi + BI_CLUT;
+    for (ULONG i = 0; i < 256; i++, p += 3) {
+        ULONG v = ((ULONG)p[0] << 16) | ((ULONG)p[1] << 8) | p[2];
+        if (v == c) return;
+        if (v == swp) hit = 1;
+    }
+    m->rtg.pad1[0] = c;
+    m->rtg.pad1[1] += 0x100u;
+    dbg("[UAEGFX] fill colour ");
+    for (int i = 28; i >= 0; i -= 4) dbg_char("0123456789abcdef"[pen >> i & 15]);
+    dbg(hit ? ": a palette colour with red and blue swapped\n" : ": not in the palette\n");
+}
+
 ULONG rtgc_fillrect(ULONG x, ULONG y, ULONG w, ULONG h, ULONG pen, ULONG mask, ULONG fmt,
                     APTR bi, UBYTE *ri)
 {
@@ -416,6 +441,7 @@ ULONG rtgc_fillrect(ULONG x, ULONG y, ULONG w, ULONG h, ULONG pen, ULONG mask, U
     if (Wd <= 0 || Ht <= 0) return done(bi);
     LONG bpr = (WORD)W(ri, RI_BytesPerRow);
     UBYTE *d = (UBYTE *)L(ri, RI_Memory) + Y * bpr + X * (LONG)bpp;
+    fill_log(bi, pen, fmt);
     cim_check(bi, fmt);
     ULONG pat = pen_pattern(pen_fix(pen, fmt), bpp), n = (ULONG)Wd * bpp;
     for (LONG i = 0; i < Ht; i++, d += bpr) fill_row(d, n, pat);
@@ -579,7 +605,7 @@ ULONG rtgc_blitp2d(ULONG sx, ULONG sy, ULONG dx, ULONG dy, ULONG w, ULONG h, ULO
         ULONG c = p2d_colour(bi, cim, i);
         if (c != L(cim, 4 + 4 * i)) { L(cim, 4 + 4 * i) = c; fixed++; }
     }
-    if (fixed && m->rtg.pad1[1] < 3) {                   /* said the first few times */
+    if (fixed && (m->rtg.pad1[1] & 0xffu) < 3) {                   /* said the first few times */
         m->rtg.pad1[1]++;
         dbg("[UAEGFX] colour table: "); dbg_dec(fixed); dbg(" entries had red and blue swapped - repaired\n");
     }
@@ -685,7 +711,8 @@ LONG rtgc_initcard(APTR bi)
     L(bi, BI_SetSpriteImage) = (ULONG)rtgs_setspriteimage;
     L(bi, BI_SetSpriteColor) = (ULONG)rtgs_setspritecolor;
     m->cursor.on = 0;
-    m->rtg.pad1[1] = 0;                  /* v1.34: the colour table's log lines */
+    m->rtg.pad1[0] = 0;                  /* v1.71: fill_log's last colour */
+    m->rtg.pad1[1] = 0;                  /* v1.34: the colour table's log lines; v1.71: fill_log's */
     m->cursor.pad[0] = 0;                 /* v1.34: Picasso96 colour table, learnt later */
     drawing_hooks(bi);
 
