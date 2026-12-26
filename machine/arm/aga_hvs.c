@@ -4482,11 +4482,20 @@ static void osd_menu_box(const struct osd_fb *f, int *left_w, int *px, int *py, 
     *px = x; *py = y; *pw = w; *ph = h;
 }
 
+/* v1.71: n lines of text in avail lines of picture: the usual 11 a row, on a
+   low picture (NTSC, 200 lines) closer together, 9 at the least */
+static int osd_row_fit(int n, int avail)
+{
+    int rh = OSD_CH + 1;
+    while (rh > OSD_CH - 1 && (n - 1) * rh + OSD_CH - 2 > avail) rh--;
+    return rh;
+}
+
 /* v0.87: the first start - the data partition was made, and where things go */
 static void welcome_draw(const struct osd_fb *f)
 {
     const uint32_t back = 0xFF0055AAu, white = 0xFFFFFFFFu, dim = 0xFFB0C8E8u, orange = 0xFFFF8800u;
-    const int cw = OSD_CW, ch = OSD_CH, rh = OSD_CH + 1;
+    const int cw = OSD_CW, ch = OSD_CH;
     const int en = osd_en();
     int lw, x, y, w, h;
     osd_menu_box(f, &lw, &x, &y, &w, &h);
@@ -4580,8 +4589,8 @@ static void welcome_draw(const struct osd_fb *f)
         const char *const *pl; int n;
         if (help_page == 1) { pl = en ? ken : kde; n = (int)(sizeof kde / sizeof kde[0]); }
         else { pl = en ? ren : rde; n = (int)(sizeof rde / sizeof rde[0]); }
-        int ly = y_top + ch / 2;
-        for (int i = 0; i < n && ly + ch <= y_bot - 4; i++, ly += rh)
+        int ly = y_top + ch / 2, rh = osd_row_fit(n, y_bot - 4 - ly);
+        for (int i = 0; i < n && ly + ch - 2 <= y_bot - 4; i++, ly += rh)
             osd_text(f, x + 2 * cw, ly, pl[i], pl[i][0] == ' ' ? white : dim);
         goto bottom;
     }
@@ -4634,8 +4643,8 @@ static void welcome_draw(const struct osd_fb *f)
     const char *const *l = en ? enl : de;
     static const char *const hde[2] = { "Die Datenpartition PI4000 auf der", "SD-Karte ist" };
     static const char *const hen[2] = { "The data partition PI4000 on the", "SD card is" };
-    int ly = y_top + ch / 2;
-    for (int i = 0; i < (int)(sizeof de / sizeof de[0]) && ly + ch <= y_bot - 4; i++, ly += rh) {
+    int ly = y_top + ch / 2, rh = osd_row_fit((int)(sizeof de / sizeof de[0]), y_bot - 4 - ly);
+    for (int i = 0; i < (int)(sizeof de / sizeof de[0]) && ly + ch - 2 <= y_bot - 4; i++, ly += rh) {
         const char *t = (help && i < 2) ? (en ? hen : hde)[i] : l[i];
         osd_text(f, x + 2 * cw, ly, t, t[0] == ' ' ? white : dim);
         if (i == 1) osd_text(f, x + 2 * cw + (osd_len(t) + 1) * cw, ly, help ? size + (en ? 4 : 6) : size, orange);
@@ -4765,9 +4774,29 @@ static void osd_draw(const struct osd_fb *f)
     /* left: the areas, a gap, the actions */
     int x_sep = x + cw + left_w;
     osd_fill(f, x_sep, y_top, 1, y_bot - y_top - ch / 2, dim);
-    for (int k = 0; k < ntop; k++) {
+    /* v1.71: all of them have to end above the line at the bottom. On a low
+       picture (NTSC, also behind an RTG screen) the rows move closer and the
+       gap shrinks; if that is not enough, the list scrolls */
+    int lrh = rh, lgap = 0, lvis = ntop, lfirst = 0;
+    {
+        int room = y_bot - 4 - (y_top + ch / 2);
+        for (;; lrh--) {
+            lgap = room - ((ntop - 1) * lrh + ch - 2);
+            if (lgap >= (lrh > ch - 1 ? 4 : 0)) { if (lgap > lrh) lgap = lrh; break; }
+            if (lrh == ch - 1) {
+                lgap = 0;
+                lvis = (room - (ch - 2)) / lrh + 1;
+                if (lvis < 1) lvis = 1;
+                if (left_sel >= lvis) lfirst = left_sel - lvis + 1;
+                break;
+            }
+        }
+    }
+    if (lfirst > 0) osd_text(f, x_sep - cw - 2, y_top + ch / 2, "^", orange);
+    if (lfirst + lvis < ntop) osd_text(f, x_sep - cw - 2, y_top + ch / 2 + (lvis - 1) * lrh, "v", orange);
+    for (int k = lfirst; k < ntop && k < lfirst + lvis; k++) {
         int it = osd_list_top[k];
-        int ly = y_top + ch / 2 + (k + (k >= first_act ? 1 : 0)) * rh;
+        int ly = y_top + ch / 2 + (k - lfirst) * lrh + (k >= first_act ? lgap : 0);
         int sel = k == left_sel;
         if (sel) osd_fill(f, x + cw / 2, ly - 1, left_w, ch, osd_level ? dim : white);
         osd_text(f, x + cw, ly, osd_lbl(it), sel ? sel_fg : (it < OI_CAT_SYSTEM ? dim : white));

@@ -2,6 +2,10 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.71
+
+- **Menu on low pictures fixed** (all models; not tested on real hardware yet): since the controller setup came in with v1.70, the list on the left was too long for a picture with few lines (NTSC, seen behind an RTG screen of 800x600): the last entry ran into the line at the bottom, with 200 lines several ran out of the window. Now the rows move closer together where needed, and on very low pictures the list scrolls. The help pages, which lost their last lines there, are complete too. On a PAL picture nothing changes.
+
 ## v1.70
 
 - **Controller setup** (all models; not tested on real hardware yet): a new area in the F11 menu says which button of a controller is which – the directions, the four action buttons, L1, R1, L2, R2, L3, R3, Select, Start and Home. "Assign all" asks for one after the other (Enter: the controller has no such button), or each row is set on its own. It is kept for each controller type, up to four, after "Save". After it, the area Controller also shows the names ("Button 5 (L1)"), and fire, the menu button and the others stay on the button they were on. Without a setup everything is as before.
