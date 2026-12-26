@@ -83,17 +83,13 @@ static struct frf_xpad *free_slot(void) {
     for(unsigned i=0;i<FRF_XPAD_MAX;i++) if(!xpads[i].addr) return &xpads[i];
     return 0;
 }
-static int is_gamepad_vendor(uint16_t vid) {
-    return vid==0x045eu || vid==0x146bu || vid==0x2dc8u;
-}
 int frf_xpad_interface_kind(uint16_t vid,uint16_t pid,
                             uint8_t itf,uint8_t cls,uint8_t sub,uint8_t proto)
 {
     (void)pid;
     if(cls!=0xffu) return 0;
     if(sub==0x5du && proto==0x01u) return 1; /* Xbox 360 wired XInput */
-    if(sub==0x47u && proto==0xd0u && itf==0u &&
-       is_gamepad_vendor(vid)) return 2; /* Xbox One GIP */
+    if(sub==0x47u && proto==0xd0u && itf==0u) return 2; /* Xbox One GIP, v1.72: of any maker */
     /* 2404:0078 FF/00/FF was observed on Pi3 in R14, but the
        device owner is uncertain. Do not classify as a gamepad:
        claim the interrupt-IN endpoint for read-only telemetry only. */
@@ -228,6 +224,22 @@ static uint16_t driver_open(uint8_t rhport,uint8_t addr,
             vid,pid,(unsigned)kind,addr,p->itf,ep_in,ep_out);
     return consumed;
 }
+/* v1.72: many look-alikes of the Xbox 360 controller log off again unless
+   they are asked this once. Refused or not, it goes on. */
+static uint8_t hello_buf[32] __attribute__((aligned(64)));
+static void hello_done(tuh_xfer_t *x)
+{
+    usbh_driver_set_config_complete(x->daddr,(uint8_t)x->user_data);
+}
+static bool hello(uint8_t addr,uint8_t itf)
+{
+    static const tusb_control_request_t rq={
+        .bmRequestType=0xc1u,.bRequest=1u,.wValue=tu_htole16(0x0100u),
+        .wIndex=0u,.wLength=tu_htole16(20u)};
+    tuh_xfer_t x={.daddr=addr,.ep_addr=0,.setup=&rq,.buffer=hello_buf,
+                  .complete_cb=hello_done,.user_data=itf};
+    return tuh_control_xfer(&x);
+}
 static bool driver_set_config(uint8_t addr,uint8_t itf)
 {
     struct frf_xpad *p=find(addr);
@@ -235,6 +247,7 @@ static bool driver_set_config(uint8_t addr,uint8_t itf)
     p->configured=1;
     p->send_init=(p->kind==2);
     if(p->kind==3u) probe_note(6u,addr,itf,3u);
+    if(p->kind==1u && hello(addr,itf)) return true;      /* it goes on in hello_done */
     usbh_driver_set_config_complete(addr,itf);
     return true;
 }

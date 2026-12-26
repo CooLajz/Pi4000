@@ -337,6 +337,7 @@ struct hidep {
     int slot, dci, kind;                                             /* kind 1 keyboard, 2 mouse, 3+ gamepad */
     struct ring r;
     uint8_t *buf; uint32_t mps;
+    uint32_t xfer;                                                   /* v1.72: bytes asked for at once, mps or more */
     uint8_t last[8];
     struct bm_mouse m;                                               /* v1.35: m.ok = reports in the mouse's own format */
     uint8_t odd;                                                     /* boot reports although we asked for the other */
@@ -350,7 +351,7 @@ static void hid_report(struct hidep *e, const uint8_t *d, uint32_t n);
 static void hid_queue(struct hidep *e)
 {
     uint64_t a = dma_addr(e->buf);
-    ring_put(&e->r, (uint32_t)a, (uint32_t)(a >> 32), e->mps, (TRB_NORMAL << 10) | (1u << 5) | (1u << 2));   /* IOC, ISP */
+    ring_put(&e->r, (uint32_t)a, (uint32_t)(a >> 32), e->xfer, (TRB_NORMAL << 10) | (1u << 5) | (1u << 2));   /* IOC, ISP */
     ring_db((uint32_t)e->slot, (uint32_t)e->dci);
 }
 
@@ -358,12 +359,17 @@ static void hid_queue(struct hidep *e)
 static void receiver_send(struct hidep *e, int query)
 {
     uint8_t *buf = pad_dma[e->pad - pads].query;
+    unsigned n = 12;
     enum receiver_command cmd = receiver_next(e->pad, e->out_busy, query, buf);
+    if (cmd == RX_IDLE && !e->out_busy && e->pad->talk.talk) {       /* v1.72: the others' packets (bm_pad_proto.h) */
+        n = pp_next(&e->pad->talk, buf, now() * 1000u / hz());
+        if (n) cmd = RX_TALK;
+    }
     if (cmd == RX_IDLE) return;
     e->out_busy = cmd;
     uint64_t addr = dma_addr(buf);
     ring_put(&e->out, (uint32_t)addr, (uint32_t)(addr >> 32),
-             12, (TRB_NORMAL << 10) | (1u << 5));
+             n, (TRB_NORMAL << 10) | (1u << 5));
     ring_db(e->slot, e->out_dci);
 }
 #endif
@@ -381,8 +387,9 @@ static void evt_other(volatile uint32_t *e)
         if (!(dci & 1u))
             for (int i = 0; i < neps; i++)
                 if (eps[i].slot == (int)slot && eps[i].out_dci && eps[i].out_dci == (int)dci) {
-                    LOG("[PAD] receiver slot %u %s completion %u\n", slot,
-                        eps[i].out_busy == RX_LED1 ? "LED1" : "presence query", code);
+                    if (eps[i].out_busy != RX_TALK || code != 1)
+                        LOG("[PAD] slot %u: %s completion %u\n", slot,
+                            eps[i].out_busy == RX_LED1 ? "LED1" : eps[i].out_busy == RX_TALK ? "packet" : "presence query", code);
                     eps[i].out_busy = RX_IDLE;
                     if (code == 1) receiver_send(&eps[i], 0);
                     return;
@@ -391,7 +398,7 @@ static void evt_other(volatile uint32_t *e)
         ua_event(slot, dci, code, get(&e[0]) | ((uint64_t)get(&e[1]) << 32));
         for (int i = 0; i < neps; i++)
             if (eps[i].slot == (int)slot && eps[i].dci == (int)dci) {
-                if (code == 1 || code == 13) hid_report(&eps[i], eps[i].buf, eps[i].mps - (left < eps[i].mps ? left : eps[i].mps));
+                if (code == 1 || code == 13) hid_report(&eps[i], eps[i].buf, eps[i].xfer - (left < eps[i].xfer ? left : eps[i].xfer));
                 else {
                     LOG("[XHCI] slot %u ep %u: completion %u\n", slot, dci, code);
 #ifdef BM_USB_PAD
@@ -402,7 +409,7 @@ static void evt_other(volatile uint32_t *e)
                 }
                 hid_queue(&eps[i]);
 #ifdef BM_USB_PAD
-                if (eps[i].out_dci && eps[i].pad->led_pending) receiver_send(&eps[i], 0);
+                if (eps[i].out_dci && (eps[i].pad->led_pending || eps[i].pad->talk.talk)) receiver_send(&eps[i], 0);
 #endif
             }
     } else if (type == TRB_EV_PORT) {
@@ -410,6 +417,7 @@ static void evt_other(volatile uint32_t *e)
     }
 }
 
+static int ep0_watch, ep0_bad;               /* v1.72: control_try's slot, and the error of its transfer */
 static uint32_t evt_left;                    /* v1.57: the last waited-for transfer's residue */
 /* wait for the event of one TRB (command or the last of a transfer); returns
    the completion code, -1 timeout; *out gets the event's dword 3 */
@@ -427,6 +435,10 @@ static int evt_wait(volatile struct trb *trb, int want_type, uint32_t ms, uint32
             evt_done();
             if (out3) *out3 = d3;
             return (int)code;
+        }
+        if (ep0_watch && type == TRB_EV_TRANSFER && (int)(get(&e[3]) >> 24) == ep0_watch && ((get(&e[3]) >> 16) & 0x1f) == 1) {
+            uint32_t code = get(&e[2]) >> 24;
+            if (code != 1 && code != 13) { ep0_bad = (int)code; evt_done(); return (int)code; }
         }
         evt_other(e);
         evt_done();
@@ -465,6 +477,28 @@ static int control(struct dev *d, uint8_t rt_, uint8_t req, uint16_t val, uint16
     ring_db((uint32_t)d->slot, 1);
     return evt_wait(st, TRB_EV_TRANSFER, 1000, 0);
 }
+
+#ifdef BM_USB_PAD
+/* v1.72: a request a controller may refuse. A refusal halts endpoint 0, and
+   everything after it would fail: so it is noticed at once and the endpoint
+   set going again. 1: done (perhaps with less than asked for) */
+static int control_try(struct dev *d, uint8_t rt_, uint8_t req, uint16_t val, uint16_t idx, uint16_t len, void *buf)
+{
+    ep0_watch = d->slot; ep0_bad = 0;
+    int c = control(d, rt_, req, val, idx, len, buf);
+    ep0_watch = 0;
+    if (c == 1 || c == 13) return 1;
+    command(0, 0, 0, ((ep0_bad ? TRB_RESET_EP : TRB_STOP_EP) << 10) | (1u << 16) | ((uint32_t)d->slot << 24), 0);
+    uint64_t a = dma_addr(&d->ep0.t[d->ep0.i]) | (uint64_t)d->ep0.cyc;
+    command((uint32_t)a, (uint32_t)(a >> 32), 0, (TRB_SET_DEQ << 10) | (1u << 16) | ((uint32_t)d->slot << 24), 0);
+    LOG("[PAD] slot %d: request %02x %02x %04x refused (%d)\n", d->slot, rt_, req, val, ep0_bad ? ep0_bad : c);
+    return 0;
+}
+/* v1.72: a controller that is plugged in and cannot be used, for the menu */
+volatile uint32_t bm_pad_refused;
+static int refused_slot;
+static void pad_refuse(int slot, unsigned vid, unsigned pid) { refused_slot = slot; bm_pad_refused = (uint32_t)vid << 16 | pid; }
+#endif
 
 static void port_reset(int p)
 {
@@ -896,6 +930,9 @@ static void dev_remove(int slot)
 {
     if (slot < 1 || slot > 16 || !devs[slot].used) return;
     devs[slot].used = 0;
+#ifdef BM_USB_PAD
+    if (refused_slot == slot) { refused_slot = 0; bm_pad_refused = 0; }
+#endif
     if (msc.on && msc.slot == slot) msc_gone();
     if (ua.found && ua.slot == slot) { ua.found = 0; aga_usb_audio_present = 0; aga_usb_audio_run(0); LOG("[XHCI] USB sound device unplugged\n"); }
     for (int i = 0; i < neps; ) {
@@ -1051,8 +1088,16 @@ static void setup_device(int rport, uint32_t route, int speed, int tt_slot, int 
     uint8_t dclass = scratch[4];
     LOG("[XHCI] port %d route %x: slot %d, speed %d, device %04x:%04x, class %02x\n", rport, route, d.slot, d.speed, vid, pid, dclass);
     /* the configuration */
-    memset(scratch, 0, 9);
-    c = control(&d, 0x80, 6, 0x0200, 0, 9, scratch);
+    uint16_t head = 9;
+#ifdef BM_USB_PAD
+    uint8_t str[3] = { scratch[14], scratch[15], scratch[16] };      /* of the device descriptor: maker, product, serial number */
+    /* v1.72: some Xbox 360 look-alikes take a request for just the 9 bytes
+       of the header for a phone and change into another mode (linux-usb,
+       May 2026): from those, more at once, as Windows does */
+    if (vid == 0x045e && pid == 0x028e) head = 48;
+#endif
+    memset(scratch, 0, 64);
+    c = control(&d, 0x80, 6, 0x0200, 0, head, scratch);
     uint32_t total = (uint32_t)(scratch[2] | scratch[3] << 8);
     if ((c != 1 && c != 13) || scratch[1] != 2 || total < 9) {
         LOG("[XHCI] port %d route %x: configuration header unreadable (%d)\n", rport, route, c);
@@ -1070,6 +1115,34 @@ static void setup_device(int rport, uint32_t route, int speed, int tt_slot, int 
         setup_hub(&d, route, depth);
         return;
     }
+#ifdef BM_USB_PAD
+    /* v1.72: a controller? Its interfaces say so. Those of 8BitDo and others
+       watch what the host asks for: as every PC does, first the names (string
+       0, then the maker, the product, the serial number). Without that they
+       log off again and come back as something else, for ever */
+    int boot = 0, padlike = 0, padsure = 0;
+    for (uint32_t o = 0; o + 2 <= total && scratch[o] >= 2 && o + scratch[o] <= total; o += scratch[o]) {
+        uint8_t *x = scratch + o;
+        if (x[1] != 4 || x[0] < 9) continue;
+        if (x[5] == 3 && x[6] == 1 && (x[7] == 1 || x[7] == 2)) boot = 1;
+        if (pp_itf_xinput(x) || pp_itf_gip(x) || pp_itf_xbox(x) || pad_receiver(vid, pid, x)) padsure = 1;
+        if (x[5] == 3) padlike = 1;
+    }
+    if (pp_is_ps3(vid, pid) || pp_is_ps4(vid, pid) || pp_is_switch(vid, pid)) padsure = 1;
+    if (padsure) boot = 0;
+    padlike = padsure || (padlike && !boot);
+    if (padlike && !pad_receiver(vid, pid, scratch + 9)) {
+        uint8_t *sb = scratch + 768;                              /* 1024 bytes in all, the configuration takes 500 at most */
+        if (str[0] | str[1] | str[2]) {
+            memset(sb, 0, 256);
+            int ok = control_try(&d, 0x80, 6, 0x0300, 0, 255, sb);
+            uint16_t lang = ok && sb[0] >= 4 ? (uint16_t)(sb[2] | sb[3] << 8) : 0x0409;
+            static const uint8_t order[3] = { 1, 0, 2 };
+            for (int i = 0; ok && i < 3; i++) if (str[order[i]]) ok = control_try(&d, 0x80, 6, (uint16_t)(0x0300 | str[order[i]]), lang, 255, sb);
+        }
+    }
+    if (!padsure)                                                    /* a PlayStation controller has a sound device in it: it stays a controller */
+#endif
     if (ua_probe(&d, scratch, total, cfgval, route, tt_slot)) return;   /* v1.22: a USB sound device */
     if (msc_probe(&d, scratch, total, cfgval, route, tt_slot)) return;  /* v1.57: a USB stick */
     /* Boot keyboard/mouse and gamepad endpoints. */
@@ -1084,8 +1157,8 @@ static void setup_device(int rport, uint32_t route, int speed, int tt_slot, int 
             itf = x[2]; rlen = 0;
             kind = (x[5] == 3 && x[6] == 1 && x[7] <= 2) ? x[7] : 0;
 #ifdef BM_USB_PAD
-            if (!kind) kind = pad_candidate(vid, pid, x, scratch[4]);
-            receiver_itf = kind == PAD_RECEIVER;
+            if (!kind && !x[3]) kind = pad_candidate(vid, pid, x, boot);
+            receiver_itf = !out_ep && (kind == PAD_RECEIVER || kind == PAD_WIRED || kind == PAD_GIP || kind == PAD_SWITCH);
 #endif
         }
 #ifdef BM_USB_PAD
@@ -1104,7 +1177,13 @@ static void setup_device(int rport, uint32_t route, int speed, int tt_slot, int 
     }
     c = control(&d, 0x00, 9, cfgval, 0, 0, 0);
     if (c != 1) LOG("[XHCI] port %d route %x: SET_CONFIGURATION %d - going on\n", rport, route, c);   /* as before v1.61 */
-    if (!nw) { LOG("[XHCI] port %d route %x: no keyboard, mouse or gamepad\n", rport, route); return; }
+    if (!nw) {
+        LOG("[XHCI] port %d route %x: no keyboard, mouse or gamepad\n", rport, route);
+#ifdef BM_USB_PAD
+        if (padsure) pad_refuse(d.slot, vid, pid);
+#endif
+        return;
+    }
     /* the endpoints into the device's contexts */
     memset((void *)d.in, 0, 33u * csz);
     uint32_t addf = 1u, maxdci = 1;
@@ -1119,18 +1198,23 @@ static void setup_device(int rport, uint32_t route, int speed, int tt_slot, int 
         e->slot = d.slot; e->dci = 2 * want[i].ep + 1; e->kind = want[i].kind;
         e->mps = (uint32_t)(want[i].mps ? want[i].mps : 8);
         if (e->mps > 64) e->mps = 64;
+        e->xfer = e->mps;
 #ifdef BM_USB_PAD
         if (e->kind >= PAD_RECEIVER) {
             if (e->kind == PAD_HID) {
                 int len = want[i].rlen;
                 if (!len || len > 1024) continue;
+                control_try(&d, 0x21, 0x0A, 0, (uint16_t)want[i].itf, 0, 0);     /* v1.72: SET_IDLE, as every PC does before the descriptor */
                 memset(scratch, 0, len);
-                c = control(&d, 0x81, 6, 0x2200, want[i].itf, len, scratch);
-                if (c != 1) continue;
+                if (!control_try(&d, 0x81, 6, 0x2200, (uint16_t)want[i].itf, (uint16_t)len, scratch)) continue;
             }
+            int sure = e->kind != PAD_HID || padsure || pp_hid_is_pad(scratch, (unsigned)want[i].rlen);
             e->pad = pad_probe(d.slot, e->kind, want[i].mps, scratch, want[i].rlen);
-            if (!e->pad) { LOG("[XHCI] port %d: controller %04x:%04x not used (report layout, or both places taken)\n", rport, vid, pid); continue; }
-            e->pad->id = (uint32_t)vid << 16 | pid;
+            if (!e->pad) { LOG("[XHCI] port %d: controller %04x:%04x not used (report layout, or both places taken)\n", rport, vid, pid);
+                if (sure && !bm_pad_refused) pad_refuse(d.slot, vid, pid);
+                continue; }
+            pad_identify(e->pad, vid, pid);
+            e->xfer = pad_xfer(e->pad, e->mps);
             int index = e->pad - pads;
             if (!pad_dma[index].buf) pad_dma[index].buf = dma_alloc(64, 64);
             if (!pad_dma[index].ring) pad_dma[index].ring = dma_alloc(16 * 16, 64);
@@ -1139,7 +1223,7 @@ static void setup_device(int rport, uint32_t route, int speed, int tt_slot, int 
             ring_init_at(&e->r, pad_dma[index].ring, 16, 1);
             /* One asynchronous query for a pad already on when plugged in.
                Keep IN usable even if no valid OUT endpoint is offered. */
-            if (e->kind == PAD_RECEIVER && out_ep && out_mps >= 12 && out_mps <= 64 &&
+            if ((e->kind == PAD_RECEIVER || e->pad->talk.talk) && out_ep && out_mps >= (e->kind == PAD_WIRED ? 8 : 12) && out_mps <= 64 &&
                 out_interval && (d.speed < 3 || out_interval <= 16)) {
                 if (!pad_dma[index].query) pad_dma[index].query = dma_alloc(64, 64);
                 if (!pad_dma[index].out_ring) pad_dma[index].out_ring = dma_alloc(16 * 16, 64);
@@ -1218,10 +1302,23 @@ static void setup_device(int rport, uint32_t route, int speed, int tt_slot, int 
         if (eps[i].pad) {
             pad_mounted(eps[i].pad);
             LOG("[PAD] %s on slot %d, IN %d, mps %u\n",
-                eps[i].kind == PAD_HID ? "HID" : eps[i].kind == PAD_WIRED ? "wired XInput" : "Xbox 360 receiver",
+                (const char *const[]){ "Xbox 360 receiver", "wired XInput", "HID", "first Xbox", "Xbox One", "PlayStation 3", "Switch Pro" }[eps[i].kind - PAD_RECEIVER],
                 d.slot, eps[i].dci / 2, eps[i].mps);
         }
         if (eps[i].out_dci) receiver_send(&eps[i], 1);
+        /* v1.72: the last words before they send. Many look-alikes of the
+           Xbox 360 controller log off without the first one; a PlayStation 3's
+           says nothing before the others */
+        if (eps[i].kind == PAD_WIRED) control_try(&d, 0xC1, 1, 0x0100, 0, 20, scratch);
+        if (eps[i].kind == PAD_PS3) {
+            uint16_t it = 0;
+            for (int k = 0; k < nw; k++) if (want[k].kind == PAD_PS3) it = (uint16_t)want[k].itf;
+            control_try(&d, 0xA1, 1, 0x03F2, it, 17, scratch);
+            control_try(&d, 0xA1, 1, 0x03F5, it, 8, scratch);
+            static const uint8_t on[4] = { 0x42, 0x0c, 0, 0 };
+            memcpy(scratch, on, 4);
+            control_try(&d, 0x21, 9, 0x03F4, it, 4, scratch);
+        }
 #endif
     }
 }
@@ -1479,6 +1576,8 @@ void bm_xhci_main(void)
         msc_service();                                               /* v1.57: the stick's sectors for core 2 */
 #ifdef BM_USB_PAD
         if (frf_tinyusb_gamepad_count()) pad_route();
+        for (int i = 0; i < neps; i++)                               /* v1.72: packets with a time to them */
+            if (eps[i].pad && eps[i].out_dci && eps[i].pad->talk.talk) receiver_send(&eps[i], 0);
 #endif
         if (bm_xhci_take_reboot()) bm_pi_reboot();
         if (now() > rescan) {                                        /* a device plugged in or out */

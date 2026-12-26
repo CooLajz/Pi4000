@@ -25,11 +25,11 @@ int main(void)
     struct usb_pad *a;
     uint8_t wired[] = {9,4,0,0,2,255,93,1,0};
     uint8_t hid[] = {9,4,0,0,1,3,0,0,0};
-    assert(pad_candidate(0x045e,0x028e,wired,4) == PAD_WIRED);
+    assert(pad_candidate(0x045e,0x028e,wired,0) == PAD_WIRED);
     wired[7] = 3;
-    assert(!pad_candidate(0x045e,0x028e,wired,4));
-    assert(pad_candidate(0x2341,0x8036,hid,1) == PAD_HID);
-    assert(!pad_candidate(0x046d,0xc52b,hid,3));
+    assert(!pad_candidate(0x045e,0x028e,wired,0));
+    assert(pad_candidate(0x2341,0x8036,hid,0) == PAD_HID);
+    assert(!pad_candidate(0x046d,0xc52b,hid,1));      /* a keyboard's or mouse's other interface */
     assert(!pad_probe(4, PAD_WIRED, 19, NULL, 0));
     a = pad_probe(4, PAD_WIRED, 32, NULL, 0);
     assert(a);
@@ -70,11 +70,14 @@ int main(void)
         }
     pad_remove(digital_xy);
     assert(!frf_tinyusb_gamepad_count());
-    assert(!pad_probe(3, PAD_HID, 2, three_state, sizeof three_state));
+    /* v1.72: a report in two packets of an old low-speed device */
+    digital_xy = pad_probe(3, PAD_HID, 2, three_state, sizeof three_state);
+    assert(digital_xy && pad_xfer(digital_xy, 2) == 4 && pad_xfer(digital_xy, 8) == 8);
+    pad_remove(digital_xy);
     /* Official receiver, first player only. Synthetic radio traffic. */
     uint8_t itf[] = {9,4,0,0,2,255,93,129,0};
-    assert(pad_candidate(0x045e,0x0719,itf,8) == PAD_RECEIVER);
-    assert(!pad_receiver(0x045e,0x0291,itf));
+    assert(pad_candidate(0x045e,0x0719,itf,0) == PAD_RECEIVER);
+    assert(pad_receiver(0x045e,0x0291,itf));
     assert(!pad_receiver(0x045e,0x028e,itf));
     assert(!pad_receiver(0x1234,0x0719,itf));
     itf[7] = 1; assert(!pad_receiver(0x045e,0x0719,itf));
@@ -200,6 +203,7 @@ int main(void)
     SEND(a,1,128,128,128,128,15,0,0); SEND(a,1,128,128,255,128,0x2f,0,0);
     assert(joy[1] == 3 && learned == 2);
     pad_remove(a);
-    assert(!pad_probe(5, PAD_HID, 7, twin, 101) && !pads[0].slot);
+    a = pad_probe(5, PAD_HID, 7, twin, 101); assert(a && pad_xfer(a, 7) == 14); pad_remove(a);
+    assert(!pads[0].slot);
     return 0;
 }

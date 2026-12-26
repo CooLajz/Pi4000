@@ -2940,6 +2940,19 @@ static void osd_value_text(int item, char *buf)
     case OI_PAD_INFO: {
         extern uint32_t frf_tinyusb_gamepad_count(void) __attribute__((weak));
         int n = frf_tinyusb_gamepad_count ? (int)frf_tinyusb_gamepad_count() : 0;
+        /* v1.72: Bluetooth's count too, and one that is there but cannot be used is said to be there */
+        extern int bm_bt_pads(void);
+        extern volatile uint32_t bm_pad_refused __attribute__((weak));
+        int bt = bm_bt_pads();
+        uint32_t no = &bm_pad_refused ? bm_pad_refused : 0;
+        if (!n && !bt && no) {
+            char *p = buf;
+            for (int i = 28; i >= 0; i -= 4) { *p++ = "0123456789ABCDEF"[no >> i & 15u]; if (i == 16) *p++ = ':'; }
+            for (const char *t = osd_en() ? " not supported" : " geht nicht"; *t; ) *p++ = *t++;
+            *p = 0;
+            return;
+        }
+        if (!n && bt) { s = osd_en() ? "Bluetooth connected" : "Bluetooth verbunden"; break; }
         if (!n) { s = osd_en() ? "none connected" : "keiner verbunden"; break; }
         char *p = osd_num(buf, n);
         const char *t = osd_en() ? " connected" : " verbunden";

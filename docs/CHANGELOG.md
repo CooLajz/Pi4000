@@ -4,6 +4,12 @@ Newest version at the top. Each section can be copied as it is into the text of 
 
 ## v1.72
 
+- **Many more USB controllers** (Pi 4 and 400; tested with made-up controllers on the PC, not on real ones yet). Thanks to [A State Of Disrepair](https://www.youtube.com/@AStateOfDisrepair), whose video showed what goes wrong:
+  - **Xbox 360 controllers and look-alikes of any maker** (8BitDo, GameSir, Logitech and others). So far only Microsoft's own number was taken. Some 8BitDo controllers came and went all the time ("1 connected", "none connected"), because Pi4000 did not ask them what every PC asks when a controller is plugged in. Now it does.
+  - **Old and simple joysticks, gamepads and adapters**: those with reports longer than one packet, with directions and buttons under report numbers of their own, with other interfaces beside the gamepad, and adapters with one interface for each socket.
+  - **Xbox One and Series, the first Xbox, PlayStation 3, 4 and 5, Switch Pro** with a cable.
+  - Pi 3: Xbox 360 look-alikes are asked too, and Xbox One controllers of any maker are taken; these still give only directions and fire there.
+- **F11 → Controller tells the truth**: a Bluetooth controller counts as connected, and a USB controller that is plugged in but cannot be used is shown with its number and "not supported".
 - **F11 → CD32 pad** (all models; not tested on real hardware yet): the area "Controller setup" is now called **CD32 pad** and begins with that pad's switch, which was in **F11 → Controller** before. On: the controller is a CD32 pad, and everything below is greyed out. Off: set your own controller up right below it. **F11 → Controller** stays as it is, without the switch. Nothing changes in what the buttons do, and saved settings are kept.
 
 ## v1.71

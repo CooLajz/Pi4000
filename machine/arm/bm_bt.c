@@ -1455,6 +1455,8 @@ void bm_bt_status(char *o, int en)
     while (*s) *o++ = *s++;
     *o = 0;
 }
+/* v1.72: how many controllers are connected, for F11 -> Controller */
+int  bm_bt_pads(void) { int n = 0; for (int i = 0; st == ST_READY && i < MAXCONN; i++) n += conns[i].used && conns[i].handle != 0xffff; return n; }
 int  bm_bt_ready(void) { return st == ST_READY; }
 int  bm_bt_scanning(void) { return scanning; }
 int  bm_bt_scan_left(void) { uint64_t t = now_ms(); return scanning && scan_end > t ? (int)((scan_end - t + 999) / 1000) : 0; }

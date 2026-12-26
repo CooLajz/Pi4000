@@ -224,17 +224,30 @@ running. The first controller uses Amiga port 2 by default. To change the
 port or assign buttons, open **F11 → Controller**. On a Pi 400 you can
 also open the menu with **Ctrl + Esc**.
 
-| USB input | What to use |
+| Controller (USB) | State |
 | --- | --- |
-| Microsoft Xbox 360 Wireless Gaming Receiver (`045e:0719`) | Turn on a controller paired to the receiver's first channel. The driver requests a steady player-one light. |
-| Wired Xbox 360 input (`045e:028e`) | Connect a device with the Xbox 360 controller interface on interface 0. |
-| HID joystick or gamepad | Use a standalone device with one non-boot HID interface and a single unnumbered input report. Digital axes with values −1, 0 and +1 are supported. |
+| Old and simple joysticks, gamepads and adapters (HID) | Work, also with two sockets, long reports or several report numbers (v1.72) |
+| Logitech F310 | Confirmed with the switch on the back on **D** (Pi 4, v1.68). **X** since v1.72, not confirmed yet |
+| Xbox 360 with a cable, and look-alikes of any maker (8BitDo, GameSir, Logitech, PowerA ...) | Since v1.72 of any maker; before only those with Microsoft's own number |
+| Xbox 360 wireless receiver | Confirmed (`045e:0719`): the controller on the receiver's first channel |
+| Xbox One, Series, the first Xbox | New in v1.72, not confirmed yet |
+| PlayStation 3, 4, 5 and Switch Pro with a cable | New in v1.72, not confirmed yet |
 
-For both Xbox input paths, the D-pad and left stick control direction.
-A and B default to Fire and Fire 2. A receiver reserves one of the two
-USB controller slots even when the controller is off. Only connected
-controllers count in the menu. If a GPIO joystick is enabled on the same
-Amiga port, it takes priority.
+If a controller has several modes, try the others too (8BitDo: hold another
+button while plugging it in; Logitech: the switch on the back). **F11 →
+Controller** shows how many are connected. A controller that is plugged in but
+cannot be used is shown there with its number and "not supported": please
+[report it](https://github.com/simplemusic-repo/Pi4000/issues) with that number
+and a `log.txt`. Reports about controllers that work are just as welcome.
+
+The D-pad and the left stick control direction. A and B (Cross and Circle)
+default to Fire and Fire 2; old controllers number their buttons in their own
+way, so set them up in **F11 → CD32 pad**. A wireless receiver reserves one of
+the two USB controller places even when the controller is off. If a GPIO
+joystick is enabled on the same Amiga port, it takes priority. On a **Pi 3**
+simple HID controllers, Xbox 360 and Xbox One with a cable work; those Xbox
+controllers give only directions and fire there. The **Pi 500** has no support
+for USB controllers yet.
 
 **CD32 pad** (v1.68, all models, USB and Bluetooth): only for a pad of the
 CD32, or a controller that is to be exactly that. With **F11 → CD32 pad →

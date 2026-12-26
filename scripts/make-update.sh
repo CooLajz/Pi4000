@@ -51,7 +51,8 @@ rm -f "$W/prev.img"
 
 # The [cm4] part may be new (v1.64): before it a Compute Module 4 had no USB at
 # all, and nobody else needs it. The release text says what to add there.
-nocm4() { tr -d '\r' < "$1" | sed '/^# Compute Module 4 (v1.64)/,/^otg_mode=1$/d' | cat -s; }
+# Comments do not count (v1.72).
+nocm4() { tr -d '\r' < "$1" | sed '/^# Compute Module 4 (v1.64)/,/^otg_mode=1$/d; /^[[:space:]]*#/d' | cat -s; }
 if ! cmp -s <(nocm4 "$W/new/config.txt") <(nocm4 "$W/old/config.txt") || ! cmp -s "$W/new/floppy.txt" "$W/old/floppy.txt"; then
     echo "make-update: config.txt or floppy.txt differs from v$PREV_V:"
     diff -u "$W/old/config.txt" "$W/new/config.txt" | sed 's/^/    /' || true
