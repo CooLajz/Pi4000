@@ -2223,7 +2223,7 @@ static const char *const osd_label[OI_N] = {
     "Device", "Assign all", "Up", "Down", "Left", "Right", "Cross / A", "Circle / B", "Square / X", "Triangle / Y",
     "L1", "R1", "L2", "R2", "L3 (stick)", "R3 (stick)", "Select", "Start", "Home / PS", "Remove setup", "L2 (key $5A)", "R2 (key $5B)", "Select (key $5C)", "Home (key $5D)", "Red", "Blue",
     "Save", "Defaults", "Restart", "Power off", "Help",
-    "System", "Memory", "Display", "Floppy drives", "Menu", "Drives", "Controller", "Sound", "Bluetooth", "WLAN", "Controller setup",
+    "System", "Memory", "Display", "Floppy drives", "Menu", "Drives", "Controller", "Sound", "Bluetooth", "WLAN", "CD32 pad",
 };
 static const char *const osd_label_de[OI_N] = {
     "Scanlines", "Form", "CRT-Maske", "Look", "Groesse", "Skalierung", "Helligkeit", "Gamma",
@@ -2241,7 +2241,7 @@ static const char *const osd_label_de[OI_N] = {
     "Geraet", "Alle zuweisen", "Hoch", "Runter", "Links", "Rechts", "Kreuz / A", "Kreis / B", "Quadrat / X", "Dreieck / Y",
     "L1", "R1", "L2", "R2", "L3 (Stick)", "R3 (Stick)", "Select", "Start", "Home / PS", "Setup loeschen", "L2 (Taste $5A)", "R2 (Taste $5B)", "Select (Taste $5C)", "Home (Taste $5D)", "Rot", "Blau",
     "Speichern", "Standard", "Neustart", "Ausschalten", "Hilfe",
-    "System", "Speicher", "Bild", "Diskettenlaufwerke", "Menue", "Laufwerke", "Controller", "Ton", "Bluetooth", "WLAN", "Controller-Setup",
+    "System", "Speicher", "Bild", "Diskettenlaufwerke", "Menue", "Laufwerke", "Controller", "Ton", "Bluetooth", "WLAN", "CD32-Pad",
 };
 /* Areas on the left, values on the right - BMCA's F11 layout, as one list
    per level: the area list (with the actions below it) and one per area. */
@@ -2251,15 +2251,14 @@ static const uint8_t osd_list_top[] = { OI_CAT_SYSTEM, OI_CAT_MEM, OI_CAT_DISPLA
 static const uint8_t osd_list_system[] = { OI_KICK, OI_CPU, OI_CPUSPEED, OI_CHIPSPEED, OI_PICLOCK, OI_PI_MHZ, OI_PI_TEMP, OI_CHIPSET, OI_VIDEO,
                                            OI_RCTRL, OI_AMIGA_RESET };
 /* like BMCA's "Controller": what each pad button does, autofire, keys */
-static const uint8_t osd_list_pad[] = { OI_PAD_INFO, OI_PAD_PORT, OI_PAD_CD32, OI_PAD_FIRE, OI_PAD_FIRE2, OI_PAD_UP,
+static const uint8_t osd_list_pad[] = { OI_PAD_INFO, OI_PAD_PORT, OI_PAD_FIRE, OI_PAD_FIRE2, OI_PAD_UP,
                                         OI_PAD_AUTO, OI_PAD_MENU, OI_PAD_RATE, OI_KBJOY, OI_KB_AUTO, OI_MOUSE_SPEED, OI_PAD_HELD };
 /* v1.71: a controller with a setup: its other buttons too */
-static const uint8_t osd_list_padown[] = { OI_PAD_INFO, OI_PAD_PORT, OI_PAD_CD32, OI_PAD_FIRE, OI_PAD_FIRE2, OI_PAD_UP, OI_PAD_AUTO,
+static const uint8_t osd_list_padown[] = { OI_PAD_INFO, OI_PAD_PORT, OI_PAD_FIRE, OI_PAD_FIRE2, OI_PAD_UP, OI_PAD_AUTO,
                                            OI_PAD_GREEN, OI_PAD_YELLOW, OI_PAD_REW, OI_PAD_FFW, OI_PAD_PLAY, OI_PAD_L2, OI_PAD_R2,
                                            OI_PAD_SEL, OI_PAD_HOME, OI_PAD_MENU, OI_PAD_RATE, OI_KBJOY, OI_KB_AUTO, OI_MOUSE_SPEED, OI_PAD_HELD };
-/* v1.68: the CD32 pad: laid out as that pad is, only to look at
-   (OI_PAD_CD32 has the same place in all three lists: the cursor stays on it) */
-static const uint8_t osd_list_pad32[] = { OI_PAD_INFO, OI_PAD_PORT, OI_PAD_CD32, OI_PAD_RED, OI_PAD_BLUE, OI_PAD_GREEN, OI_PAD_YELLOW, OI_PAD_REW,
+/* v1.68: the CD32 pad: laid out as that pad is, only to look at */
+static const uint8_t osd_list_pad32[] = { OI_PAD_INFO, OI_PAD_PORT, OI_PAD_RED, OI_PAD_BLUE, OI_PAD_GREEN, OI_PAD_YELLOW, OI_PAD_REW,
                                           OI_PAD_FFW, OI_PAD_PLAY, OI_PAD_L2, OI_PAD_R2, OI_PAD_SEL, OI_PAD_HOME, OI_PAD_MENU, OI_KBJOY, OI_KB_AUTO, OI_PAD_RATE, OI_MOUSE_SPEED, OI_PAD_HELD };
 extern int bm_pad_fixed_get(int i);
 extern volatile int bm_pad_own;
@@ -2297,10 +2296,13 @@ static int osd_pad_fixed(int item)
 static int osd_learn;               /* OI_PAD_*: waiting for a pad button (the row) */
 static uint32_t osd_learn_prev;     /* buttons held when it began */   /* one machine: no model row */
 #include "bm_cfg.h"
-/* v1.70: which button of the controller is which (bm_padmap.h) */
-static const uint8_t osd_list_padset[] = { OI_PS_DEV, OI_PS_ALL, OI_PS_UP, OI_PS_DOWN, OI_PS_LEFT, OI_PS_RIGHT, OI_PS_S, OI_PS_E, OI_PS_W, OI_PS_N,
+/* v1.70: which button of the controller is which (bm_padmap.h). v1.72: the area
+   is called CD32 pad and begins with its switch: on, or off and set up by hand */
+static const uint8_t osd_list_padset[] = { OI_PAD_CD32, OI_PS_DEV, OI_PS_ALL, OI_PS_UP, OI_PS_DOWN, OI_PS_LEFT, OI_PS_RIGHT, OI_PS_S, OI_PS_E, OI_PS_W, OI_PS_N,
                                            OI_PS_L1, OI_PS_R1, OI_PS_L2, OI_PS_R2, OI_PS_L3, OI_PS_R3, OI_PS_SELECT, OI_PS_START, OI_PS_HOME, OI_PS_RESET };
 #define PS_WAIT 8                            /* s for each button of "Assign all" */
+/* a row that only shows something while the CD32 pad is on: that pad's buttons, and the setup by hand */
+static int osd_pad_grey(int it) { return osd_pad_fixed(it) >= 0 || (bm_pad_cd32 && it >= OI_PS_DEV && it <= OI_PS_RESET); }
 static int ps_is_button(int it) { return it >= OI_PS_UP && it <= OI_PS_HOME; }
 static int ps_index(int it)                  /* its place in the setup */
 {
@@ -3743,11 +3745,10 @@ static void osd_enter(void)
         else ps_next();
         return;
     }
-    if (it == OI_PS_DEV) return;
+    if (osd_pad_grey(it) || it == OI_PS_DEV) return;
     if (it == OI_PS_ALL) { ps_begin(OI_PS_UP, 1); return; }
     if (it == OI_PS_RESET) { if (bm_padset_has()) bm_padset_put(bm_ps_key, 0); return; }
     if (ps_is_button(it)) { if (bm_ps_key) ps_begin(it, 0); return; }
-    if (osd_pad_fixed(it) >= 0) return;
     if (osd_pad_button(it)) {
         extern volatile uint32_t bm_pad_raw;
         osd_learn = osd_learn == it ? 0 : it;     /* Enter again: stop waiting */
@@ -3842,7 +3843,7 @@ void aga_osd_tick(void)
     if (!osd_open) { osd_rep_code = 0; osd_learn = 0; return; }
     if (osd_learn && ps_is_button(osd_learn)) {
         ps_tick();
-        if (osd_learn && ps_all) osd_row = 2 + osd_learn - OI_PS_UP;
+        if (osd_learn && ps_all) osd_row = 3 + osd_learn - OI_PS_UP;
     } else if (osd_learn) {   /* a pad button that was not held when learning began */
         extern volatile uint32_t bm_pad_raw;
         uint32_t r = bm_pad_raw, nw = r & ~osd_learn_prev;
@@ -4852,7 +4853,7 @@ static void osd_draw(const struct osd_fb *f)
             int ly = y_list + (r - first) * rh;
             int sel = osd_level && r == osd_row;
             if (sel) osd_fill(f, xr - cw / 2, ly - 1, x + w - cw / 2 - (xr - cw / 2), ch, white);
-            osd_text(f, xr, ly, osd_lbl(it), osd_pad_fixed(it) >= 0 ? (sel ? 0xFF8090A8u : 0xFF90A8C8u) : sel ? sel_fg : dim);
+            osd_text(f, xr, ly, osd_lbl(it), osd_pad_grey(it) ? (sel ? 0xFF8090A8u : 0xFF90A8C8u) : sel ? sel_fg : dim);
             char v[48], vv[56];
             osd_value_text(it, v);
             if (v[0]) {
@@ -4861,7 +4862,7 @@ static void osd_draw(const struct osd_fb *f)
                 int ro = it == OI_CPU || it == OI_FASTRAM || it == OI_EMURAM || it == OI_HDINFO || it == OI_KBINFO ||
                          it == OI_KBTIME || it == OI_PAD_INFO || it == OI_PAD_HELD || it == OI_PI_TEMP || it == OI_PS_DEV || it == OI_PS_ALL || it == OI_PS_RESET ||
                          it == OI_PI_MHZ || it == OI_BT_STATE || it == OI_WLAN_NET || it == OI_WLAN_STATE || it == OI_WLAN_ADDR ||
-                         it == OI_WLAN_SMB || it == OI_WLAN_SMBPW || osd_pad_fixed(it) >= 0 ||
+                         it == OI_WLAN_SMB || it == OI_WLAN_SMBPW || osd_pad_grey(it) ||
                          (it == OI_USB && bm_usbd_state() != BM_USBD_IN && bm_usbd_state() != BM_USBD_MOUNTED);
                 int k = 0, maxv = rcols - lab - 4;
                 if (maxv < 4) maxv = 4;

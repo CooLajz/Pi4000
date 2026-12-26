@@ -38,8 +38,8 @@ int main(int argc,char**argv){
   if(getenv("OSD_VH")) f.h=atoi(getenv("OSD_VH"));      /* a lower picture (NTSC, small screens) */
   osd_open=1; if(lvl==7){ osd_direct=4; welcome_mb=30419; help_page=cat; } else if(lvl==8){ osd_direct=3; welcome_mb=30419; } else if(lvl==10){ osd_direct=5; } else if(lvl==11){ osd_direct=6; wl_row=row; } else if(lvl==13){ osd_show(1, OI_CAT_DRIVES, 1); osd_pick=1; osd_pick_row=row; } else if(lvl==12){ osd_direct=7; strcpy(wl_ssid,"FRITZ!Box 7590 XY"); strcpy(wl_pw,"geheim#123"); wl_pwlen=10; } else if(lvl==9){ osd_direct=1; flp_drive=cat; flp_row=row; } else { osd_show(lvl, lvl? OI_CAT_SYSTEM+cat : 0, row); if(!lvl) osd_row=cat; }
   /* v1.70: the controller setup is area 10 */
-  if(getenv("OSD_PAD")){ bm_ps_key=0x045e028e; bm_ps_kind=1; }
-  if(getenv("OSD_ALL")){ ps_begin(OI_PS_UP,1); ps_dev=bm_ps_key; for(int i=0;i<10;i++){ ps_src[ps_index(osd_learn)]=i<4?31-i%2:i-3; ps_next(); } osd_row=2+osd_learn-OI_PS_UP; }
+  if(getenv("OSD_PAD")){ if(getenv("OSD_CD32")) bm_pad_cd32=1;  bm_ps_key=0x045e028e; bm_ps_kind=1; }
+  if(getenv("OSD_ALL")){ ps_begin(OI_PS_UP,1); ps_dev=bm_ps_key; for(int i=0;i<10;i++){ ps_src[ps_index(osd_learn)]=i<4?31-i%2:i-3; ps_next(); } osd_row=3+osd_learn-OI_PS_UP; }
   osd_draw(&f);
   if(getenv("OSD_MEAS")){ struct osd_meas m={1<<30,1<<30,-(1<<30),-(1<<30),0}; struct osd_fb g=f; g.m=&m; osd_draw(&g);
     printf("%s %d %d\n",argv[5]?argv[5]:"o",m.x1-m.x0,m.y1-m.y0); }

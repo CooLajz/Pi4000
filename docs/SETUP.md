@@ -237,16 +237,17 @@ controllers count in the menu. If a GPIO joystick is enabled on the same
 Amiga port, it takes priority.
 
 **CD32 pad** (v1.68, all models, USB and Bluetooth): only for a pad of the
-CD32, or a controller that is to be exactly that. With **F11 → Controller →
-CD32 pad** on, the buttons lie as on the CD32's pad: Cross red (fire), Circle
+CD32, or a controller that is to be exactly that. With **F11 → CD32 pad →
+CD32 pad** on (up to v1.71: F11 → Controller), the buttons lie as on the CD32's pad: Cross red (fire), Circle
 blue, Square green, Triangle yellow, L1 and R1 the shoulders, Start
-Play/Pause. Its rows are greyed out, and Fire, Fire 2, Jump and Autofire rest;
+Play/Pause. The rows in F11 → Controller and the setup by hand are greyed out, and Fire, Fire 2, Jump and Autofire rest;
 switched off, they are back as they were (v1.71). Only the menu button always
 stays the menu button. Off by default. In Amiga port 1 it is there while a
 controller is used, not the mouse.
 
-**Controller setup** (v1.70, all models): every controller numbers its buttons
-in its own way. In **F11 → Controller setup** you can say which one is L1, R1,
+**Setting up your own controller** (v1.70, all models): every controller
+numbers its buttons in its own way. In **F11 → CD32 pad** (up to v1.71:
+Controller setup) leave the CD32 pad **off**; below it you can say which one is L1, R1,
 L2 and so on. Press a button on the controller first, choose **Assign all** and
 press what the menu asks for; Enter on the keyboard means "it has none", Esc
 stops. Each row can also be set alone, and **Remove setup** goes back. Then

@@ -2,6 +2,10 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.72
+
+- **F11 → CD32 pad** (all models; not tested on real hardware yet): the area "Controller setup" is now called **CD32 pad** and begins with that pad's switch, which was in **F11 → Controller** before. On: the controller is a CD32 pad, and everything below is greyed out. Off: set your own controller up right below it. **F11 → Controller** stays as it is, without the switch. Nothing changes in what the buttons do, and saved settings are kept.
+
 ## v1.71
 
 - **Your controller setup is binding, every button arrives** (all models; not tested on real hardware yet): so far the setup only gave the buttons their names, and Start, Select, L1 or R1 never reached the Amiga. Now they do, with the CD32 pad off: Fire, Fire 2, Jump and Autofire as set in **F11 → Controller**, and below them rows for all the others, set by name with the first setup: Square, Triangle, L1, R1 and Start as the buttons green, yellow, shoulders and Play/Pause, which programs read at the joystick port; L2, R2, and new: Select and Home as the Amiga's raw keys $5A to $5D. Each row can be changed and stays that way; the menu button comes before all others. A controller without a setup works exactly as before.
