@@ -5882,6 +5882,7 @@ static void shot_rtg_line(volatile struct bmhd_rtg *r, uint32_t y, uint8_t *q)
     for (uint32_t x = 0; x < w; x++, q += 3) {
         uint32_t R, G, B;
         if (fmt == 6) { R = p[4 * x + 1]; G = p[4 * x + 2]; B = p[4 * x + 3]; }
+        else if (fmt == 9) { B = p[4 * x]; G = p[4 * x + 1]; R = p[4 * x + 2]; }      /* v1.73: B,G,R,A */
         else if (fmt == 4 || fmt == 5) {
             uint32_t v = p[2 * x] | ((uint32_t)p[2 * x + 1] << 8);
             if (fmt == 4) { R = (v >> 11) << 3; G = ((v >> 5) & 63) << 2; B = (v & 31) << 3; }

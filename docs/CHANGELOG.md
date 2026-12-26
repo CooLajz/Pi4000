@@ -2,6 +2,10 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.73
+
+- **Full-screen 3D on the Pi 4's 3D unit** (issue #49, found and tested by SteveElbows on a Pi 400): the RTG screen modes with 32 bit are now also there as BGRA. `ogles3.library` (OpenGL ES) and PiStorm3D (MiniGL) need them: they could not open a full screen, and PiStorm3D's windows had wrong colours. For those programs choose a "32bit BGRA" mode for the Workbench. The modes that were there before stay. Screenshots of such screens have the right colours. Pi 3 and Pi 500: the modes are there too, not tested yet.
+
 ## v1.72
 
 - **Many more USB controllers** (Pi 4 and 400; tested with made-up controllers on the PC, not on real ones yet). Thanks to [A State Of Disrepair](https://www.youtube.com/@AStateOfDisrepair), whose video showed what goes wrong:

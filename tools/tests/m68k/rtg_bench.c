@@ -151,7 +151,7 @@ int main(int argc, char **argv)
     check(call("FindCard", base - 30, r) == 0, "FindCard 2. Mal FALSE");
     check(call("InitCard", base - 36, r) != 0, "InitCard TRUE");
     check(rd(BI + 170, 4) == 14, "BoardType BT_uaegfx");
-    check(rd(BI + 200, 2) == 0x72, "RGBFormats CLUT|R5G6B5PC|R5G5B5PC|A8R8G8B8");
+    check(rd(BI + 200, 2) == 0x272, "RGBFormats CLUT|R5G6B5PC|R5G5B5PC|A8R8G8B8|B8G8R8A8");
     check((rd(BI + 186, 4) & ((1u << 26) | (1u << 20) | 2u)) == ((1u << 26) | (1u << 20) | 2u), "Flags");
     check(rd(PAGE + 0x148 + 0x10, 4) == 0x55474658u, "card = UGFX");
 
@@ -207,6 +207,16 @@ int main(int argc, char **argv)
             if (i < 5 && (rd(PAGE + 0x18c, 4) >> 8 & 255) != want[i]) ok = 0;
         }
         check(ok && (rd(PAGE + 0x18c, 4) >> 8 & 255) == 12, "FillRect 32 Bit, fremde Farben gezaehlt");
+    }
+    {   /* v1.73: BGRA (#49): the card draws the pen as it comes, four bytes a pixel; nothing is counted or turned round */
+        uint32_t ri = 0x6000, mem = 0x200000, n = rd(PAGE + 0x18c, 4), z[16] = { 1, 1, 3, 2, 0x112233ff, 0xff, 0, 9, BI, ri };
+        wr(ri, mem, 4); wr(ri + 4, 64, 2); wr(ri + 8, 9, 4);
+        for (int i = 0; i < 256; i += 4) wr(mem + i, 0, 4);
+        call("FillRect", rd(BI + 382, 4), z);
+        int ok = rd(mem + 68, 4) == 0x112233ff && rd(mem + 128 + 12, 4) == 0x112233ff && !rd(mem + 64, 4) && !rd(mem + 80, 4) && rd(PAGE + 0x18c, 4) == n;
+        uint32_t c[16] = { 1, 1, 5, 2, 3, 2, 0xff, 9, BI, ri };
+        call("BlitRect", rd(BI + 398, 4), c);
+        check(ok && rd(mem + 128 + 20, 4) == 0x112233ff && rd(mem + 192 + 28, 4) == 0x112233ff, "FillRect, BlitRect in BGRA");
     }
     /* v1.21: the hardware sprite */
     check(rd(BI + 186, 4) & 1u, "BIF_HARDWARESPRITE");

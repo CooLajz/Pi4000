@@ -102,8 +102,10 @@ enum { M_PLANAR, M_CHUNKY, M_HICOLOR, M_TRUECOLOR, M_TRUEALPHA };
 enum { RGBFB_NONE, RGBFB_CLUT, RGBFB_R8G8B8, RGBFB_B8G8R8, RGBFB_R5G6B5PC, RGBFB_R5G5B5PC,
        RGBFB_A8R8G8B8, RGBFB_A8B8G8R8, RGBFB_R8G8B8A8, RGBFB_B8G8R8A8, RGBFB_R5G6B5, RGBFB_R5G5B5,
        RGBFB_B5G6R5PC, RGBFB_B5G5R5PC };
-/* what the HVS shows without help: 16 bits little-endian, 32 bits A,R,G,B */
-#define RGBFORMATS ((1u << RGBFB_CLUT) | (1u << RGBFB_R5G6B5PC) | (1u << RGBFB_R5G5B5PC) | (1u << RGBFB_A8R8G8B8))
+/* what the HVS shows without help: 16 bits little-endian, 32 bits A,R,G,B -
+   and v1.73 B,G,R,A, which the libraries for the Pi's 3D unit draw in
+   (ogles3, PiStorm3D; issue #49, found and tested by SteveElbows) */
+#define RGBFORMATS ((1u << RGBFB_CLUT) | (1u << RGBFB_R5G6B5PC) | (1u << RGBFB_R5G5B5PC) | (1u << RGBFB_A8R8G8B8) | (1u << RGBFB_B8G8R8A8))
 
 #define BT_uaegfx 14
 #define BIF_HARDWARESPRITE    (1u << 0)
