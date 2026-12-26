@@ -232,8 +232,9 @@ static volatile uint8_t cd32_port1;
 volatile int bm_cd32_seen;                 /* a program has read the pad's buttons (for the log) */
 static int cd32_on(int port)
 {
-    extern volatile int bm_pad_cd32;
-    return bm_pad_cd32 && (port == 1 || cd32_port1);
+    extern volatile int bm_pad_cd32, bm_pad_own;
+    /* v1.71: also with a controller setup - its Start, L1, R1 ... have no other way to a program */
+    return (bm_pad_cd32 || bm_pad_own) && (port == 1 || cd32_port1);
 }
 /* the 68k wrote CIA-A's port A or its direction (vectors.c) */
 void aga_virtual_cd32_cia(uint8_t pra, uint8_t ddra)

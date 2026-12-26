@@ -15,8 +15,8 @@ int main(void)
 {
     /* no setup: nothing changes, whatever comes in */
     for (int i = 0; i < 200000; i++) {
-        uint32_t raw = (uint32_t)rand() << 8 ^ (uint32_t)rand(); uint16_t j = rand() & 0x303, k = j;
-        assert(bm_pad_setup(rand() & 7, rand() % 3, rand() & 1, raw, &j) == raw && j == k);
+        uint32_t raw = ((uint32_t)rand() << 8 ^ (uint32_t)rand()) & 0x0fffffffu; uint16_t j = rand() & 0x303, k = j; int kind = rand() % 3;
+        assert(bm_pad_setup(rand() & 7, kind, rand() & 1, raw, &j) == (raw | (uint32_t)kind << 28) && j == k);
     }
 
     /* an Xbox 360 controller: own numbers 7 back, 8 start, 9/10 sticks, 11 guide, 12/13 triggers */
@@ -37,17 +37,13 @@ int main(void)
         for (int b = 0; b < 28; b++) {
             j = 0;
             uint32_t l = bm_pad_map(bm_pad_setup(K, 1, 1, 1u << b, &j), 1, &u, &a);
-            if (round < 2) {         /* v1.71: the setup has switched the CD32 pad on, by the names; the menu's button stays */
-                static const uint32_t w[28] = { 1, 2, 8, 16, 64, 32, 1024, 0, 0, 0, 2048, 256, 512 };
-                assert(l == w[b] && bm_pad_cd32);
-                bm_pad_cd32 = 0;                                     /* off: everything as it was */
-                j = 0; l = bm_pad_map(bm_pad_setup(K, 1, 1, 1u << b, &j), 1, &u, &a);
-                assert(bm_pad_menu_held == wm[b]);
-                bm_pad_cd32 = 1;
-            } else { bm_pad_cd32 = 0; j = 0; l = bm_pad_map(bm_pad_setup(K, 1, 1, 1u << b, &j), 1, &u, &a); }
+            if (round < 2) {         /* v1.71: the setup brings its other buttons too, by the names */
+                static const uint32_t more[28] = { 0, 0, 8, 16, 0, 32, 1024, 0, 0, 0, 2048, 0, 512 };
+                assert((l & ~was[b]) == more[b]); l &= ~more[b];
+            }
             assert(l == was[b] && u == wu[b] && a == wa[b] && bm_pad_menu_held == wm[b] && !j);
         }
-        if (round < 2) assert(bm_pad_menu == 10 && bm_pad_up == 7 && bm_pad_auto == 5 && bm_pad_play == 10 && bm_pad_cd32 && bm_padset_has());
+        if (round < 2) assert(bm_pad_menu == 10 && bm_pad_up == 7 && bm_pad_auto == 5 && bm_pad_play == 10 && !bm_pad_cd32 && bm_padset_has());
         else assert(bm_pad_menu == 8 && bm_pad_up == 12 && bm_pad_play == 8 && bm_pad_l2 == 12 && bm_pad_r2 == 13 && bm_pad_sel == 7 && bm_pad_home == 11 && !bm_padset_has());
     }
 
@@ -57,14 +53,14 @@ int main(void)
         int l = i & 1, r = i >> 1 & 1, up = i >> 2 & 1, d = i >> 3 & 1;
         if ((l && r) || (up && d)) continue;
         j = enc(l, r, up, d);
-        assert(bm_pad_setup(K, 1, 1, 0, &j) == 0 && j == enc(l, r, up, d));
+        assert((bm_pad_setup(K, 1, 1, 0, &j) & 0x0fffffffu) == 0 && j == enc(l, r, up, d));
     }
     /* an adapter with its cross on buttons 13 to 16, the stick still works; up and down of the stick exchanged */
     uint8_t x[BM_PADSET_N] = { 3, 2, 4, 1, 7, 8, 5, 6, 9, 10, 11, 12, 0, 16, 14, 13, 15 };
     bm_padset_put(5, x);
-    j = 0; assert(bm_pad_setup(5, 0, 0, 1u << 12, &j) == 0 && j == enc(0, 0, 1, 0));
-    j = 0; assert(bm_pad_setup(5, 0, 0, 1u << 15 | 1u << 2, &j) == 1 && j == enc(1, 0, 0, 0));
-    j = enc(0, 1, 0, 0); assert(bm_pad_setup(5, 0, 0, 1u << 20, &j) == 1u << 20 && j == enc(0, 1, 0, 0));
+    j = 0; assert((bm_pad_setup(5, 0, 0, 1u << 12, &j) & 0x0fffffffu) == 0 && j == enc(0, 0, 1, 0));
+    j = 0; assert((bm_pad_setup(5, 0, 0, 1u << 15 | 1u << 2, &j) & 0x0fffffffu) == 1 && j == enc(1, 0, 0, 0));
+    j = enc(0, 1, 0, 0); assert((bm_pad_setup(5, 0, 0, 1u << 20, &j) & 0x0fffffffu) == 1u << 20 && j == enc(0, 1, 0, 0));
     x[15] = 32; x[16] = 31; bm_padset_put(5, x);
     j = enc(0, 0, 1, 0); bm_pad_setup(5, 0, 0, 0, &j); assert(j == enc(0, 0, 0, 1));
     /* the second controller's setup leaves the assignments alone; the first one's is still there */

@@ -85,11 +85,11 @@ static int    pause_on = 1;     /* Amiga stands still while a menu is open */
    kb_auto: the keyboard joystick's fire key fires on and off too. */
 volatile int bm_pad_fire = 1, bm_pad_fire2 = 2, bm_pad_up, bm_pad_auto, bm_pad_rate = 1,
              bm_pad_port1, bm_kb_auto;
-/* v1.68: the pad of the CD32 (frf_cd32pad.h). v1.71: while it is on, its own
-   assignments count, red and blue too; fire, fire 2, jump and autofire above
-   rest, and come back as they were when it is off */
+/* v1.68: the pad of the CD32 (frf_cd32pad.h). v1.71: on, the buttons lie as on
+   that pad and none of these count. Off, these do: fire, fire 2, jump and
+   autofire above, and for a controller with a setup the others here too, so
+   that every one of its buttons reaches the Amiga (bm_pad_map) */
 static void pm_load(void), pm_save(void);           /* the controllers' setups */
-volatile int bm_pad_red = 1, bm_pad_blue = 2;
 volatile int bm_pad_cd32, bm_pad_green = 3, bm_pad_yellow = 4, bm_pad_rew = 5, bm_pad_ffw = 6, bm_pad_play = 8;
 volatile int bm_pad_l2 = 12, bm_pad_r2 = 13;       /* v1.70: Amiga keys $5A and $5B, with the CD32 pad on */
 volatile int bm_pad_sel, bm_pad_home;              /* v1.71: $5C and $5D, set by the controller setup (bm_padmap.h) */
@@ -875,12 +875,11 @@ static void card_load(void)
 #ifdef AGA_PI5
         audio_jack = 0;                 /* the Pi 500 has no jack */
 #endif
-        {   static const char *const k[20] = { "pad_fire", "pad_fire2", "pad_up", "pad_auto", "pad_rate", "pad_port", "kb_auto", "pad_menu",
-                                                 "pad_cd32", "pad_green", "pad_yellow", "pad_rew", "pad_ffw", "pad_play", "pad_l2", "pad_r2", "pad_select", "pad_home", "pad_red", "pad_blue" };
-            volatile int *v[20] = { &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_rate, &bm_pad_port1, &bm_kb_auto, &bm_pad_menu,
-                                      &bm_pad_cd32, &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play, &bm_pad_l2, &bm_pad_r2, &bm_pad_sel, &bm_pad_home, &bm_pad_red, &bm_pad_blue };
-            for (int i = 0; i < 20; i++) {
-                if (i == 18) { bm_pad_red = bm_pad_fire; bm_pad_blue = bm_pad_fire2; }     /* until v1.70 these were it */
+        {   static const char *const k[18] = { "pad_fire", "pad_fire2", "pad_up", "pad_auto", "pad_rate", "pad_port", "kb_auto", "pad_menu",
+                                                 "pad_cd32", "pad_green", "pad_yellow", "pad_rew", "pad_ffw", "pad_play", "pad_l2", "pad_r2", "pad_select", "pad_home" };
+            volatile int *v[18] = { &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_rate, &bm_pad_port1, &bm_kb_auto, &bm_pad_menu,
+                                      &bm_pad_cd32, &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play, &bm_pad_l2, &bm_pad_r2, &bm_pad_sel, &bm_pad_home };
+            for (int i = 0; i < 18; i++) {
                 kv_get(ini_text, k[i], c, sizeof c);
                 if (!c[0]) continue;
                 int n = 0;
@@ -1957,10 +1956,20 @@ static void pm_load(void)
         kv_get(ini_text, k, c, sizeof c);
         if (!pm_parse(c, &padmaps[i])) padmaps[i].key = 0;
     }
-    /* v1.71: a setup made with v1.70 has not set the rows yet - once; Save keeps it */
+    /* v1.71: a setup made with v1.70 has not set the rows yet - once; Save keeps it.
+       And v1.70 took fire and fire 2 along from the controller's own buttons 1
+       and 2: back to cross and circle */
     kv_get(ini_text, "pad_names", c, sizeof c);
-    pm_named = ieq(c, "on");
-    for (int i = 0; i < PM_MAPS && !pm_named; i++) if (padmaps[i].key) pm_rows();
+    pm_named = ieq(c, "2") ? 2 : ieq(c, "on") ? 1 : 0;
+    for (int i = 0; i < PM_MAPS && pm_named < 2; i++) {
+        const uint8_t *s = padmaps[i].src;
+        int f = bm_pad_fire, g = bm_pad_fire2;
+        if (!padmaps[i].key) continue;
+        if (f >= 1 && f <= PM_BUTTONS && g >= 1 && g <= PM_BUTTONS && s[f - 1] == 1 && s[g - 1] == 2 && s[0] && s[1]) { bm_pad_fire = 1; bm_pad_fire2 = 2; }
+        if (!pm_named) pm_rows();
+        pm_named = 2;
+    }
+    pm_count();
 }
 static void pm_save(void)
 {
@@ -1971,43 +1980,46 @@ static void pm_save(void)
         pm_text(&padmaps[i], c);
         kv_set(ini_text, &ini_len, 4096, k, c);
     }
-    if (pm_named || kv_has(ini_text, "pad_names")) kv_set(ini_text, &ini_len, 4096, "pad_names", pm_named ? "on" : "off");
+    if (pm_named || kv_has(ini_text, "pad_names")) kv_set(ini_text, &ini_len, 4096, "pad_names", pm_named ? "2" : "off");
 }
 
+/* raw as bm_pad_setup() gives it: 28 buttons, above them what is known about the controller */
 uint32_t bm_pad_map(uint32_t raw, int first, int *up, int *autof)
 {
+    const int own = (raw & PM_F_SETUP) != 0, kind = (int)(raw >> 28 & 3u), menu = bm_pad_menu;
+    raw &= 0x0fffffffu;
     if (first) bm_pad_raw = raw;
-    const int cd32 = bm_pad_cd32;
-    int f1 = cd32 ? bm_pad_red : bm_pad_fire, f2 = cd32 ? bm_pad_blue : bm_pad_fire2;
-    int ju = cd32 ? 0 : bm_pad_up, au = cd32 ? 0 : bm_pad_auto;
     uint32_t used = 0, l = 0;
     #define HELD(n) ((n) > 0 && (raw >> ((n) - 1)) & 1u)
+    if (first) bm_pad_menu_held = HELD(menu);
+    if (menu > 0) used |= 1u << (menu - 1);                     /* v1.50: the menu's button is nothing else */
+    *up = *autof = 0;
+    if (bm_pad_cd32) {                                          /* v1.71: laid out as the CD32's pad, whatever is set below */
+        for (int i = 0; i < PM_FIXED; i++) { int n = pm_fixed[kind][i]; if (HELD(n) && !(used & (1u << (n - 1)))) l |= pm_bit[i]; }
+        return l;
+    }
+    int f1 = bm_pad_fire, f2 = bm_pad_fire2, ju = bm_pad_up, au = bm_pad_auto;
     if (HELD(f1)) l |= 1u;
     if (HELD(f2)) l |= 2u;
     if (f1 > 0) used |= 1u << (f1 - 1);
     if (f2 > 0) used |= 1u << (f2 - 1);
     if (ju > 0) used |= 1u << (ju - 1);
     if (au > 0) used |= 1u << (au - 1);
-    if (bm_pad_menu > 0) used |= 1u << (bm_pad_menu - 1);       /* v1.50: the menu's button is nothing else */
-    if (first) bm_pad_menu_held = HELD(bm_pad_menu);
-    if (cd32) {                              /* v1.68: a button that does something else already is left to that; */
-        const int x[5] = { bm_pad_green, bm_pad_yellow, bm_pad_ffw, bm_pad_rew, bm_pad_play };     /* the CD32 pad has no fire 3 */
-        for (int i = 0; i < 5; i++) if (HELD(x[i]) && !(used & (1u << (x[i] - 1)))) l |= 8u << i;
-        if (HELD(bm_pad_l2) && !(used & (1u << (bm_pad_l2 - 1)))) l |= 256u;      /* PAD_KEY_L2, _R2, _SEL, _HOME (frf_cd32pad.h) */
-        if (HELD(bm_pad_r2) && !(used & (1u << (bm_pad_r2 - 1)))) l |= 512u;
-        if (HELD(bm_pad_sel) && !(used & (1u << (bm_pad_sel - 1)))) l |= 1024u;
-        if (HELD(bm_pad_home) && !(used & (1u << (bm_pad_home - 1)))) l |= 2048u;
-    } else
     if ((raw & ~used) & 4u && !(used & 4u)) l |= 4u;           /* button 3: fire 3 as before, when free */
+    if (own) {                                                  /* v1.71: a setup: its other buttons arrive too */
+        const int x[PM_FIXED] = { 0, 0, bm_pad_green, bm_pad_yellow, bm_pad_ffw, bm_pad_rew, bm_pad_play, bm_pad_l2, bm_pad_r2, bm_pad_sel, bm_pad_home };
+        for (int i = 2; i < PM_FIXED; i++) if (HELD(x[i]) && !(used & (1u << (x[i] - 1)))) l |= pm_bit[i];
+    }
     *up = HELD(ju);
     *autof = HELD(au);
     #undef HELD
     return l;
 }
-/* the menu: this CD32 button is taken by red, blue or the menu's */
+/* the menu: this button is taken by fire, fire 2, jump, autofire or the menu's */
 int bm_osd_pad_taken(int b)
 {
-    return b > 0 && (b == bm_pad_red || b == bm_pad_blue || b == bm_pad_menu);
+    if (b > 0 && bm_pad_cd32) return b == bm_pad_menu;
+    return b > 0 && (b == bm_pad_fire || b == bm_pad_fire2 || b == bm_pad_up || b == bm_pad_auto || b == bm_pad_menu);
 }
 int  bm_osd_afilter(void) { return afilter; }
 void bm_osd_afilter_set(int m)
@@ -2312,12 +2324,12 @@ int bm_osd_save_restart(const int disp[BMD_N])
         itoa_s(b, bm_mouse_pct); kv_set(ini_text, &ini_len, 4096, "maus", b);
         kv_set(ini_text, &ini_len, 4096, "filter", afilter == 1 ? "a500" : afilter == 2 ? "a1200" : "off"); }
     {   char b[16];
-        static const char *const k[17] = { "pad_fire", "pad_fire2", "pad_up", "pad_auto", "pad_rate", "pad_menu",
-                                           "pad_green", "pad_yellow", "pad_rew", "pad_ffw", "pad_play", "pad_l2", "pad_r2", "pad_select", "pad_home", "pad_red", "pad_blue" };
-        volatile int *v[17] = { &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_rate, &bm_pad_menu,
-                                &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play, &bm_pad_l2, &bm_pad_r2, &bm_pad_sel, &bm_pad_home, &bm_pad_red, &bm_pad_blue };
+        static const char *const k[15] = { "pad_fire", "pad_fire2", "pad_up", "pad_auto", "pad_rate", "pad_menu",
+                                           "pad_green", "pad_yellow", "pad_rew", "pad_ffw", "pad_play", "pad_l2", "pad_r2", "pad_select", "pad_home" };
+        volatile int *v[15] = { &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_rate, &bm_pad_menu,
+                                &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play, &bm_pad_l2, &bm_pad_r2, &bm_pad_sel, &bm_pad_home };
         kv_set(ini_text, &ini_len, 4096, "pad_cd32", bm_pad_cd32 ? "on" : "off");
-        for (int i = 0; i < 17; i++) { itoa_s(b, *v[i]); kv_set(ini_text, &ini_len, 4096, k[i], b); }
+        for (int i = 0; i < 15; i++) { itoa_s(b, *v[i]); kv_set(ini_text, &ini_len, 4096, k[i], b); }
         pm_save();
         kv_set(ini_text, &ini_len, 4096, "pad_port", bm_pad_port1 ? "port1" : "port2");
         kv_set(ini_text, &ini_len, 4096, "kb_auto", bm_kb_auto ? "on" : "off");

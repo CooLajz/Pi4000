@@ -2253,15 +2253,22 @@ static const uint8_t osd_list_system[] = { OI_KICK, OI_CPU, OI_CPUSPEED, OI_CHIP
 /* like BMCA's "Controller": what each pad button does, autofire, keys */
 static const uint8_t osd_list_pad[] = { OI_PAD_INFO, OI_PAD_PORT, OI_PAD_CD32, OI_PAD_FIRE, OI_PAD_FIRE2, OI_PAD_UP,
                                         OI_PAD_AUTO, OI_PAD_MENU, OI_PAD_RATE, OI_KBJOY, OI_KB_AUTO, OI_MOUSE_SPEED, OI_PAD_HELD };
-/* v1.68: with the CD32 pad on, its buttons; v1.71: instead of fire, fire 2, jump and autofire, which rest then
-   (OI_PAD_CD32 has the same place in both lists: the cursor stays on it) */
+/* v1.71: a controller with a setup: its other buttons too */
+static const uint8_t osd_list_padown[] = { OI_PAD_INFO, OI_PAD_PORT, OI_PAD_CD32, OI_PAD_FIRE, OI_PAD_FIRE2, OI_PAD_UP, OI_PAD_AUTO,
+                                           OI_PAD_GREEN, OI_PAD_YELLOW, OI_PAD_REW, OI_PAD_FFW, OI_PAD_PLAY, OI_PAD_L2, OI_PAD_R2,
+                                           OI_PAD_SEL, OI_PAD_HOME, OI_PAD_MENU, OI_PAD_RATE, OI_KBJOY, OI_KB_AUTO, OI_MOUSE_SPEED, OI_PAD_HELD };
+/* v1.68: the CD32 pad: laid out as that pad is, only to look at
+   (OI_PAD_CD32 has the same place in all three lists: the cursor stays on it) */
 static const uint8_t osd_list_pad32[] = { OI_PAD_INFO, OI_PAD_PORT, OI_PAD_CD32, OI_PAD_RED, OI_PAD_BLUE, OI_PAD_GREEN, OI_PAD_YELLOW, OI_PAD_REW,
                                           OI_PAD_FFW, OI_PAD_PLAY, OI_PAD_L2, OI_PAD_R2, OI_PAD_SEL, OI_PAD_HOME, OI_PAD_MENU, OI_KBJOY, OI_KB_AUTO, OI_PAD_RATE, OI_MOUSE_SPEED, OI_PAD_HELD };
+extern int bm_pad_fixed_get(int i);
+extern volatile int bm_pad_own;
+static int osd_pad_fixed(int item);
 extern volatile int bm_pad_cd32;
 static volatile int *osd_pad_button(int item)      /* the rows that take a controller's button; NULL: another row */
 {
     extern volatile int bm_pad_fire, bm_pad_fire2, bm_pad_up, bm_pad_auto, bm_pad_menu,
-                        bm_pad_green, bm_pad_yellow, bm_pad_rew, bm_pad_ffw, bm_pad_play, bm_pad_l2, bm_pad_r2, bm_pad_sel, bm_pad_home, bm_pad_red, bm_pad_blue;
+                        bm_pad_green, bm_pad_yellow, bm_pad_rew, bm_pad_ffw, bm_pad_play, bm_pad_l2, bm_pad_r2, bm_pad_sel, bm_pad_home;
     switch (item) {
     case OI_PAD_FIRE:   return &bm_pad_fire;
     case OI_PAD_FIRE2:  return &bm_pad_fire2;
@@ -2277,10 +2284,15 @@ static volatile int *osd_pad_button(int item)      /* the rows that take a contr
     case OI_PAD_R2:     return &bm_pad_r2;
     case OI_PAD_SEL:    return &bm_pad_sel;
     case OI_PAD_HOME:   return &bm_pad_home;
-    case OI_PAD_RED:    return &bm_pad_red;
-    case OI_PAD_BLUE:   return &bm_pad_blue;
     default:            return 0;
     }
+}
+/* a row of the CD32 pad while that is on: its place in bm_padmap.h's order, else -1 */
+static int osd_pad_fixed(int item)
+{
+    static const uint8_t it[11] = { OI_PAD_RED, OI_PAD_BLUE, OI_PAD_GREEN, OI_PAD_YELLOW, OI_PAD_FFW, OI_PAD_REW, OI_PAD_PLAY, OI_PAD_L2, OI_PAD_R2, OI_PAD_SEL, OI_PAD_HOME };
+    for (int i = 0; bm_pad_cd32 && i < 11; i++) if (it[i] == item) return i;
+    return -1;
 }
 static int osd_learn;               /* OI_PAD_*: waiting for a pad button (the row) */
 static uint32_t osd_learn_prev;     /* buttons held when it began */   /* one machine: no model row */
@@ -3044,7 +3056,9 @@ static void osd_value_text(int item, char *buf)
     case OI_PAD_GREEN: case OI_PAD_YELLOW: case OI_PAD_REW: case OI_PAD_FFW: case OI_PAD_PLAY: case OI_PAD_L2: case OI_PAD_R2: case OI_PAD_SEL: case OI_PAD_HOME: case OI_PAD_RED: case OI_PAD_BLUE: {
         extern int bm_osd_pad_taken(int b);
         if (osd_learn == item) { s = osd_en() ? "press a button..." : "Taste druecken..."; break; }
-        int b = *osd_pad_button(item);
+        int fx = osd_pad_fixed(item);
+        volatile int *pb = osd_pad_button(item);
+        int b = fx >= 0 ? bm_pad_fixed_get(fx) : pb ? *pb : 0;
         if (!b) { s = osd_en() ? "none" : "keine"; break; }
         const char *t = osd_en() ? "Button " : "Taste ";
         char *p = buf;
@@ -3369,6 +3383,7 @@ static void osd_change(int item, int dir)
     case OI_PAD_FIRE: case OI_PAD_FIRE2: case OI_PAD_UP: case OI_PAD_AUTO: case OI_PAD_MENU:
     case OI_PAD_GREEN: case OI_PAD_YELLOW: case OI_PAD_REW: case OI_PAD_FFW: case OI_PAD_PLAY: case OI_PAD_L2: case OI_PAD_R2: case OI_PAD_SEL: case OI_PAD_HOME: case OI_PAD_RED: case OI_PAD_BLUE: {
         volatile int *b = osd_pad_button(item);
+        if (!b || osd_pad_fixed(item) >= 0) return;
         *b = *b > 13 ? (dir > 0 ? 0 : 13) : (*b + 14 + dir) % 14;      /* none, buttons 1-13 */
         osd_learn = 0;
         return;
@@ -3440,6 +3455,7 @@ static const uint8_t *osd_cat_list(int cat, int *n)
     }
     case OI_CAT_PAD:
         if (bm_pad_cd32) { *n = (int)sizeof osd_list_pad32; return osd_list_pad32; }
+        if (bm_pad_own) { *n = (int)sizeof osd_list_padown; return osd_list_padown; }
         *n = (int)sizeof osd_list_pad;
         return osd_list_pad;
     case OI_CAT_SOUND:   *n = (int)sizeof osd_list_sound;   return osd_list_sound;
@@ -3731,6 +3747,7 @@ static void osd_enter(void)
     if (it == OI_PS_ALL) { ps_begin(OI_PS_UP, 1); return; }
     if (it == OI_PS_RESET) { if (bm_padset_has()) bm_padset_put(bm_ps_key, 0); return; }
     if (ps_is_button(it)) { if (bm_ps_key) ps_begin(it, 0); return; }
+    if (osd_pad_fixed(it) >= 0) return;
     if (osd_pad_button(it)) {
         extern volatile uint32_t bm_pad_raw;
         osd_learn = osd_learn == it ? 0 : it;     /* Enter again: stop waiting */
@@ -4835,7 +4852,7 @@ static void osd_draw(const struct osd_fb *f)
             int ly = y_list + (r - first) * rh;
             int sel = osd_level && r == osd_row;
             if (sel) osd_fill(f, xr - cw / 2, ly - 1, x + w - cw / 2 - (xr - cw / 2), ch, white);
-            osd_text(f, xr, ly, osd_lbl(it), sel ? sel_fg : dim);
+            osd_text(f, xr, ly, osd_lbl(it), osd_pad_fixed(it) >= 0 ? (sel ? 0xFF8090A8u : 0xFF90A8C8u) : sel ? sel_fg : dim);
             char v[48], vv[56];
             osd_value_text(it, v);
             if (v[0]) {
@@ -4844,7 +4861,7 @@ static void osd_draw(const struct osd_fb *f)
                 int ro = it == OI_CPU || it == OI_FASTRAM || it == OI_EMURAM || it == OI_HDINFO || it == OI_KBINFO ||
                          it == OI_KBTIME || it == OI_PAD_INFO || it == OI_PAD_HELD || it == OI_PI_TEMP || it == OI_PS_DEV || it == OI_PS_ALL || it == OI_PS_RESET ||
                          it == OI_PI_MHZ || it == OI_BT_STATE || it == OI_WLAN_NET || it == OI_WLAN_STATE || it == OI_WLAN_ADDR ||
-                         it == OI_WLAN_SMB || it == OI_WLAN_SMBPW ||
+                         it == OI_WLAN_SMB || it == OI_WLAN_SMBPW || osd_pad_fixed(it) >= 0 ||
                          (it == OI_USB && bm_usbd_state() != BM_USBD_IN && bm_usbd_state() != BM_USBD_MOUNTED);
                 int k = 0, maxv = rcols - lab - 4;
                 if (maxv < 4) maxv = 4;

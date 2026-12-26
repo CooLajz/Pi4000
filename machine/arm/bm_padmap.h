@@ -25,6 +25,25 @@ static struct padmap *pm_find(uint32_t key)
     return 0;
 }
 
+/* v1.71: what bm_pad_setup() tells bm_pad_map() above the 28 buttons: how they
+   are numbered (0 nobody knows, 1 an Xbox 360's, 2 by the names), and whether
+   the controller has a setup */
+#define PM_F_KIND(k) ((uint32_t)(k) << 28)
+#define PM_F_SETUP   0x40000000u
+/* the CD32 pad: red blue green yellow R1 L1 play, and the keys $5A to $5D; what
+   they are for the Amiga (frf_cd32pad.h), and the buttons for each numbering */
+#define PM_FIXED 11
+static const uint16_t pm_bit[PM_FIXED] = { 1, 2, 8, 16, 32, 64, 128, 256, 512, 1024, 2048 };
+static const uint8_t pm_fixed[4][PM_FIXED] = { { 1, 2, 3, 4, 6, 5, 8, 12, 13, 0, 0 }, { 1, 2, 3, 4, 6, 5, 8, 12, 13, 7, 11 },
+                                               { 1, 2, 3, 4, 6, 5, 10, 7, 8, 9, 13 }, { 0 } };
+volatile int bm_pad_own;                       /* a controller has a setup: the ports answer a program that asks for a CD32 pad */
+static void pm_count(void)
+{
+    int n = 0;
+    for (int i = 0; i < PM_MAPS; i++) n += padmaps[i].key != 0;
+    bm_pad_own = n;
+}
+
 /* a controller's buttons and directions on their way to bm_pad_map() */
 uint32_t bm_pad_setup(uint32_t key, int kind, int first, uint32_t raw, uint16_t *joy)
 {
@@ -34,7 +53,7 @@ uint32_t bm_pad_setup(uint32_t key, int kind, int first, uint32_t raw, uint16_t 
     if (first) pm_first_key = key;
     if (bits || key == bm_ps_key) { bm_ps_kind = kind; bm_ps_key = key; bm_ps_bits = bits; }
     const struct padmap *m = pm_find(key);
-    if (!m) return raw;
+    if (!m) return (raw & 0x0fffffffu) | PM_F_KIND(kind);
     uint32_t out = 0, dirs = 0, used = 0;
     for (int i = 0; i < BM_PADSET_N; i++) {
         unsigned s = m->src[i];
@@ -50,7 +69,7 @@ uint32_t bm_pad_setup(uint32_t key, int kind, int first, uint32_t raw, uint16_t 
     if (l && r) l = r = 0;
     if (u && d) u = d = 0;
     *joy = (uint16_t)(l << 9 | (l ^ u) << 8 | r << 1 | (r ^ d));
-    return out;
+    return out | PM_F_KIND(BM_PADKIND_NAMED) | PM_F_SETUP;
 }
 
 /* what a controller without a setup has where: known for the Xbox 360's and
@@ -71,23 +90,27 @@ int bm_padset_has(void) { return pm_find(bm_ps_key) != 0; }
 /* the first controller's buttons can be called by their names */
 int bm_padset_named(void) { return pm_find(pm_first_key) || (pm_first_key && pm_first_key == bm_ps_key && bm_ps_kind == BM_PADKIND_NAMED); }
 
-/* v1.71: the rows of F11 -> Controller by the buttons' names, and the CD32 pad
-   on, without which they do not reach the Amiga. Once: what is changed there
-   by hand afterwards stays (ini pad_names=on, saved with the rows). */
+/* the button of a CD32 pad's row (its place in pm_bit) on the first controller, for the menu */
+int bm_pad_fixed_get(int i)
+{
+    int k = pm_find(pm_first_key) ? BM_PADKIND_NAMED : pm_first_key && pm_first_key == bm_ps_key ? bm_ps_kind : bm_pad_own ? BM_PADKIND_NAMED : 0;
+    return pm_fixed[k & 3][i];
+}
+
+/* v1.71: the rows of F11 -> Controller by the buttons' names. Once: what is
+   changed there by hand afterwards stays (ini pad_names=, saved with the rows). */
 static int pm_named;
 static void pm_rows(void)
 {
-    bm_pad_red = 1; bm_pad_blue = 2;               /* cross, circle */
     bm_pad_green = 3; bm_pad_yellow = 4;           /* square, triangle */
     bm_pad_rew = 5; bm_pad_ffw = 6;                /* L1, R1 */
     bm_pad_l2 = 7; bm_pad_r2 = 8; bm_pad_sel = 9; bm_pad_home = 13;   /* Amiga keys $5A - $5D */
     bm_pad_play = 10;                              /* Start */
-    bm_pad_cd32 = 1;
-    pm_named = 1;
+    pm_named = 2;
 }
 
 /* The setup of the controller `key`: src, or NULL for none any more. With the
-   first setup the CD32 pad's rows go by the names (pm_rows). Fire and fire 2
+   first setup the rows of its other buttons go by the names (pm_rows). Fire and fire 2
    stay as they are, buttons 1 and 2 (cross and circle) by default; set by hand
    they, jump, autofire and the menu button stay on the button of the first
    controller they are on, and their numbers change. Without a setup again, all
@@ -97,10 +120,10 @@ void bm_padset_put(uint32_t key, const uint8_t *src)
     if (!key) return;
     struct padmap *m = pm_find(key);
     if (key == pm_first_key || !pm_first_key) {
-        volatile int *const v[16] = { &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_menu,
-                                      &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play, &bm_pad_l2, &bm_pad_r2, &bm_pad_sel, &bm_pad_home, &bm_pad_red, &bm_pad_blue };
+        volatile int *const v[14] = { &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_menu,
+                                      &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play, &bm_pad_l2, &bm_pad_r2, &bm_pad_sel, &bm_pad_home };
         int stay = src && src[0] && src[1] && bm_pad_fire == 1 && bm_pad_fire2 == 2;
-        for (int i = stay ? 2 : 0; i < (src ? 5 : 16); i++) {
+        for (int i = stay ? 2 : 0; i < (src ? 5 : 14); i++) {
             int n = *v[i], s, k = 0;
             if (n < 1 || n > 28) continue;
             s = m && n <= PM_BUTTONS ? m->src[n - 1] : n;            /* the button itself */
@@ -111,12 +134,12 @@ void bm_padset_put(uint32_t key, const uint8_t *src)
                 for (int q = 0; q < BM_PADSET_N; q++) if (src[q] == s) { taken = 1; if (q < PM_BUTTONS && !k) k = q + 1; }
                 if (!taken && s > PM_BUTTONS && s <= 28) k = s;
             }
-            *v[i] = k ? k : i < 2 ? i + 1 : i >= 14 ? i - 13 : 0;     /* gone: fire and fire 2 never without a button */
+            *v[i] = k ? k : i < 2 ? i + 1 : 0;     /* gone: fire and fire 2 never without a button */
         }
         if (!src) { if (m) pm_named = 0; }
         else if (!pm_named) pm_rows();
     }
-    if (!src) { if (m) m->key = 0; return; }
+    if (!src) { if (m) m->key = 0; pm_count(); return; }
     for (int i = 0; !m && i < PM_MAPS; i++) if (!padmaps[i].key) m = &padmaps[i];
     if (!m) {                                                        /* a fifth one: the oldest goes */
         padmaps[0].key = 0;
@@ -126,6 +149,7 @@ void bm_padset_put(uint32_t key, const uint8_t *src)
     m->key = 0;
     memcpy(m->src, src, BM_PADSET_N);
     __atomic_store_n(&m->key, key, __ATOMIC_RELEASE);
+    pm_count();
 }
 
 /* bm-amiga.ini, padmap1= to padmap4=: "045e028e abcdefghijklmCDEF", a letter

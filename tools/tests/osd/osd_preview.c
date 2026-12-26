@@ -28,11 +28,11 @@ static void dump(const char *fn, int sx, int sy){
   FILE *f=fopen(fn,"wb"); fprintf(f,"P6 %d %d 255\n",800*sx,286*sy);
   for(int y=0;y<286*sy;y++)for(int x=0;x<800*sx;x++){uint32_t c=img[(y/sy)*800+x/sx];fputc(c>>16&255,f);fputc(c>>8&255,f);fputc(c&255,f);}
   fclose(f);}
-void bm_padset_get(uint8_t *m){ static const uint8_t x[17]={1,2,3,4,5,6,12,13,7,8,9,10,11,29,30,31,32}; memcpy(m,x,17); } int bm_padset_has(void){return 1;} int bm_padset_named(void){return 1;} void bm_padset_put(uint32_t k,const uint8_t*m){(void)k;(void)m;}
+void bm_padset_get(uint8_t *m){ static const uint8_t x[17]={1,2,3,4,5,6,12,13,7,8,9,10,11,29,30,31,32}; memcpy(m,x,17); } int bm_padset_has(void){return 1;} int bm_padset_named(void){return 1;} volatile int bm_pad_own; int bm_pad_fixed_get(int i){ static const uint8_t t[11]={1,2,3,4,6,5,10,7,8,9,13}; return t[i]; } void bm_padset_put(uint32_t k,const uint8_t*m){(void)k;(void)m;}
 static int g_en; int bm_osd_lang_en(void){return g_en;}
 int main(int argc,char**argv){
   int lang=argc>1?atoi(argv[1]):0, lvl=argc>2?atoi(argv[2]):0, cat=argc>3?atoi(argv[3]):0, row=argc>4?atoi(argv[4]):0;
-  g_en=lang; if(getenv("OSD_CD32")){ extern volatile int bm_pad_green, bm_pad_yellow, bm_pad_menu; bm_pad_cd32=1; bm_pad_green=3; bm_pad_yellow=4; bm_pad_menu=4; }
+  g_en=lang; if(getenv("OSD_OWN")){ extern volatile int bm_pad_fire,bm_pad_fire2,bm_pad_auto,bm_pad_green,bm_pad_yellow,bm_pad_rew,bm_pad_ffw,bm_pad_play,bm_pad_l2,bm_pad_r2,bm_pad_sel,bm_pad_home; bm_pad_own=1; bm_pad_fire=1; bm_pad_fire2=2; bm_pad_auto=4; bm_pad_green=3; bm_pad_yellow=4; bm_pad_rew=5; bm_pad_ffw=6; bm_pad_play=10; bm_pad_l2=7; bm_pad_r2=8; bm_pad_sel=9; bm_pad_home=13; } if(getenv("OSD_CD32")){ extern volatile int bm_pad_green, bm_pad_yellow, bm_pad_menu; bm_pad_cd32=1; bm_pad_green=3; bm_pad_yellow=4; bm_pad_menu=4; }
   for(int i=0;i<800*286;i++) img[i]=0xFF606060;
   struct osd_fb f={0}; f.d=img; f.pitch=800; f.sx=1; f.sy=1; f.bw=800; f.bh=286; f.x0=80; f.y0=15; f.w=640; f.h=256;
   if(getenv("OSD_VH")) f.h=atoi(getenv("OSD_VH"));      /* a lower picture (NTSC, small screens) */
