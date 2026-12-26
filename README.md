@@ -7,7 +7,7 @@
   <a href="https://pi4000.com/whats-new/">What's new</a>
 </p>
 
-> **Thank you** to **Paweł Lenart** (hrwath) and **nobody**, both from the
+> **Thank you** to **hrwath** and **nobody**, both from the
 > [English Amiga Board](https://eab.abime.net/), for their patches: the Pi 500, the A4000 Kickstarts,
 > a much faster chipset core and sprites, and many fixes. Details [below](#origins-thanks-and-licences).
 
@@ -316,7 +316,7 @@ default applies.
 
 ### Raspberry Pi 500
 
-Brought to Pi4000 by **Paweł Lenart** (hrwath on EAB) and tested by him on a Pi 500 with 8 GB.
+Brought to Pi4000 by **hrwath** (from the English Amiga Board) and tested by him on a Pi 500 with 8 GB.
 The aim is to match the Pi 4 and 400. Details and technical notes:
 [docs/PI500.md](docs/PI500.md).
 
@@ -395,7 +395,7 @@ Please support the original projects directly:
 Special thanks to **Gennaro gtv3000** for kernel and joypad tests during the
 EMU68AGA development.
 
-Special thanks to **Paweł Lenart** (**hrwath** on the [English Amiga Board](https://eab.abime.net/))
+Special thanks to **hrwath** (from the [English Amiga Board](https://eab.abime.net/))
 for bringing Pi4000 to the [Raspberry Pi 500](docs/PI500.md), for the fix that
 lets the A4000's own Kickstart 3.1 start, and for the fixes to Kickstart names,
 large hard disk files and short `.cue` files.

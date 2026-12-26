@@ -1172,7 +1172,7 @@ void frf_vcia_peek(uint32_t out[9])
 }
 
 /* Pi4000: RAMSEY, the A4000's memory controller, as far as Kickstart needs it
-   (contributed by Paweł Lenart, issue #15).
+   (contributed by hrwath, issue #15).
    The "A4000 bonus" module of Kickstart 3.1 (40.68) changes mode bits in the
    control register and waits until they read back; with $FF it waited forever.
    There is no memory behind it: the register only keeps the byte. */

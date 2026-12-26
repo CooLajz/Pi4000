@@ -218,8 +218,8 @@ info "Kopiere Emu68 Kernel..."
 # Der Pi-Bootloader wählt über [pi3]/[pi4] in config.txt den passenden Kernel
 mcopy -i "$P1" "$KERNEL"  ::kernel-pi3.img
 mcopy -i "$P1" "$KERNEL4" ::kernel-pi4.img
-# v1.44: the Raspberry Pi 500 ([pi500] in config.txt), contributed by Paweł
-# Lenart. Its device tree with the "fb" node off, or the firmware sets up no
+# v1.44: the Raspberry Pi 500 ([pi500] in config.txt), contributed by
+# hrwath. Its device tree with the "fb" node off, or the firmware sets up no
 # picture (docs/PI500.md).
 if [[ -f "$KERNEL500" && -f "$FW/bcm2712-rpi-500.dtb" ]]; then
     mcopy -i "$P1" "$KERNEL500" ::kernel-pi500.img
