@@ -83,7 +83,8 @@ int main(void)
         bm_pad_cd32 = 1;
         l = bm_pad_map(raw, 1, &up, &au);
         uint32_t w = (raw & 3) | (raw & 4 ? CD32_GREEN : 0) | (raw & 8 ? CD32_YELLOW : 0) | (raw & 16 ? CD32_REVERSE : 0)
-                   | (raw & 32 ? CD32_FORWARD : 0) | (raw & 128 ? CD32_PLAY : 0);
+                   | (raw & 32 ? CD32_FORWARD : 0) | (raw & 128 ? CD32_PLAY : 0)
+                   | (raw & 2048 ? PAD_KEY_L2 : 0) | (raw & 4096 ? PAD_KEY_R2 : 0);
         assert(l == w);
     }
     bm_pad_up = 3; bm_pad_auto = 5; bm_pad_menu = 8;             /* taken: they stay what they are */
@@ -91,6 +92,17 @@ int main(void)
     bm_pad_up = bm_pad_auto = bm_pad_menu = 0;
     bm_pad_fire = 4;
     assert(bm_pad_map(8, 1, &up, &au) == CD32_RED);
+    /* v1.70: L2 and R2 - not when the button is something else already; the keys go down once and up once */
+    extern volatile int bm_pad_l2, bm_pad_r2;
+    bm_pad_fire = 1; bm_pad_up = 12; bm_pad_menu = 13;
+    assert(bm_pad_map(0x1800, 1, &up, &au) == 0 && up);
+    bm_pad_up = bm_pad_menu = 0; bm_pad_l2 = 7; bm_pad_r2 = 0;
+    assert(bm_pad_map(0x1840, 1, &up, &au) == PAD_KEY_L2);
+    uint8_t h = 0, k[2];
+    assert(frf_pad_keys(&h, 0xff, k) == 0);
+    assert(frf_pad_keys(&h, PAD_KEY_L2, k) == 1 && k[0] == 0x5a && frf_pad_keys(&h, PAD_KEY_L2 | 1, k) == 0);
+    assert(frf_pad_keys(&h, PAD_KEY_R2, k) == 2 && k[0] == 0xda && k[1] == 0x5b);
+    assert(frf_pad_keys(&h, 0, k) == 1 && k[0] == 0xdb && frf_pad_keys(&h, 0, k) == 0);
     puts("CD32 pad: ok");
     return 0;
 }

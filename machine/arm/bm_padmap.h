@@ -79,9 +79,9 @@ void bm_padset_put(uint32_t key, const uint8_t *src)
     if (!key) return;
     struct padmap *m = pm_find(key);
     if (key == pm_first_key) {
-        volatile int *const v[10] = { &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_menu,
-                                      &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play };
-        for (int i = 0; i < 10; i++) {
+        volatile int *const v[12] = { &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_menu,
+                                      &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play, &bm_pad_l2, &bm_pad_r2 };
+        for (int i = 0; i < 12; i++) {
             int n = *v[i], s, k = 0;
             if (n < 1 || n > 28) continue;
             s = m && n <= PM_BUTTONS ? m->src[n - 1] : n;            /* the button itself */

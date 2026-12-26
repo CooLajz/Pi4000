@@ -558,6 +558,10 @@ static void frf_vcia_keyboard_now(uint8_t raw)
     if(pending>frf_kbd_peak)frf_kbd_peak=pending;
     frf_vcia_unlock();
 }
+/* v1.70: a key of the Amiga from a controller (aga_glue.c) - past the menu,
+   which would keep the release of a key to itself while it is open */
+void frf_vcia_keyboard_amiga(uint8_t raw) { frf_vcia_keyboard_now(raw); }
+
 void frf_vcia_keyboard_raw(uint8_t raw)
 {
     frf_vcia_lock();

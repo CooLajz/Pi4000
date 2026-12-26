@@ -365,6 +365,17 @@ void aga_virtual_pad_buttons(int port,uint32_t buttons)
         }
     }
  }
+ {   /* v1.70: L2 and R2 as keys of the Amiga; none while the menu has the pad */
+    static uint32_t btn[2]; static uint8_t held; static volatile uint8_t busy;
+    extern void frf_vcia_keyboard_amiga(uint8_t raw);
+    extern int aga_kbd_allowed(void);
+    uint8_t k[2];
+    while(__atomic_test_and_set(&busy,__ATOMIC_ACQUIRE)){}     /* USB on core 1, Bluetooth on core 2 */
+    btn[port]=aga_osd_hide||!(buttons&(PAD_KEY_L2|PAD_KEY_R2))||!aga_kbd_allowed()?0:buttons;
+    int n=frf_pad_keys(&held,btn[0]|btn[1],k);
+    for(int i=0;i<n;i++)frf_vcia_keyboard_amiga(k[i]);
+    __atomic_clear(&busy,__ATOMIC_RELEASE);
+ }
 }
 void aga_virtual_mouse_update(int dx, int dy, unsigned buttons)
 {

@@ -88,6 +88,7 @@ volatile int bm_pad_fire = 1, bm_pad_fire2 = 2, bm_pad_up, bm_pad_auto, bm_pad_r
 /* v1.68: the pad of the CD32 (frf_cd32pad.h): fire is red, fire 2 blue, and these */
 static void pm_load(void), pm_save(void);           /* the controllers' setups */
 volatile int bm_pad_cd32, bm_pad_green = 3, bm_pad_yellow = 4, bm_pad_rew = 5, bm_pad_ffw = 6, bm_pad_play = 8;
+volatile int bm_pad_l2 = 12, bm_pad_r2 = 13;       /* v1.70: Amiga keys $5A and $5B, with the CD32 pad on */
 /* v1.44: Right Ctrl goes to the Amiga as the right Amiga key (ini rctrl=amiga) */
 volatile int bm_rctrl_ramiga;
 volatile uint32_t bm_pad_raw;             /* buttons held on the first pad, for learning */
@@ -870,11 +871,11 @@ static void card_load(void)
 #ifdef AGA_PI5
         audio_jack = 0;                 /* the Pi 500 has no jack */
 #endif
-        {   static const char *const k[14] = { "pad_fire", "pad_fire2", "pad_up", "pad_auto", "pad_rate", "pad_port", "kb_auto", "pad_menu",
-                                                 "pad_cd32", "pad_green", "pad_yellow", "pad_rew", "pad_ffw", "pad_play" };
-            volatile int *v[14] = { &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_rate, &bm_pad_port1, &bm_kb_auto, &bm_pad_menu,
-                                      &bm_pad_cd32, &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play };
-            for (int i = 0; i < 14; i++) {
+        {   static const char *const k[16] = { "pad_fire", "pad_fire2", "pad_up", "pad_auto", "pad_rate", "pad_port", "kb_auto", "pad_menu",
+                                                 "pad_cd32", "pad_green", "pad_yellow", "pad_rew", "pad_ffw", "pad_play", "pad_l2", "pad_r2" };
+            volatile int *v[16] = { &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_rate, &bm_pad_port1, &bm_kb_auto, &bm_pad_menu,
+                                      &bm_pad_cd32, &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play, &bm_pad_l2, &bm_pad_r2 };
+            for (int i = 0; i < 16; i++) {
                 kv_get(ini_text, k[i], c, sizeof c);
                 if (!c[0]) continue;
                 int n = 0;
@@ -1980,6 +1981,8 @@ uint32_t bm_pad_map(uint32_t raw, int first, int *up, int *autof)
     if (bm_pad_cd32) {                       /* v1.68: a button that does something else already is left to that; */
         const int x[5] = { bm_pad_green, bm_pad_yellow, bm_pad_ffw, bm_pad_rew, bm_pad_play };     /* the CD32 pad has no fire 3 */
         for (int i = 0; i < 5; i++) if (HELD(x[i]) && !(used & (1u << (x[i] - 1)))) l |= 8u << i;
+        if (HELD(bm_pad_l2) && !(used & (1u << (bm_pad_l2 - 1)))) l |= 256u;      /* PAD_KEY_L2, _R2 (frf_cd32pad.h) */
+        if (HELD(bm_pad_r2) && !(used & (1u << (bm_pad_r2 - 1)))) l |= 512u;
     } else
     if ((raw & ~used) & 4u && !(used & 4u)) l |= 4u;           /* button 3: fire 3 as before, when free */
     *up = HELD(ju);
@@ -2295,12 +2298,12 @@ int bm_osd_save_restart(const int disp[BMD_N])
         itoa_s(b, bm_mouse_pct); kv_set(ini_text, &ini_len, 4096, "maus", b);
         kv_set(ini_text, &ini_len, 4096, "filter", afilter == 1 ? "a500" : afilter == 2 ? "a1200" : "off"); }
     {   char b[16];
-        static const char *const k[11] = { "pad_fire", "pad_fire2", "pad_up", "pad_auto", "pad_rate", "pad_menu",
-                                           "pad_green", "pad_yellow", "pad_rew", "pad_ffw", "pad_play" };
-        volatile int *v[11] = { &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_rate, &bm_pad_menu,
-                                &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play };
+        static const char *const k[13] = { "pad_fire", "pad_fire2", "pad_up", "pad_auto", "pad_rate", "pad_menu",
+                                           "pad_green", "pad_yellow", "pad_rew", "pad_ffw", "pad_play", "pad_l2", "pad_r2" };
+        volatile int *v[13] = { &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_rate, &bm_pad_menu,
+                                &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play, &bm_pad_l2, &bm_pad_r2 };
         kv_set(ini_text, &ini_len, 4096, "pad_cd32", bm_pad_cd32 ? "on" : "off");
-        for (int i = 0; i < 11; i++) { itoa_s(b, *v[i]); kv_set(ini_text, &ini_len, 4096, k[i], b); }
+        for (int i = 0; i < 13; i++) { itoa_s(b, *v[i]); kv_set(ini_text, &ini_len, 4096, k[i], b); }
         pm_save();
         kv_set(ini_text, &ini_len, 4096, "pad_port", bm_pad_port1 ? "port1" : "port2");
         kv_set(ini_text, &ini_len, 4096, "kb_auto", bm_kb_auto ? "on" : "off");
