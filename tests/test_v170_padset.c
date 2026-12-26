@@ -6,7 +6,7 @@
 #include <string.h>
 #include "../machine/arm/bm_cfg.h"
 extern volatile int bm_pad_fire, bm_pad_fire2, bm_pad_up, bm_pad_auto, bm_pad_menu, bm_pad_menu_held,
-                    bm_pad_cd32, bm_pad_green, bm_pad_yellow, bm_pad_rew, bm_pad_ffw, bm_pad_play;
+                    bm_pad_cd32, bm_pad_green, bm_pad_yellow, bm_pad_rew, bm_pad_ffw, bm_pad_play, bm_pad_l2, bm_pad_r2, bm_pad_sel;
 uint32_t bm_pad_map(uint32_t raw, int first, int *up, int *autof);
 #define K 0x045e028eu
 
@@ -25,7 +25,7 @@ int main(void)
     bm_pad_setup(K, BM_PADKIND_X360, 1, 1, &j);
     bm_padset_get(m);
     assert(!bm_padset_has() && m[6] == 12 && m[9] == 8);
-    bm_pad_menu = 8; bm_pad_up = 12; bm_pad_auto = 5; bm_pad_cd32 = 1; bm_pad_play = 7;
+    bm_pad_menu = 8; bm_pad_up = 12; bm_pad_auto = 5;
     /* what each of its buttons does, before and after: the same */
     uint32_t was[28]; int wu[28], wa[28], wm[28], u, a;
     for (int b = 0; b < 28; b++) {
@@ -37,10 +37,14 @@ int main(void)
         for (int b = 0; b < 28; b++) {
             j = 0;
             uint32_t l = bm_pad_map(bm_pad_setup(K, 1, 1, 1u << b, &j), 1, &u, &a);
-            assert(l == was[b] && u == wu[b] && a == wa[b] && bm_pad_menu_held == wm[b] && !j);
+            if (round < 2 && b != 7 && b != 11 && b != 4) {         /* v1.71: the names; menu, jump and autofire keep theirs */
+                uint32_t w = b == 2 ? 8 : b == 3 ? 16 : b == 5 ? 32 : b == 6 ? 1024 : b == 12 ? 512 : was[b];
+                assert(l == w);
+            }
+            assert(u == wu[b] && a == wa[b] && bm_pad_menu_held == wm[b] && !j);
         }
-        if (round < 2) assert(bm_pad_menu == 10 && bm_pad_up == 7 && bm_pad_auto == 5 && bm_pad_play == 9 && bm_padset_has());
-        else assert(bm_pad_menu == 8 && bm_pad_up == 12 && !bm_padset_has());
+        if (round < 2) assert(bm_pad_menu == 10 && bm_pad_up == 7 && bm_pad_auto == 5 && bm_pad_play == 10 && bm_pad_cd32 && bm_padset_has());
+        else assert(bm_pad_menu == 8 && bm_pad_up == 12 && bm_pad_play == 8 && bm_pad_l2 == 12 && bm_pad_r2 == 13 && bm_pad_sel == 7 && !bm_padset_has());
     }
 
     /* directions: every state of the stick comes through a setup as it was */

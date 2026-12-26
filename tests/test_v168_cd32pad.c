@@ -98,11 +98,16 @@ int main(void)
     assert(bm_pad_map(0x1800, 1, &up, &au) == 0 && up);
     bm_pad_up = bm_pad_menu = 0; bm_pad_l2 = 7; bm_pad_r2 = 0;
     assert(bm_pad_map(0x1840, 1, &up, &au) == PAD_KEY_L2);
-    uint8_t h = 0, k[2];
+    extern volatile int bm_pad_sel;
+    bm_pad_sel = 9; assert(bm_pad_map(0x100, 1, &up, &au) == PAD_KEY_SEL);
+    bm_pad_menu = 9; assert(bm_pad_map(0x100, 1, &up, &au) == 0); bm_pad_menu = 0;
+    uint8_t h = 0, k[3];
     assert(frf_pad_keys(&h, 0xff, k) == 0);
     assert(frf_pad_keys(&h, PAD_KEY_L2, k) == 1 && k[0] == 0x5a && frf_pad_keys(&h, PAD_KEY_L2 | 1, k) == 0);
     assert(frf_pad_keys(&h, PAD_KEY_R2, k) == 2 && k[0] == 0xda && k[1] == 0x5b);
     assert(frf_pad_keys(&h, 0, k) == 1 && k[0] == 0xdb && frf_pad_keys(&h, 0, k) == 0);
+    assert(frf_pad_keys(&h, PAD_KEY_L2 | PAD_KEY_R2 | PAD_KEY_SEL, k) == 3 && k[0] == 0x5a && k[1] == 0x5b && k[2] == 0x5c);
+    assert(frf_pad_keys(&h, 0, k) == 3 && k[2] == 0xdc);
     puts("CD32 pad: ok");
     return 0;
 }

@@ -19,7 +19,7 @@
 
 /* buttons of a port as bm_pad_map() gives them: fire, fire 2, (fire 3), and from bit 3 on */
 enum { CD32_RED = 1, CD32_BLUE = 2, CD32_GREEN = 8, CD32_YELLOW = 16, CD32_FORWARD = 32, CD32_REVERSE = 64, CD32_PLAY = 128,
-       PAD_KEY_L2 = 256, PAD_KEY_R2 = 512,      /* v1.70: not of the CD32's pad - Amiga keys $5A and $5B */
+       PAD_KEY_L2 = 256, PAD_KEY_R2 = 512, PAD_KEY_SEL = 1024,      /* not of the CD32's pad - Amiga keys $5A, $5B (v1.70), $5C (v1.71) */
        CD32_EXTRA = 0xf8 };
 
 struct frf_cd32pad { uint8_t left[2], clk[2]; };   /* bits to come (8 buttons first, 1 the one, 0 zeros); the clock line */
@@ -67,13 +67,13 @@ static inline uint8_t frf_cd32_fire(uint8_t v, uint16_t pg, int port)
 {
     return frf_cd32_serial(pg, port) ? (uint8_t)(v | (0x40u << port)) : v;       /* the clock now, no button */
 }
-/* v1.70: L2 and R2 as Amiga keys. Both ports together; what has changed since
-   the last time comes out as raw codes (bit 7: up), at most two. */
-static inline int frf_pad_keys(uint8_t *held, uint32_t buttons, uint8_t out[2])
+/* v1.70: L2, R2 and (v1.71) Select as Amiga keys. Both ports together; what has
+   changed since the last time comes out as raw codes (bit 7: up), at most three. */
+static inline int frf_pad_keys(uint8_t *held, uint32_t buttons, uint8_t out[3])
 {
-    uint8_t now = (uint8_t)(((buttons & PAD_KEY_L2) ? 1u : 0u) | ((buttons & PAD_KEY_R2) ? 2u : 0u));
+    uint8_t now = (uint8_t)(((buttons & PAD_KEY_L2) ? 1u : 0u) | ((buttons & PAD_KEY_R2) ? 2u : 0u) | ((buttons & PAD_KEY_SEL) ? 4u : 0u));
     int n = 0;
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < 3; i++)
         if ((now ^ *held) >> i & 1u) out[n++] = (uint8_t)((0x5au + (unsigned)i) | ((now >> i & 1u) ? 0u : 0x80u));
     *held = now;
     return n;

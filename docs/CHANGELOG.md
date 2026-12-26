@@ -4,6 +4,7 @@ Newest version at the top. Each section can be copied as it is into the text of 
 
 ## v1.71
 
+- **The controller setup sets the buttons too** (all models; not tested on real hardware yet): so far it only gave the buttons their names, the rows in **F11 → Controller** stayed on the old ones, and Start for example never arrived. Now the first setup sets them by name: Square = green, Triangle = yellow, L1 and R1 = the shoulders, Start = Play/Pause, L2 = key $5A, R2 = key $5B, and new: Select = key $5C, with a row of its own. It also switches the CD32 pad on, without which they do not reach the Amiga. Fire and Fire 2 stay as they are (Cross and Circle by default), the menu button comes before all others, and what you change by hand afterwards stays. A setup made with v1.70 gets this once, at the first start; then choose **Save**.
 - **Menu on low pictures fixed** (all models; not tested on real hardware yet): since the controller setup came in with v1.70, the list on the left was too long for a picture with few lines (NTSC, seen behind an RTG screen of 800x600): the last entry ran into the line at the bottom, with 200 lines several ran out of the window. Now the rows move closer together where needed, and on very low pictures the list scrolls. The help pages, which lost their last lines there, are complete too. On a PAL picture nothing changes.
 
 ## v1.70

@@ -71,17 +71,35 @@ int bm_padset_has(void) { return pm_find(bm_ps_key) != 0; }
 /* the first controller's buttons can be called by their names */
 int bm_padset_named(void) { return pm_find(pm_first_key) || (pm_first_key && pm_first_key == bm_ps_key && bm_ps_kind == BM_PADKIND_NAMED); }
 
-/* The setup of the controller `key`: src, or NULL for none any more. The
-   numbers of the assignments change with it, so that fire, the menu button
-   and the others stay on the button of the first controller they are on. */
+/* v1.71: the rows of F11 -> Controller by the buttons' names, and the CD32 pad
+   on, without which they do not reach the Amiga. Once: what is changed there
+   by hand afterwards stays (ini pad_names=on, saved with the rows). */
+static int pm_named;
+static void pm_rows(void)
+{
+    bm_pad_green = 3; bm_pad_yellow = 4;           /* square, triangle */
+    bm_pad_rew = 5; bm_pad_ffw = 6;                /* L1, R1 */
+    bm_pad_l2 = 7; bm_pad_r2 = 8; bm_pad_sel = 9;  /* Amiga keys $5A, $5B, $5C */
+    bm_pad_play = 10;                              /* Start */
+    bm_pad_cd32 = 1;
+    pm_named = 1;
+}
+
+/* The setup of the controller `key`: src, or NULL for none any more. With the
+   first setup the CD32 pad's rows go by the names (pm_rows). Fire and fire 2
+   stay as they are, buttons 1 and 2 (cross and circle) by default; set by hand
+   they, jump, autofire and the menu button stay on the button of the first
+   controller they are on, and their numbers change. Without a setup again, all
+   of them go back to the controller's own numbers. */
 void bm_padset_put(uint32_t key, const uint8_t *src)
 {
     if (!key) return;
     struct padmap *m = pm_find(key);
-    if (key == pm_first_key) {
-        volatile int *const v[12] = { &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_menu,
-                                      &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play, &bm_pad_l2, &bm_pad_r2 };
-        for (int i = 0; i < 12; i++) {
+    if (key == pm_first_key || !pm_first_key) {
+        volatile int *const v[13] = { &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_menu,
+                                      &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play, &bm_pad_l2, &bm_pad_r2, &bm_pad_sel };
+        int stay = src && src[0] && src[1] && bm_pad_fire == 1 && bm_pad_fire2 == 2;
+        for (int i = stay ? 2 : 0; i < (src ? 5 : 13); i++) {
             int n = *v[i], s, k = 0;
             if (n < 1 || n > 28) continue;
             s = m && n <= PM_BUTTONS ? m->src[n - 1] : n;            /* the button itself */
@@ -94,6 +112,8 @@ void bm_padset_put(uint32_t key, const uint8_t *src)
             }
             *v[i] = k ? k : i < 2 ? i + 1 : 0;                        /* gone: fire and fire 2 never without a button */
         }
+        if (!src) { if (m) pm_named = 0; }
+        else if (!pm_named) pm_rows();
     }
     if (!src) { if (m) m->key = 0; return; }
     for (int i = 0; !m && i < PM_MAPS; i++) if (!padmaps[i].key) m = &padmaps[i];
