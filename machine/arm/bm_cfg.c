@@ -86,6 +86,7 @@ static int    pause_on = 1;     /* Amiga stands still while a menu is open */
 volatile int bm_pad_fire = 1, bm_pad_fire2 = 2, bm_pad_up, bm_pad_auto, bm_pad_rate = 1,
              bm_pad_port1, bm_kb_auto;
 /* v1.68: the pad of the CD32 (frf_cd32pad.h): fire is red, fire 2 blue, and these */
+static void pm_load(void), pm_save(void);           /* the controllers' setups */
 volatile int bm_pad_cd32, bm_pad_green = 3, bm_pad_yellow = 4, bm_pad_rew = 5, bm_pad_ffw = 6, bm_pad_play = 8;
 /* v1.44: Right Ctrl goes to the Amiga as the right Amiga key (ini rctrl=amiga) */
 volatile int bm_rctrl_ramiga;
@@ -883,6 +884,7 @@ static void card_load(void)
                 *v[i] = n > 32 ? 0 : n;
             }
             if (bm_pad_rate > 2) bm_pad_rate = 1;
+            pm_load();
         }
         kv_get(ini_text, "rctrl", c, sizeof c);
         bm_rctrl_ramiga = ieq(c, "amiga");
@@ -1940,6 +1942,27 @@ int  bm_osd_pause(void) { return pause_on; }
    buttons (bit 0 fire, bit 1 fire 2, bit 2 fire 3 as before); *up: the jump
    button is held, *autof: the autofire button is held. first: this is the
    first pad (its buttons are what the menu learns from). */
+#include "bm_padmap.h"
+static void pm_load(void)
+{
+    char k[8] = "padmap1", c[64];
+    for (int i = 0; i < PM_MAPS; i++) {
+        k[6] = (char)('1' + i);
+        kv_get(ini_text, k, c, sizeof c);
+        if (!pm_parse(c, &padmaps[i])) padmaps[i].key = 0;
+    }
+}
+static void pm_save(void)
+{
+    char k[8] = "padmap1", c[64];
+    for (int i = 0; i < PM_MAPS; i++) {
+        k[6] = (char)('1' + i);
+        if (!padmaps[i].key && !kv_has(ini_text, k)) continue;
+        pm_text(&padmaps[i], c);
+        kv_set(ini_text, &ini_len, 4096, k, c);
+    }
+}
+
 uint32_t bm_pad_map(uint32_t raw, int first, int *up, int *autof)
 {
     if (first) bm_pad_raw = raw;
@@ -2278,6 +2301,7 @@ int bm_osd_save_restart(const int disp[BMD_N])
                                 &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play };
         kv_set(ini_text, &ini_len, 4096, "pad_cd32", bm_pad_cd32 ? "on" : "off");
         for (int i = 0; i < 11; i++) { itoa_s(b, *v[i]); kv_set(ini_text, &ini_len, 4096, k[i], b); }
+        pm_save();
         kv_set(ini_text, &ini_len, 4096, "pad_port", bm_pad_port1 ? "port1" : "port2");
         kv_set(ini_text, &ini_len, 4096, "kb_auto", bm_kb_auto ? "on" : "off");
         kv_set(ini_text, &ini_len, 4096, "rctrl", bm_rctrl_ramiga ? "amiga" : "ctrl");

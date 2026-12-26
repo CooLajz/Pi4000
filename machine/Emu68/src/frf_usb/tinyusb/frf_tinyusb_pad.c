@@ -175,6 +175,10 @@ static void frf_pad_publish_device(uint8_t addr) {
     if(act) logical=frf_joymap_apply(buttons);
     else {
         extern uint32_t bm_pad_map(uint32_t raw,int first,int *up,int *autof);
+        extern uint32_t bm_pad_setup(uint32_t key,int kind,int first,uint32_t raw,uint16_t *joy);
+        uint16_t vid=0,pid=0;                         /* v1.70: F11 -> Controller setup */
+        (void)tuh_vid_pid_get(addr,&vid,&pid);
+        buttons=bm_pad_setup((uint32_t)vid<<16|pid,0,port==1,buttons,&joy);
         logical=bm_pad_map(buttons,port==1,&up,&autof);
     }
     {

@@ -62,6 +62,16 @@ int  bm_osd_audio_jack(void); void bm_osd_audio_jack_set(int on); /* jack (1) or
 int  bm_osd_hdmi_native(void); void bm_osd_hdmi_native_set(int on); int bm_osd_hdmi_changed(void);   /* monitor's own mode */
 int  bm_osd_hdfnew_mb(void); void bm_osd_hdfnew_step(int dir); void bm_osd_hdfnew_start(void);
 int  bm_osd_hdfnew_state(uint32_t *done_mb, const char **name);
+/* v1.70: F11 -> Controller setup (bm_padmap.h) */
+#define BM_PADSET_N 17
+enum { BM_PADKIND_NUMBERS, BM_PADKIND_X360, BM_PADKIND_NAMED };      /* what is known about a controller's buttons */
+uint32_t bm_pad_setup(uint32_t key, int kind, int first, uint32_t raw, uint16_t *joy);
+void bm_padset_get(uint8_t *src);
+void bm_padset_put(uint32_t key, const uint8_t *src);
+int  bm_padset_has(void);
+int  bm_padset_named(void);
+extern volatile uint32_t bm_ps_key, bm_ps_bits;
+extern volatile int bm_ps_kind;
 int  bm_osd_pseudo(void);  void bm_osd_pseudo_step(int dir);        /* v1.68: 0 off - 100 % */
 int  bm_osd_pseudo_ms(void);  void bm_osd_pseudo_ms_step(int dir);  /* its delay */
 int  bm_osd_cdmusic(void); void bm_osd_cdmusic_step(int dir);       /* CD0's audio tracks */

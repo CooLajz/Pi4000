@@ -13,6 +13,8 @@ uint32_t bm_pad_map(uint32_t raw, int first, int *jump, int *autof)
     *autof = !!(raw & 8);
     return raw & 3;
 }
+uint32_t bm_pad_setup(uint32_t key, int kind, int first, uint32_t raw, uint16_t *j)
+{ (void)key; (void)kind; (void)first; (void)j; return raw; }
 void aga_virtual_joy_set(int p, uint16_t j, int f) { joy[p] = j; fire[p] = f; }
 void aga_virtual_pad_auto(int p, int a) { automatic[p] = a; }
 void aga_virtual_pad_buttons(int p, uint32_t b) { buttons[p] = b; }

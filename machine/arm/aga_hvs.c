@@ -2203,8 +2203,10 @@ enum { OI_SCAN, OI_SHAPE, OI_MASK, OI_LOOK, OI_SIZE, OI_SCALE, OI_BRIGHT, OI_GAM
        OI_BT_STATE, OI_BT_SCAN, OI_BT_DEV0, OI_BT_DEV1, OI_BT_DEV2, OI_BT_DEV3, OI_BT_PAIRED,
        OI_WLAN_ON, OI_WLAN_NET, OI_WLAN_STATE, OI_WLAN_ADDR, OI_WLAN_SMB, OI_WLAN_SMBPW, OI_WLAN_AMIGA, OI_CD0AUTO, OI_PAD_MENU, OI_CHIPSPEED, OI_USB, OI_USBAUTO, OI_FLSOUND, OI_CDMUSIC,
        OI_PAD_CD32, OI_PAD_GREEN, OI_PAD_YELLOW, OI_PAD_REW, OI_PAD_FFW, OI_PAD_PLAY, OI_PSEUDO, OI_PSDELAY,
+       OI_PS_DEV, OI_PS_ALL, OI_PS_UP, OI_PS_DOWN, OI_PS_LEFT, OI_PS_RIGHT, OI_PS_S, OI_PS_E, OI_PS_W, OI_PS_N,
+       OI_PS_L1, OI_PS_R1, OI_PS_L2, OI_PS_R2, OI_PS_L3, OI_PS_R3, OI_PS_SELECT, OI_PS_START, OI_PS_HOME, OI_PS_RESET,
        OI_ACT_SAVE, OI_ACT_DEFAULT, OI_ACT_RESTART, OI_ACT_OFF, OI_HELP,
-       OI_CAT_SYSTEM, OI_CAT_MEM, OI_CAT_DISPLAY, OI_CAT_FLOPPY, OI_CAT_MENU, OI_CAT_DRIVES, OI_CAT_PAD, OI_CAT_SOUND, OI_CAT_BT, OI_CAT_WLAN, OI_N };
+       OI_CAT_SYSTEM, OI_CAT_MEM, OI_CAT_DISPLAY, OI_CAT_FLOPPY, OI_CAT_MENU, OI_CAT_DRIVES, OI_CAT_PAD, OI_CAT_SOUND, OI_CAT_BT, OI_CAT_WLAN, OI_CAT_PADSET, OI_N };
 static const char *const osd_label[OI_N] = {
     "Scanlines", "Shape", "CRT mask", "Look", "Size", "Scale", "Brightness", "Gamma",
     "Flicker fixer", "Monitor", "Save for this game", "State slot", "Save state",
@@ -2218,8 +2220,10 @@ static const char *const osd_label[OI_N] = {
     "Bluetooth", "Search controllers", "Found 1", "Found 2", "Found 3", "Found 4", "Paired",
     "WLAN", "Network", "Status", "File page", "Share", "Share password", "Amiga in network", "CD0 automatic", "Menu button", "Chip RAM speed", "USB stick", "USB automatic", "Floppy sounds", "CD music",
     "CD32 pad", "Green", "Yellow", "Left shoulder", "Right shoulder", "Play/Pause", "Pseudo stereo", "Stereo delay",
+    "Device", "Assign all", "Up", "Down", "Left", "Right", "Cross / A", "Circle / B", "Square / X", "Triangle / Y",
+    "L1", "R1", "L2", "R2", "L3 (stick)", "R3 (stick)", "Select", "Start", "Home / PS", "Remove setup",
     "Save", "Defaults", "Restart", "Power off", "Help",
-    "System", "Memory", "Display", "Floppy drives", "Menu", "Drives", "Controller", "Sound", "Bluetooth", "WLAN",
+    "System", "Memory", "Display", "Floppy drives", "Menu", "Drives", "Controller", "Sound", "Bluetooth", "WLAN", "Controller setup",
 };
 static const char *const osd_label_de[OI_N] = {
     "Scanlines", "Form", "CRT-Maske", "Look", "Groesse", "Skalierung", "Helligkeit", "Gamma",
@@ -2234,14 +2238,16 @@ static const char *const osd_label_de[OI_N] = {
     "Bluetooth", "Controller suchen", "Gefunden 1", "Gefunden 2", "Gefunden 3", "Gefunden 4", "Gekoppelt",
     "WLAN", "Netzwerk", "Status", "Dateiseite", "Freigabe", "Freigabe-Passwort", "Amiga im Netz", "CD0 automatisch", "Menue-Taste", "Chip-RAM-Tempo", "USB-Stick", "USB automatisch", "Floppy-Geraeusche", "CD-Musik",
     "CD32-Pad", "Gruen", "Gelb", "Schulter links", "Schulter rechts", "Play/Pause", "Pseudo-Stereo", "Stereo-Verzoeg.",
+    "Geraet", "Alle zuweisen", "Hoch", "Runter", "Links", "Rechts", "Kreuz / A", "Kreis / B", "Quadrat / X", "Dreieck / Y",
+    "L1", "R1", "L2", "R2", "L3 (Stick)", "R3 (Stick)", "Select", "Start", "Home / PS", "Setup loeschen",
     "Speichern", "Standard", "Neustart", "Ausschalten", "Hilfe",
-    "System", "Speicher", "Bild", "Diskettenlaufwerke", "Menue", "Laufwerke", "Controller", "Ton", "Bluetooth", "WLAN",
+    "System", "Speicher", "Bild", "Diskettenlaufwerke", "Menue", "Laufwerke", "Controller", "Ton", "Bluetooth", "WLAN", "Controller-Setup",
 };
 /* Areas on the left, values on the right - BMCA's F11 layout, as one list
    per level: the area list (with the actions below it) and one per area. */
 /* F11. The floppy rows are not here: they are F12's own menu. */
 static const uint8_t osd_list_top[] = { OI_CAT_SYSTEM, OI_CAT_MEM, OI_CAT_DISPLAY,
-                                        OI_CAT_DRIVES, OI_CAT_PAD, OI_CAT_BT, OI_CAT_WLAN, OI_CAT_SOUND, OI_CAT_MENU, OI_ACT_SAVE, OI_ACT_DEFAULT, OI_ACT_RESTART, OI_ACT_OFF, OI_CLOSE, OI_HELP };
+                                        OI_CAT_DRIVES, OI_CAT_PAD, OI_CAT_PADSET, OI_CAT_BT, OI_CAT_WLAN, OI_CAT_SOUND, OI_CAT_MENU, OI_ACT_SAVE, OI_ACT_DEFAULT, OI_ACT_RESTART, OI_ACT_OFF, OI_CLOSE, OI_HELP };
 static const uint8_t osd_list_system[] = { OI_KICK, OI_CPU, OI_CPUSPEED, OI_CHIPSPEED, OI_PICLOCK, OI_PI_MHZ, OI_PI_TEMP, OI_CHIPSET, OI_VIDEO,
                                            OI_RCTRL, OI_AMIGA_RESET };
 /* like BMCA's "Controller": what each pad button does, autofire, keys */
@@ -2272,6 +2278,63 @@ static volatile int *osd_pad_button(int item)      /* the rows that take a contr
 }
 static int osd_learn;               /* OI_PAD_*: waiting for a pad button (the row) */
 static uint32_t osd_learn_prev;     /* buttons held when it began */   /* one machine: no model row */
+#include "bm_cfg.h"
+/* v1.70: which button of the controller is which (bm_padmap.h) */
+static const uint8_t osd_list_padset[] = { OI_PS_DEV, OI_PS_ALL, OI_PS_UP, OI_PS_DOWN, OI_PS_LEFT, OI_PS_RIGHT, OI_PS_S, OI_PS_E, OI_PS_W, OI_PS_N,
+                                           OI_PS_L1, OI_PS_R1, OI_PS_L2, OI_PS_R2, OI_PS_L3, OI_PS_R3, OI_PS_SELECT, OI_PS_START, OI_PS_HOME, OI_PS_RESET };
+#define PS_WAIT 8                            /* s for each button of "Assign all" */
+static int ps_is_button(int it) { return it >= OI_PS_UP && it <= OI_PS_HOME; }
+static int ps_index(int it)                  /* its place in the setup */
+{
+    static const uint8_t at[BM_PADSET_N] = { 15, 16, 13, 14, 0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 8, 9, 12 };
+    return at[it - OI_PS_UP];
+}
+static int ps_all;                           /* "Assign all" is running */
+static uint32_t ps_dev;                      /* the controller that began (0: none yet) */
+static uint8_t ps_src[BM_PADSET_N];
+static uint64_t ps_until;
+static uint64_t osd_now(void), osd_hz(void);
+static void ps_begin(int it, int all)
+{
+    osd_learn = it;
+    ps_all = all;
+    osd_learn_prev = bm_ps_bits;
+    ps_dev = all ? 0 : bm_ps_key;
+    if (all) for (int i = 0; i < BM_PADSET_N; i++) ps_src[i] = 0;
+    else bm_padset_get(ps_src);
+    ps_until = osd_now() + PS_WAIT * osd_hz();
+}
+static void ps_next(void)                    /* one button is done */
+{
+    if (!ps_all) { bm_padset_put(ps_dev, ps_src); osd_learn = 0; return; }
+    ps_until = osd_now() + PS_WAIT * osd_hz();
+    if (osd_learn < OI_PS_HOME) { osd_learn++; return; }
+    int n = 0;
+    for (int i = 0; i < BM_PADSET_N; i++) n += ps_src[i] != 0;
+    if (ps_dev && n >= 5) bm_padset_put(ps_dev, ps_src);      /* else nobody was there */
+    osd_learn = ps_all = 0;
+}
+static void ps_tick(void)
+{
+    uint32_t dev = bm_ps_key, bits = bm_ps_bits;
+    if (ps_dev && dev != ps_dev) bits = 0;                    /* another one does not disturb */
+    uint32_t nw = bits & ~osd_learn_prev;
+    osd_learn_prev &= bits;
+    if (nw) {
+        int b = __builtin_ctz(nw) + 1, me = ps_index(osd_learn);
+        osd_learn_prev |= bits;
+        ps_dev = dev;
+        for (int i = 0; i < BM_PADSET_N; i++) if (ps_src[i] == b) {
+            if (ps_all) return;                               /* has its place already: another one, please */
+            ps_src[i] = ps_src[me];                           /* the two change places */
+        }
+        ps_src[me] = (uint8_t)b;
+        ps_next();
+    } else if (ps_all && osd_now() >= ps_until) {
+        if (!ps_dev) { osd_learn = ps_all = 0; return; }      /* nobody there */
+        ps_next();
+    }
+}
 static const uint8_t osd_list_mem[] = { OI_CHIPRAM, OI_FASTRAM, OI_EMURAM };
 static const uint8_t osd_list_wlan[] = { OI_WLAN_ON, OI_WLAN_NET, OI_WLAN_STATE, OI_WLAN_ADDR, OI_WLAN_SMB, OI_WLAN_SMBPW, OI_WLAN_AMIGA };   /* v1.28 */   /* Fast RAM: always the most (bm_cfg.c) - shown, not changeable */
 static const uint8_t osd_list_display[] = { OI_SCAN, OI_SHAPE, OI_MASK, OI_LOOK, OI_SIZE, OI_SCALE,
@@ -2981,11 +3044,61 @@ static void osd_value_text(int item, char *buf)
         char *p = buf;
         while (*t) *p++ = *t++;
         p = osd_num(p, b);
+        if (b <= 13 && bm_padset_named()) {        /* v1.70: its name too */
+            static const char *const nm[13] = { "X/A", "O/B", "[]/X", "^/Y", "L1", "R1", "L2", "R2", "Select", "Start", "L3", "R3", "Home" };
+            *p++ = ' '; *p++ = '(';
+            for (t = nm[b - 1]; *t; ) *p++ = *t++;
+            *p++ = ')'; *p = 0;
+        }
         if (item >= OI_PAD_GREEN && item <= OI_PAD_PLAY && bm_osd_pad_taken(b)) {
             t = osd_en() ? " (in use)" : " (belegt)";
             while (*t) *p++ = *t++;
             *p = 0;
         }
+        return;
+    }
+    case OI_PS_DEV: {
+        uint32_t k = bm_ps_key;
+        if (!k) { s = osd_en() ? "press a button on it" : "Taste am Controller druecken"; break; }
+        if (bm_ps_kind == BM_PADKIND_NAMED) { s = "Bluetooth"; break; }
+        char *p = buf;
+        for (const char *t = "USB "; *t; ) *p++ = *t++;
+        for (int i = 28; i >= 0; i -= 4) { *p++ = "0123456789ABCDEF"[k >> i & 15u]; if (i == 16) *p++ = ':'; }
+        *p = 0;
+        return;
+    }
+    case OI_PS_ALL: s = osd_learn && ps_all ? (osd_en() ? "running" : "laeuft") : (osd_en() ? "Enter = start" : "Enter = los"); break;
+    case OI_PS_RESET: s = bm_padset_has() ? "Enter" : (osd_en() ? "none" : "keins"); break;
+    case OI_PS_UP: case OI_PS_DOWN: case OI_PS_LEFT: case OI_PS_RIGHT: case OI_PS_S: case OI_PS_E: case OI_PS_W: case OI_PS_N:
+    case OI_PS_L1: case OI_PS_R1: case OI_PS_L2: case OI_PS_R2: case OI_PS_L3: case OI_PS_R3: case OI_PS_SELECT: case OI_PS_START: case OI_PS_HOME: {
+        char *p = buf;
+        const char *t;
+        if (osd_learn == item) {
+            for (t = osd_en() ? "press it..." : "druecken..."; *t; ) *p++ = *t++;
+            if (ps_all) {
+                uint64_t now = osd_now();
+                *p++ = ' ';
+                p = osd_num(p, now < ps_until ? (int)((ps_until - now) / osd_hz()) + 1 : 0);
+            }
+            *p = 0;
+            return;
+        }
+        uint8_t m[BM_PADSET_N];
+        if (osd_learn && ps_all) {
+            if (item > osd_learn) { s = "-"; break; }
+            memcpy(m, ps_src, sizeof m);
+        } else if (!bm_ps_key) { s = "-"; break; }
+        else bm_padset_get(m);
+        int b = m[ps_index(item)];
+        if (!b) { s = osd_en() ? "none" : "keine"; break; }
+        if (b > 28) {
+            static const char *const de[4] = { "Richtung links", "Richtung rechts", "Richtung hoch", "Richtung runter" },
+                              *const en[4] = { "Direction left", "Direction right", "Direction up", "Direction down" };
+            s = (osd_en() ? en : de)[(b - 29) & 3];
+            break;
+        }
+        for (t = osd_en() ? "Button " : "Taste "; *t; ) *p++ = *t++;
+        osd_num(p, b);
         return;
     }
     case OI_PAD_CD32: s = bm_pad_cd32 ? (osd_en() ? "On" : "An") : (osd_en() ? "Off" : "Aus"); break;
@@ -3056,7 +3169,7 @@ static void osd_value_text(int item, char *buf)
     case OI_ACT_OFF:     s = osd_confirm == OI_ACT_OFF ? (osd_en() ? "Enter = yes" : "Enter = ja") : ""; break;
     case OI_ACT_DEFAULT: s = osd_act_result == 1 ? "OK" : ""; break;
     case OI_CAT_SYSTEM: case OI_CAT_MEM: case OI_CAT_DISPLAY: case OI_CAT_FLOPPY: case OI_CAT_MENU: case OI_CAT_PAD:
-    case OI_CAT_DRIVES: case OI_CAT_SOUND: case OI_CAT_BT:
+    case OI_CAT_DRIVES: case OI_CAT_SOUND: case OI_CAT_BT: case OI_CAT_PADSET:
         s = ">"; break;
     case OI_NFLOPPY: {
         char *p = osd_num(buf, bm_osd_nfloppy());
@@ -3324,6 +3437,7 @@ static const uint8_t *osd_cat_list(int cat, int *n)
         *n = (int)sizeof osd_list_pad;
         return osd_list_pad;
     case OI_CAT_SOUND:   *n = (int)sizeof osd_list_sound;   return osd_list_sound;
+    case OI_CAT_PADSET:  *n = (int)sizeof osd_list_padset;  return osd_list_padset;
     case OI_CAT_BT:      return osd_bt_rows(n);
     case OI_CAT_WLAN:    *n = (int)sizeof osd_list_wlan;    return osd_list_wlan;
     default:             *n = (int)sizeof osd_list_top;     return osd_list_top;
@@ -3601,6 +3715,16 @@ static void osd_enter(void)
         osd_act_result = bm_osd_save_restart(d);
         return;
     }
+    if (osd_learn && ps_is_button(osd_learn)) {               /* v1.70 Enter: there is no such button */
+        if (!ps_all) osd_learn = 0;
+        else if (!ps_dev) osd_learn = ps_all = 0;
+        else ps_next();
+        return;
+    }
+    if (it == OI_PS_DEV) return;
+    if (it == OI_PS_ALL) { ps_begin(OI_PS_UP, 1); return; }
+    if (it == OI_PS_RESET) { if (bm_padset_has()) bm_padset_put(bm_ps_key, 0); return; }
+    if (ps_is_button(it)) { if (bm_ps_key) ps_begin(it, 0); return; }
     if (osd_pad_button(it)) {
         extern volatile uint32_t bm_pad_raw;
         osd_learn = osd_learn == it ? 0 : it;     /* Enter again: stop waiting */
@@ -3618,6 +3742,7 @@ static void osd_enter(void)
 
 static void osd_move(int d)
 {
+    if (osd_learn && ps_is_button(osd_learn)) return;         /* v1.70: first finish it */
     if (osd_direct == 3 || osd_direct == 4 || osd_direct == 7) return;
     if (osd_direct == 6) { int n = bm_wlan_count() + 1; wl_row = (wl_row + n + d) % n; return; }
     if (osd_pick >= 0) {
@@ -3640,6 +3765,7 @@ static void osd_move(int d)
 
 static void osd_lr(int d)
 {
+    if (osd_learn && ps_is_button(osd_learn)) return;
     if (osd_direct == 3) { welcome_sel = d > 0; return; }
     if (osd_direct == 4) { help_page = (help_page + 3 + d) % 3; return; }
     if (osd_direct == 6 || osd_direct == 7) return;
@@ -3691,7 +3817,10 @@ void aga_osd_tick(void)
         kprintf("[PI4000] Willkommensfenster (Datenpartition %u MB)\n", welcome_mb);
     }
     if (!osd_open) { osd_rep_code = 0; osd_learn = 0; return; }
-    if (osd_learn) {   /* a pad button that was not held when learning began */
+    if (osd_learn && ps_is_button(osd_learn)) {
+        ps_tick();
+        if (osd_learn && ps_all) osd_row = 2 + osd_learn - OI_PS_UP;
+    } else if (osd_learn) {   /* a pad button that was not held when learning began */
         extern volatile uint32_t bm_pad_raw;
         uint32_t r = bm_pad_raw, nw = r & ~osd_learn_prev;
         osd_learn_prev &= r;                      /* released ones count again */
@@ -3928,9 +4057,9 @@ void aga_osd_input(int in)
         return;
     }
     aga_osd_hide = 1;
-    if (osd_learn) { osd_wait_release = 1; return; }   /* v1.50: a button being learned is not a menu key */
+    if (osd_learn) { osd_wait_release = ps_is_button(osd_learn) ? 2 : 1; return; }   /* v1.50: a button being learned is not a menu key */
     if (osd_wait_release) {                      /* što ga je otvorilo, prvo pušteno */
-        if (in & (OSDI_A | OSDI_B | OSDI_SEL)) return;
+        if (in & (osd_wait_release == 2 ? ~0 : OSDI_A | OSDI_B | OSDI_SEL)) return;    /* 2: a direction was learned */
         osd_wait_release = 0;
         edge = in;
     }
@@ -4678,7 +4807,7 @@ static void osd_draw(const struct osd_fb *f)
                 /* v1.10: values the menu only shows (temperature, clock, CPU,
                    Fast RAM, ...) greyed and without the < > */
                 int ro = it == OI_CPU || it == OI_FASTRAM || it == OI_EMURAM || it == OI_HDINFO || it == OI_KBINFO ||
-                         it == OI_KBTIME || it == OI_PAD_INFO || it == OI_PAD_HELD || it == OI_PI_TEMP ||
+                         it == OI_KBTIME || it == OI_PAD_INFO || it == OI_PAD_HELD || it == OI_PI_TEMP || it == OI_PS_DEV || it == OI_PS_ALL || it == OI_PS_RESET ||
                          it == OI_PI_MHZ || it == OI_BT_STATE || it == OI_WLAN_NET || it == OI_WLAN_STATE || it == OI_WLAN_ADDR ||
                          it == OI_WLAN_SMB || it == OI_WLAN_SMBPW ||
                          (it == OI_USB && bm_usbd_state() != BM_USBD_IN && bm_usbd_state() != BM_USBD_MOUNTED);
@@ -4705,6 +4834,13 @@ static void osd_draw(const struct osd_fb *f)
         hl = en ? "<> value  Up/Down line  Enter  Esc back" : "<> Wert  Hoch/Runter Zeile  Enter  Esc zurueck";
     {   /* v1.57: on the USB stick's rows a warning instead, in Kickstart 1.3's orange */
         int it = osd_level && osd_row >= 0 && osd_row < osd_list_n ? osd_list[osd_row] : -1;
+        if (osd_learn && ps_is_button(osd_learn)) {
+            osd_text(f, x + cw, y_bot + ch / 2,
+                     !ps_all ? (en ? "Press it on the controller   Esc stop" : "Taste am Controller druecken   Esc abbrechen")
+                             : (en ? "Press it on the controller   Enter: has none   Esc stop"
+                                   : "Taste am Controller druecken   Enter: gibt es nicht   Esc Abbruch"), orange);
+            return;
+        }
         if (it == OI_USB || it == OI_USBAUTO) {
             osd_text(f, x + cw, y_bot + ch / 2,
                      en ? "Always eject the stick here before pulling it out" : "Stick vor dem Abziehen immer hier auswerfen", orange);

@@ -8,6 +8,7 @@ enum pad_kind { PAD_RECEIVER = 3, PAD_WIRED, PAD_HID };
 
 extern volatile int bm_pad_port1, bm_gpio_joy_mode;
 extern uint32_t bm_pad_map(uint32_t, int, int *, int *);
+extern uint32_t bm_pad_setup(uint32_t key, int kind, int first, uint32_t raw, uint16_t *joy);   /* v1.70 */
 extern void aga_virtual_joy_set(int, uint16_t, int);
 extern void aga_virtual_pad_auto(int, int);
 extern void aga_virtual_pad_buttons(int, uint32_t);
@@ -17,6 +18,7 @@ struct usb_pad {
     enum pad_kind kind;
     int slot, port, present;
     int led_pending;
+    uint32_t id;                 /* vendor << 16 | product (bm_xhci.c) */
     uint32_t buttons;
     uint16_t joy;
 };
@@ -125,8 +127,9 @@ static void pad_output(int port, uint16_t joy, uint32_t buttons, int autof)
 static void pad_publish(struct usb_pad *p, int port)
 {
     int jump, autof;
-    uint32_t buttons = bm_pad_map(p->buttons, p == pads, &jump, &autof);
     uint16_t joy = p->joy;
+    uint32_t raw = bm_pad_setup(p->id, p->kind != PAD_HID, p == pads, p->buttons, &joy);   /* 1: BM_PADKIND_X360 */
+    uint32_t buttons = bm_pad_map(raw, p == pads, &jump, &autof);
     /* JOYDAT encodes up/down XOR left/right. Force up and cancel down. */
     if (jump) joy = (joy & 0x202u) | (((joy >> 1) ^ 0x100u) & 0x101u);
     p->port = port;

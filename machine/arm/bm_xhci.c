@@ -1130,6 +1130,7 @@ static void setup_device(int rport, uint32_t route, int speed, int tt_slot, int 
             }
             e->pad = pad_probe(d.slot, e->kind, want[i].mps, scratch, want[i].rlen);
             if (!e->pad) continue;
+            e->pad->id = (uint32_t)vid << 16 | pid;
             int index = e->pad - pads;
             if (!pad_dma[index].buf) pad_dma[index].buf = dma_alloc(64, 64);
             if (!pad_dma[index].ring) pad_dma[index].ring = dma_alloc(16 * 16, 64);

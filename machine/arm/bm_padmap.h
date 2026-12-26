@@ -1,0 +1,142 @@
+/* bm_padmap.h - Pi4000 v1.70: which button of a controller is which
+ * (F11 -> Controller setup). Every controller numbers its buttons in its own
+ * way; after its setup L1 is button 5 on each of them, and the assignments of
+ * F11 -> Controller (fire = button 5 ...) mean the same everywhere. A
+ * controller without a setup is passed on exactly as it is.
+ *
+ * Included by bm_cfg.c. Written on core 3 (the menu), read on cores 1 and 2.
+ * SPDX-License-Identifier: MIT
+ */
+/* where a button comes from: 0 nothing, 1-28 a button of the controller by its own number, then its directions */
+enum { PM_SRC_L = 29, PM_SRC_R, PM_SRC_U, PM_SRC_D };
+/* what it is: 0-12 buttons 1-13: south east west north L1 R1 L2 R2 select start L3 R3 home (bm_bt.c's order), then directions */
+enum { PM_BUTTONS = 13, PM_L = 13, PM_R, PM_U, PM_D };
+#define PM_MAPS 4
+
+struct padmap { uint32_t key; uint8_t src[BM_PADSET_N]; };
+static struct padmap padmaps[PM_MAPS];
+static volatile uint32_t pm_first_key;
+volatile uint32_t bm_ps_key, bm_ps_bits;       /* the controller used last, and what is held on it (bit = source - 1) */
+volatile int bm_ps_kind;                       /* BM_PADKIND_* */
+
+static struct padmap *pm_find(uint32_t key)
+{
+    for (int i = 0; key && i < PM_MAPS; i++) if (padmaps[i].key == key) return &padmaps[i];
+    return 0;
+}
+
+/* a controller's buttons and directions on their way to bm_pad_map() */
+uint32_t bm_pad_setup(uint32_t key, int kind, int first, uint32_t raw, uint16_t *joy)
+{
+    unsigned j = *joy;
+    unsigned l = j >> 9 & 1u, r = j >> 1 & 1u, u = l ^ (j >> 8 & 1u), d = r ^ (j & 1u);
+    uint32_t bits = (raw & 0x0fffffffu) | l << 28 | r << 29 | u << 30 | d << 31;
+    if (first) pm_first_key = key;
+    if (bits || key == bm_ps_key) { bm_ps_kind = kind; bm_ps_key = key; bm_ps_bits = bits; }
+    const struct padmap *m = pm_find(key);
+    if (!m) return raw;
+    uint32_t out = 0, dirs = 0, used = 0;
+    for (int i = 0; i < BM_PADSET_N; i++) {
+        unsigned s = m->src[i];
+        if (!s || s > 32) continue;
+        used |= 1u << (s - 1);
+        if (!(bits >> (s - 1) & 1u)) continue;
+        if (i < PM_BUTTONS) out |= 1u << i; else dirs |= 1u << (i - PM_BUTTONS);
+    }
+    /* what the setup does not know: further buttons keep their numbers, the stick its directions */
+    out |= bits & ~used & 0x0fffe000u;
+    dirs |= (bits & ~used) >> 28;
+    l = dirs & 1u; r = dirs >> 1 & 1u; u = dirs >> 2 & 1u; d = dirs >> 3 & 1u;
+    if (l && r) l = r = 0;
+    if (u && d) u = d = 0;
+    *joy = (uint16_t)(l << 9 | (l ^ u) << 8 | r << 1 | (r ^ d));
+    return out;
+}
+
+/* what a controller without a setup has where: known for the Xbox 360's and
+   for Bluetooth; of any other only the numbers */
+static void pm_base(int kind, uint8_t *src)
+{
+    static const uint8_t x360[PM_BUTTONS] = { 1, 2, 3, 4, 5, 6, 12, 13, 7, 8, 9, 10, 11 };
+    for (int i = 0; i < PM_BUTTONS; i++) src[i] = kind == BM_PADKIND_X360 ? x360[i] : (uint8_t)(i + 1);
+    src[PM_L] = PM_SRC_L; src[PM_R] = PM_SRC_R; src[PM_U] = PM_SRC_U; src[PM_D] = PM_SRC_D;
+}
+void bm_padset_get(uint8_t *src)
+{
+    const struct padmap *m = pm_find(bm_ps_key);
+    if (m) memcpy(src, m->src, BM_PADSET_N);
+    else pm_base(bm_ps_kind, src);
+}
+int bm_padset_has(void) { return pm_find(bm_ps_key) != 0; }
+/* the first controller's buttons can be called by their names */
+int bm_padset_named(void) { return pm_find(pm_first_key) || (pm_first_key && pm_first_key == bm_ps_key && bm_ps_kind == BM_PADKIND_NAMED); }
+
+/* The setup of the controller `key`: src, or NULL for none any more. The
+   numbers of the assignments change with it, so that fire, the menu button
+   and the others stay on the button of the first controller they are on. */
+void bm_padset_put(uint32_t key, const uint8_t *src)
+{
+    if (!key) return;
+    struct padmap *m = pm_find(key);
+    if (key == pm_first_key) {
+        volatile int *const v[10] = { &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_menu,
+                                      &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play };
+        for (int i = 0; i < 10; i++) {
+            int n = *v[i], s, k = 0;
+            if (n < 1 || n > 28) continue;
+            s = m && n <= PM_BUTTONS ? m->src[n - 1] : n;            /* the button itself */
+            if (!s) continue;
+            if (!src) k = s <= 28 ? s : 0;
+            else {
+                int taken = 0;
+                for (int q = 0; q < BM_PADSET_N; q++) if (src[q] == s) { taken = 1; if (q < PM_BUTTONS && !k) k = q + 1; }
+                if (!taken && s > PM_BUTTONS && s <= 28) k = s;
+            }
+            *v[i] = k ? k : i < 2 ? i + 1 : 0;                        /* gone: fire and fire 2 never without a button */
+        }
+    }
+    if (!src) { if (m) m->key = 0; return; }
+    for (int i = 0; !m && i < PM_MAPS; i++) if (!padmaps[i].key) m = &padmaps[i];
+    if (!m) {                                                        /* a fifth one: the oldest goes */
+        padmaps[0].key = 0;
+        for (int i = 0; i + 1 < PM_MAPS; i++) padmaps[i] = padmaps[i + 1];
+        m = &padmaps[PM_MAPS - 1];
+    }
+    m->key = 0;
+    memcpy(m->src, src, BM_PADSET_N);
+    __atomic_store_n(&m->key, key, __ATOMIC_RELEASE);
+}
+
+/* bm-amiga.ini, padmap1= to padmap4=: "045e028e abcdefghijklmCDEF", a letter
+   for each source (a = button 1 ... z, A = 27 ... F = 32), - for none */
+static void pm_text(const struct padmap *m, char *t)
+{
+    int n = 0;
+    if (m->key) {
+        for (int i = 28; i >= 0; i -= 4) t[n++] = "0123456789abcdef"[m->key >> i & 15u];
+        t[n++] = ' ';
+        for (int i = 0; i < BM_PADSET_N; i++) { int s = m->src[i]; t[n++] = (char)(!s ? '-' : s <= 26 ? 'a' + s - 1 : 'A' + s - 27); }
+    } else t[n++] = '-';
+    t[n] = 0;
+}
+static int pm_parse(const char *t, struct padmap *m)
+{
+    uint32_t key = 0;
+    struct padmap r;
+    for (int i = 0; i < 8; i++, t++) {
+        int c = *t, h = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+        if (h < 0) return 0;
+        key = key << 4 | (uint32_t)h;
+    }
+    if (*t++ != ' ' || !key) return 0;
+    for (int i = 0; i < BM_PADSET_N; i++, t++) {
+        if (*t == '-') r.src[i] = 0;
+        else if (*t >= 'a' && *t <= 'z') r.src[i] = (uint8_t)(*t - 'a' + 1);
+        else if (*t >= 'A' && *t <= 'F') r.src[i] = (uint8_t)(*t - 'A' + 27);
+        else return 0;
+    }
+    if (*t) return 0;
+    r.key = key;
+    *m = r;
+    return 1;
+}

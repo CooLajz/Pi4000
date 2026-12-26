@@ -55,6 +55,7 @@ extern void aga_virtual_joy_set(int port, uint16_t joydat, int fire);
 extern void aga_virtual_pad_buttons(int port, uint32_t buttons);
 extern void aga_virtual_pad_auto(int port, int held);
 extern uint32_t bm_pad_map(uint32_t raw, int first, int *up, int *autof);
+extern uint32_t bm_pad_setup(uint32_t key, int kind, int first, uint32_t raw, uint16_t *joy);
 extern volatile int bm_pad_port1;
 
 /* ---- registers, time ------------------------------------------------------ */
@@ -651,6 +652,15 @@ static void pad_out(void)
     uint32_t raw = sh & 0x1fffu;
     int left = !!(sh & D_L), right = !!(sh & D_R), up = !!(sh & D_U), down = !!(sh & D_D);
     int jump = 0, autof = 0;
+    {   /* v1.70: F11 -> Controller setup, by the controller's name */
+        uint32_t id = 2166136261u;
+        for (const char *n = pad_cur ? pad_cur->name : ""; *n; n++) id = (id ^ (uint8_t)*n) * 16777619u;
+        uint16_t j = (uint16_t)((left ? 0x0200u : 0u) | ((left ^ up) ? 0x0100u : 0u) |
+                                (right ? 0x0002u : 0u) | ((right ^ down) ? 0x0001u : 0u));
+        raw = bm_pad_setup(id | 1u, 2, 1, raw, &j);          /* 2: BM_PADKIND_NAMED */
+        left = !!(j & 0x0200u); right = !!(j & 0x0002u);
+        up = left ^ !!(j & 0x0100u); down = right ^ !!(j & 0x0001u);
+    }
     uint32_t l = bm_pad_map(raw, 1, &jump, &autof);
     if (jump) up = 1, down = 0;
     int p2 = bm_pad_port1 ? 0 : 1;               /* like the first USB pad */
