@@ -15,6 +15,7 @@
  * vrti aga_chipset_main(). Oba uzimaju `aga_lock` oko svakog core poziva.
  */
 #include "bm_chip_speed.h"
+#include "bm_follow.h"
 #include <stdint.h>
 #include <string.h>
 #include "aga/chipset.h"
@@ -2034,6 +2035,7 @@ int aga_redirect_test(unsigned n)
  * as the touched address range spans. Idle time is deliberately not banked.
  */
 static uint64_t chip7_next_ticks;
+volatile int32_t bm_follow_e;            /* v1.75: the Amiga follows the display (bm_follow.h) */
 static uint32_t chip7_next_frac;
 static uint64_t chip7_ticks_per_slot_fp;
 static uint32_t chip7_hz;
@@ -2811,7 +2813,9 @@ void aga_chipset_main(void)
        frame, i sampleovi napravljeni iz emuliranog vremena - a loop ga
        ponovno čita pri svakom frameu (paced_ntsc, gdje prezentira). */
     int paced_ntsc = aga_start_ntsc;
-    uint64_t ticks_per_cck_fp = (freq << 32) / (paced_ntsc ? 3579545u : 3546895u);
+    uint32_t paced_hz = paced_ntsc ? 3579545u : 3546895u;     /* v1.75: with the display's share */
+    bm_follow_e = 0;
+    uint64_t ticks_per_cck_fp = (freq << 32) / paced_hz;
     /* Pacing deadline: cijeli timer ticks, plus 32-bitna frakcija.
      *
      * NE `cntvct() << 32`. cntvct() je free-running 64-bitni tick count, pa
@@ -3625,15 +3629,23 @@ void aga_chipset_main(void)
                     int mx0, my0, mx1, my1, mon = aga_video_osd_mask(&mx0, &my0, &mx1, &my1);
                     aga_set_overlay_mask(aga, mon, mx0, my0, mx1, my1);
                 }
-                aga_video_set_frame_len(aga_last_frame_cck(aga));
+                aga_video_set_frame_len(aga_last_frame_cck(aga), ntsc_clock ? 3579545u : 3546895u);
                 int ax0, ax1, ay0, ay1;            /* and its display window, for Size Auto */
                 int aok = aga_last_frame_window(aga, &ax0, &ax1, &ay0, &ay1);
                 aga_video_auto_window(aok, ax0, ax1, ay0, ay1);
-                if (ntsc_clock != paced_ntsc) {
+                /* v1.75: smooth scrolling - PAL's colour clock is five E clocks,
+                   so the CIAs (vectors.c) stay exactly in step. 0 = off: the
+                   same numbers as ever */
+                int32_t fo_e = follow_e_hz(aga_video_follow_ppm());
+                if (ntsc_clock != paced_ntsc || fo_e != bm_follow_e) {
+                    int std = ntsc_clock != paced_ntsc;
                     paced_ntsc = ntsc_clock;
-                    ticks_per_cck_fp = (freq << 32) / (ntsc_clock ? 3579545u : 3546895u);
+                    bm_follow_e = fo_e;
+                    uint32_t hz = ntsc_clock ? 3579545u : 3546895u;
+                    paced_hz = fo_e ? (uint32_t)((int64_t)hz + (int64_t)hz * fo_e / FO_E_HZ) : hz;
+                    ticks_per_cck_fp = (freq << 32) / paced_hz;
                     ticks_per_cck = (ticks_per_cck_fp >> 32) ? (ticks_per_cck_fp >> 32) : 1;
-                    aga_diag_log(ntsc_clock ? "[AGA] pacing: NTSC colour clock" : "[AGA] pacing: PAL colour clock");
+                    if (std) aga_diag_log(ntsc_clock ? "[AGA] pacing: NTSC colour clock" : "[AGA] pacing: PAL colour clock");
                 }
             }
             /* FRF V1.118 Copper handoff. P96/RTG ownership affects HDMI only;
@@ -3875,7 +3887,7 @@ void aga_chipset_main(void)
             unlock();
             aga_hdmi_voices(vwords, nv, vinf, aga_audio_rate());
             if (bl && aga_loop_stop == 0)
-                aga_hdmi_feed_steps(steps, ns, steps_now, paced_ntsc ? 3579545u : 3546895u);
+                aga_hdmi_feed_steps(steps, ns, steps_now, paced_hz);
             /* rung 5 staje ovdje: aga_audio_pull je radio (čista računica nad
                virtualnim stanjem, pod lockom) ali ništa se ne streama. Rung 0
                ide dalje na aga_audio_stream, koji izdaje 32-bitne ps_write_32

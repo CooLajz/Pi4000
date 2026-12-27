@@ -928,7 +928,8 @@ void frf_vcia_service(void)
     uint64_t dt = now - frf_vcia_last_tick;
     frf_vcia_last_tick = now;
 
-    uint64_t q = frf_vcia_e_frac + dt * (uint64_t)FRF_CIA_ECLOCK_HZ;
+    extern volatile int32_t bm_follow_e;   /* v1.75: the Amiga follows the display - chipset and CIAs alike */
+    uint64_t q = frf_vcia_e_frac + dt * (uint64_t)((int64_t)FRF_CIA_ECLOCK_HZ + bm_follow_e);
     uint64_t eticks = q / freq;
     frf_vcia_e_frac = q % freq;
     if (eticks) {

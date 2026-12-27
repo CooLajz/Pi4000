@@ -156,7 +156,8 @@ void aga_video_set_mask(int level);            /* the CRT mask: 0 off, 1-4 = 25-
 void aga_video_set_scan_shape(int shape);      /* the scanlines' shape: 0 Even, 1 Crisp, 2 Whole lines ($511n) */
 void aga_video_set_border(int down, int pct);    /* TV border across / down, 0-10% - $59Bn / $59Cn */
 void aga_video_set_frame(int woven, int row, int ntsc);   /* core 3, before each present */
-void aga_video_set_frame_len(uint32_t cck); /* v1.118 measured HDMI frame clocks */
+int32_t aga_video_follow_ppm(void);         /* v1.75 smooth scrolling (bm_follow.h) */
+void aga_video_set_frame_len(uint32_t cck, uint32_t cck_hz); /* v1.118 measured HDMI frame clocks */
 void aga_video_set_pos_x(int x);     /* the picture right by x hires pixels - $57nn */
 void aga_video_set_pos_y(int y);     /* and down by y lines - $56nn */
 void aga_video_calibrate(int on);    /* the Position screen, desktop only - $593N */

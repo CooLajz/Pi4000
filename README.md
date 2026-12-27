@@ -231,7 +231,7 @@ menu), **F11**/**F12** close at once. Held arrow keys repeat.
 |---|---|
 | System | Kickstart, CPU (always 68040 JIT), CPU speed (full or like a real 68000 to 68060; also from the Shell with `CPUSpeed`), Chip RAM speed (real 7 MHz like an A4000, or fast like Amiberry/WinUAE), Pi clock, measured clock and temperature, chipset AGA/ECS, video standard PAL/NTSC, Amiga reset |
 | Memory | Chip RAM, Fast RAM (Zorro III card, 128 MB), Emu68 RAM (the Pi's RAM, about 880 MB) – each free / total |
-| Display | Scanlines, shape, CRT mask, look, size, scale, brightness, gamma, flicker fixer, softening (Soft H/V), HDMI output, Monitor (the Pi's temperature and frames per second in the top right corner: green, yellow at the temperature limit, red while the Pi throttles or gets too little voltage) |
+| Display | Scanlines, shape, CRT mask, look, size, scale, brightness, gamma, flicker fixer, softening (Soft H/V), HDMI output, Smooth scrolling (no picture shown twice), Monitor (the Pi's temperature and frames per second in the top right corner: green, yellow at the temperature limit, red while the Pi throttles or gets too little voltage) |
 | Drives | Number of floppy drives, floppy turbo, hard disks DH0–DH3, the CD drive CD0 (the disc changes at once), the USB stick (mount / eject, automatic), make a new hard disk (an .hdf or a folder) |
 | Controller | Amiga port, button mapping (fire, fire 2, jump, menu button), autofire, keyboard joystick, mouse speed |
 | CD32 pad | CD32 pad with seven buttons on or off; off: set up your own controller (which button is L1, R1, L2 ...) |
@@ -290,8 +290,10 @@ picks 720p at 50 Hz (60 Hz with NTSC) if the monitor offers it, otherwise 576p
 (480p). If it offers none, like many older PC monitors, its own default stays,
 at most in 720p size. In the F11 menu under Display → HDMI output, 720p, 1080p
 or the monitor's resolution can also be fixed (restart). PAL is always 50 Hz,
-NTSC always 60 Hz (PAL has exactly 49.92 frames/s: about every 12 seconds one
-frame is shown twice, in return the HDMI timing never changes). The video
+NTSC always 60 Hz. PAL has exactly 49.92 frames/s: about every 12 seconds one
+frame is shown twice. **F11 → Display → Smooth scrolling** (since v1.75, off by
+default) takes that away: the Amiga runs 0.16 % faster, in step with the display
+(NTSC 0.3 %); the HDMI timing never changes. The video
 standard can be switched at once in the F11 menu (System) with 720p and 1080p:
 the HDMI picture changes to 50 or 60 Hz without a restart, the monitor
 resyncs briefly, and the Amiga restarts in the new standard (reset). With

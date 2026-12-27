@@ -1,4 +1,5 @@
 #include "bm_chip_speed.h"
+#include "bm_follow.h"
 #include "frf_osd_steps.h"
 /* AGA-STORM — video izlaz kroz VideoCore HVS (VC6: Pi 4 / CM4).
  * SPDX-License-Identifier: GPL-2.0-only
@@ -2201,7 +2202,7 @@ enum { OI_SCAN, OI_SHAPE, OI_MASK, OI_LOOK, OI_SIZE, OI_SCALE, OI_BRIGHT, OI_GAM
        OI_NFLOPPY, OI_DH0, OI_DH1, OI_DH2, OI_DH3, OI_HDINFO, OI_KBINFO, OI_KBTIME, OI_PICLOCK, OI_FLTURBO, OI_HDMIMODE,
        OI_PAD_INFO, OI_PAD_PORT, OI_PAD_FIRE, OI_PAD_FIRE2, OI_PAD_UP, OI_PAD_AUTO, OI_PAD_RATE, OI_KB_AUTO, OI_PAD_HELD, OI_PI_TEMP, OI_STEREO, OI_MOUSE_SPEED, OI_AFILTER, OI_HDFNEW, OI_PI_MHZ, OI_AUDCH, OI_EMURAM, OI_CPUSPEED, OI_CD0, OI_RCTRL,
        OI_BT_STATE, OI_BT_SCAN, OI_BT_DEV0, OI_BT_DEV1, OI_BT_DEV2, OI_BT_DEV3, OI_BT_PAIRED,
-       OI_WLAN_ON, OI_WLAN_NET, OI_WLAN_STATE, OI_WLAN_ADDR, OI_WLAN_SMB, OI_WLAN_SMBPW, OI_WLAN_AMIGA, OI_CD0AUTO, OI_PAD_MENU, OI_CHIPSPEED, OI_USB, OI_USBAUTO, OI_FLSOUND, OI_CDMUSIC,
+       OI_WLAN_ON, OI_WLAN_NET, OI_WLAN_STATE, OI_WLAN_ADDR, OI_WLAN_SMB, OI_WLAN_SMBPW, OI_WLAN_AMIGA, OI_CD0AUTO, OI_PAD_MENU, OI_CHIPSPEED, OI_USB, OI_USBAUTO, OI_FLSOUND, OI_CDMUSIC, OI_FOLLOW,
        OI_PAD_CD32, OI_PAD_GREEN, OI_PAD_YELLOW, OI_PAD_REW, OI_PAD_FFW, OI_PAD_PLAY, OI_PSEUDO, OI_PSDELAY,
        OI_PS_DEV, OI_PS_ALL, OI_PS_UP, OI_PS_DOWN, OI_PS_LEFT, OI_PS_RIGHT, OI_PS_S, OI_PS_E, OI_PS_W, OI_PS_N,
        OI_PS_L1, OI_PS_R1, OI_PS_L2, OI_PS_R2, OI_PS_L3, OI_PS_R3, OI_PS_SELECT, OI_PS_START, OI_PS_HOME, OI_PS_RESET, OI_PAD_L2, OI_PAD_R2, OI_PAD_SEL, OI_PAD_HOME, OI_PAD_RED, OI_PAD_BLUE,
@@ -2218,7 +2219,7 @@ static const char *const osd_label[OI_N] = {
     "Floppy drives", "DH0", "DH1", "DH2", "DH3", "Driver", "Keyboard info", "Times (ms)", "Pi clock", "Floppy turbo", "HDMI output",
     "Controller", "Amiga port", "Fire", "Fire 2", "Jump", "Autofire", "Autofire rate", "Keyboard autofire", "Buttons held", "Temperature", "Stereo", "Mouse speed", "Audio filter", "New hard disk", "Clock (measured)", "Sound channels", "Emu68 RAM", "CPU speed", "CD0", "Right Ctrl",
     "Bluetooth", "Search controllers", "Found 1", "Found 2", "Found 3", "Found 4", "Paired",
-    "WLAN", "Network", "Status", "File page", "Share", "Share password", "Amiga in network", "CD0 automatic", "Menu button", "Chip RAM speed", "USB stick", "USB automatic", "Floppy sounds", "CD music",
+    "WLAN", "Network", "Status", "File page", "Share", "Share password", "Amiga in network", "CD0 automatic", "Menu button", "Chip RAM speed", "USB stick", "USB automatic", "Floppy sounds", "CD music", "Smooth scrolling",
     "CD32 pad", "Green", "Yellow", "Left shoulder", "Right shoulder", "Play/Pause", "Pseudo stereo", "Stereo delay",
     "Device", "Assign all", "Up", "Down", "Left", "Right", "Cross / A", "Circle / B", "Square / X", "Triangle / Y",
     "L1", "R1", "L2", "R2", "L3 (stick)", "R3 (stick)", "Select", "Start", "Home / PS", "Remove setup", "L2 (key $5A)", "R2 (key $5B)", "Select (key $5C)", "Home (key $5D)", "Red", "Blue",
@@ -2236,7 +2237,7 @@ static const char *const osd_label_de[OI_N] = {
     "Diskettenlaufwerke", "DH0", "DH1", "DH2", "DH3", "Treiber", "Tastatur-Info", "Zeiten (ms)", "Pi-Takt", "Disketten-Turbo", "HDMI-Ausgabe",
     "Controller", "Amiga-Port", "Feuer", "Feuer 2", "Springen", "Dauerfeuer", "Dauerfeuer-Rate", "Tastatur-Dauerfeuer", "Gedrueckt", "Temperatur", "Stereo", "Maus-Tempo", "Audiofilter", "Neue Festplatte", "Takt (gemessen)", "Tonkanaele", "Emu68-RAM", "CPU-Tempo", "CD0", "Rechte Strg",
     "Bluetooth", "Controller suchen", "Gefunden 1", "Gefunden 2", "Gefunden 3", "Gefunden 4", "Gekoppelt",
-    "WLAN", "Netzwerk", "Status", "Dateiseite", "Freigabe", "Freigabe-Passwort", "Amiga im Netz", "CD0 automatisch", "Menue-Taste", "Chip-RAM-Tempo", "USB-Stick", "USB automatisch", "Floppy-Geraeusche", "CD-Musik",
+    "WLAN", "Netzwerk", "Status", "Dateiseite", "Freigabe", "Freigabe-Passwort", "Amiga im Netz", "CD0 automatisch", "Menue-Taste", "Chip-RAM-Tempo", "USB-Stick", "USB automatisch", "Floppy-Geraeusche", "CD-Musik", "Ruhiges Scrollen",
     "CD32-Pad", "Gruen", "Gelb", "Schulter links", "Schulter rechts", "Play/Pause", "Pseudo-Stereo", "Stereo-Verzoeg.",
     "Geraet", "Alle zuweisen", "Hoch", "Runter", "Links", "Rechts", "Kreuz / A", "Kreis / B", "Quadrat / X", "Dreieck / Y",
     "L1", "R1", "L2", "R2", "L3 (Stick)", "R3 (Stick)", "Select", "Start", "Home / PS", "Setup loeschen", "L2 (Taste $5A)", "R2 (Taste $5B)", "Select (Taste $5C)", "Home (Taste $5D)", "Rot", "Blau",
@@ -2359,7 +2360,7 @@ static const uint8_t osd_list_mem[] = { OI_CHIPRAM, OI_FASTRAM, OI_EMURAM };
 static const uint8_t osd_list_wlan[] = { OI_WLAN_ON, OI_WLAN_NET, OI_WLAN_STATE, OI_WLAN_ADDR, OI_WLAN_SMB, OI_WLAN_SMBPW, OI_WLAN_AMIGA };   /* v1.28 */   /* Fast RAM: always the most (bm_cfg.c) - shown, not changeable */
 static const uint8_t osd_list_display[] = { OI_SCAN, OI_SHAPE, OI_MASK, OI_LOOK, OI_SIZE, OI_SCALE,
                                             OI_BRIGHT, OI_GAMMA, OI_FLICKER, OI_DISPLAY_DETAIL,
-                                            OI_SOFT_H, OI_SOFT_V, OI_HDMIMODE, OI_HUD };
+                                            OI_SOFT_H, OI_SOFT_V, OI_HDMIMODE, OI_FOLLOW, OI_HUD };
 /* Pi4000: everything about sound in an area of its own */
 static const uint8_t osd_list_sound[] = { OI_AUDIO_OUT, OI_HDMI_VOLUME, OI_CDMUSIC, OI_FLSOUND, OI_STEREO, OI_PSEUDO, OI_PSDELAY, OI_AFILTER, OI_AUDCH };
 /* Pi4000: which of Paula's four channels are heard - to find the one that
@@ -2999,6 +3000,18 @@ static void osd_value_text(int item, char *buf)
     case OI_FLSOUND: { char *p = osd_num(buf, bm_osd_floppyvol()); *p++ = '%'; *p = 0; return; }
     case OI_MOUSE_SPEED: { char *p = osd_num(buf, bm_osd_mouse_pct()); *p++ = '%'; *p = 0; return; }
     case OI_CPUSPEED: s = bm_osd_cpuspeed_name(osd_en()); break;
+    case OI_FOLLOW: {    /* v1.75: "On (+0.16%)" - how much faster the Amiga runs */
+        if (!bm_follow_on) { s = osd_en() ? "Off" : "Aus"; break; }
+        int32_t c = (int32_t)(((int64_t)bm_follow_e * 10000 + (bm_follow_e < 0 ? -354690 : 354690)) / FO_E_HZ);
+        char *p = buf;
+        const char *t = osd_en() ? "On (" : "An (";
+        while (*t) *p++ = *t++;
+        *p++ = c < 0 ? '-' : '+';
+        if (c < 0) c = -c;
+        p = osd_num(p, c / 100); *p++ = osd_en() ? '.' : ','; *p++ = (char)('0' + c / 10 % 10); *p++ = (char)('0' + c % 10);
+        *p++ = '%'; *p++ = ')'; *p = 0;
+        return;
+    }
     case OI_CHIPSPEED: { /* v1.52: 7 MHz like an A4000, or not held back */
         s = (bm_chip_read() & CHIP_FAST) ? (osd_en() ? "Fast" : "Schnell") : (osd_en() ? "Real (7 MHz)" : "Echt (7 MHz)"); break; }
     case OI_HDFNEW: {            /* "100 MB", "Anlegen 40%", "Neu1.hdf angelegt" */
@@ -3364,6 +3377,7 @@ static void osd_change(int item, int dir)
     case OI_FLSOUND: bm_osd_floppyvol_step(dir); return;
     case OI_MOUSE_SPEED: bm_osd_mouse_step(dir); return;
     case OI_CPUSPEED: bm_osd_cpuspeed_step(dir); return;
+    case OI_FOLLOW: bm_follow_on = !bm_follow_on; return;                /* v1.75: right away */
     case OI_CHIPSPEED: { unsigned fast = bm_chip_toggle();
         kprintf("[BM-CFG] Chip RAM speed: %s\n", fast ? "fast" : "real (7 MHz)"); return; }
     case OI_HDFNEW: bm_osd_hdfnew_step(dir); return;
@@ -5544,16 +5558,53 @@ static void hsync_park(void)
     hsync_restore();
 }
 
-void aga_video_set_frame_len(uint32_t cck)
+/* v1.75: smooth scrolling - the Amiga follows the display (bm_follow.h). This
+   side looks where each picture lands; aga_glue.c turns the answer into the
+   colour clock and the CIAs' E clock. The HDMI timing is only read. */
+volatile int bm_follow_on;
+static struct follow fo = { .prev = -1 };
+int32_t aga_video_follow_ppm(void) { return bm_follow_on ? fo.ppm : 0; }
+
+void aga_video_set_frame_len(uint32_t cck, uint32_t cck_hz)
 {
     frame_len = cck;
+    if (bm_follow_on) follow_len(&fo, cck, cck_hz);
 }
 
 volatile int aga_skip_active;   /* aga_glue.c: pictures are being left out */
 
 /* svaki prikazani frame (core 3, nakon show) */
+static void follow_frame(void)
+{
+    static int was_on;
+    static uint32_t shown, said_slips;
+    static int said_lost;
+    if (bm_follow_on != was_on) {
+        was_on = bm_follow_on;
+        follow_reset(&fo);
+        shown = said_slips = 0; said_lost = 0;
+        kprintf("[BM-VIDEO] smooth scrolling: %s\n", was_on ? "on" : "off");
+        return;                                 /* the picture's length comes with the next one */
+    }
+    if (!was_on) return;
+    if (hsync_on || osd_open || aga_skip_active) { follow_hold(&fo); return; }
+    uint32_t line = reg_rd(REG_DISPSTAT1) & 0xfff;
+    follow_step(&fo, line + 2 < disp_h ? (int)line : -1, (int)disp_h);
+    int lost = fo.lost || !fo.hz;
+    if (lost != said_lost) {
+        said_lost = lost;
+        if (lost) kprintf("[BM-VIDEO] smooth scrolling: this picture does not run at the display's rate - not followed\n");
+    }
+    if (++shown % 3000 == 500 && !lost) {       /* once settled, then once a minute */
+        kprintf("[BM-VIDEO] smooth scrolling: Amiga clock %s%d ppm, picture in display line %d of %d, %d repeated or missed\n",
+                fo.ppm < 0 ? "-" : "+", fo.ppm < 0 ? -fo.ppm : fo.ppm, (int)line, (int)disp_h, (int)(fo.slips - said_slips));
+        said_slips = fo.slips;
+    }
+}
+
 static void hsync_frame(void)
 {
+    follow_frame();
     if (!hsync_on) return;
     /* v1.25: the HDMI timing never moves while the pictures come unevenly -
        the menu open (the Amiga stands, or the menu costs time) or the Pi
@@ -6154,6 +6205,7 @@ void aga_video_present(const uint32_t *frame, int native_active, uint32_t vbr, u
         }
         snap_take();        /* the frame before this one is still in its page, until the next is drawn */
         hs.prev = -1;       /* HDMI sync: the next frame shown starts a new run of phases */
+        follow_hold(&fo);
         /* Default: hide. My display list REPLACES the HVS list, so while
            the plane is up the RTG desktop is not drawn at all - which hid
            WHDLoad's own splash menu and nobody could click Start. The idle

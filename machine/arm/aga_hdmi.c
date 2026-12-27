@@ -1886,6 +1886,9 @@ void aga_hdmi_feed(const int16_t *lr, int frames)
         for (int i = 0; i < 4; i++) hist[i][0] = hist[i][1] = 0;
     }
     uint64_t step = step_nom + (uint64_t)(((int64_t)step_nom * f.ppm) / 1000000);
+    {   extern volatile int32_t bm_follow_e;             /* v1.75: the Amiga's clock follows the display */
+        int32_t e = bm_follow_e;
+        if (e) step += (uint64_t)((int64_t)step * e / 709379); }
     for (int i = 0; i < frames; i++) {
         for (int ch = 0; ch < 2; ch++) {
             hist[0][ch] = hist[1][ch]; hist[1][ch] = hist[2][ch]; hist[2][ch] = hist[3][ch];

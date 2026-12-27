@@ -59,7 +59,7 @@ static inline uint64_t cntfrq(void) { uint64_t v; __asm__ volatile("mrs %0, CNTF
 static volatile uint32_t *ring;             /* RING frames of two words (L, R) */
 static uint32_t ring_bus, cb_bus;
 static int dma_ch = -1;
-static uint32_t range, mid;
+static uint32_t range, range0, mid;
 static uint32_t wp;                         /* next frame to write */
 static int synced;
 static volatile int jack_on = 1;            /* output on the jack (else HDMI) */
@@ -98,6 +98,7 @@ void aga_pwm_boot(uint8_t *fb_va, uintptr_t fb_phys, uint32_t off)
     uint32_t rate = aga_audio_rate();
     if (!rate) rate = 27928;
     range = (PWM_CLK_HZ + rate / 2) / rate;
+    range0 = range;
     mid = range / 2;
     fill_silence(0, RING);
 
@@ -174,6 +175,27 @@ void aga_pwm_feed(const int16_t *lr, int frames)
     if (!synced || lead > LEAD + 3 * LEAD_SLACK || lead < LEAD / 4) {
         wp = (pos + LEAD) % RING;                     /* (re)start: lead from here */
         synced = 1;
+    }
+    {   /* v1.75: while the Amiga follows the display it makes samples a trace
+           faster or slower: the PWM period follows, else a sample would be
+           dropped or doubled dozens of times a second. The crystal's rate:
+           the period of ever */
+        extern volatile int32_t bm_follow_e;
+        static int32_t seen;
+        int32_t e = bm_follow_e;
+        if (e != seen) {
+            seen = e;
+            uint32_t rate0 = aga_audio_rate();
+            if (!rate0) rate0 = 27928;
+            uint64_t div = (uint64_t)rate0 * (uint64_t)(709379 + e) / 709379u;
+            uint32_t want = e ? (uint32_t)((PWM_CLK_HZ + div / 2) / div) : range0;
+            if (want != range) {
+                range = want;
+                mid = range / 2;
+                wr(PWM_RNG1, range);
+                wr(PWM_RNG2, range);
+            }
+        }
     }
     int on = __atomic_load_n(&jack_on, __ATOMIC_ACQUIRE);
     int32_t g = on ? aga_hdmi_gain16() : 0;           /* the menu's volume, 0 when HDMI */

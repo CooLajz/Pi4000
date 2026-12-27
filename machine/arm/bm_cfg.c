@@ -934,6 +934,9 @@ static void card_load(void)
         }
         kv_get(ini_text, "usbauto", c, sizeof c);     /* v1.57: mount a USB stick when plugged in */
         { extern volatile int bm_usb_auto; bm_usb_auto = ieq(c, "on") || ieq(c, "an") || ieq(c, "1"); }
+        kv_get(ini_text, "smoothscroll", c, sizeof c);   /* v1.75: the Amiga follows the display (bm_follow.h) */
+        { extern volatile int bm_follow_on; bm_follow_on = ieq(c, "on") || ieq(c, "an") || ieq(c, "1");
+          if (bm_follow_on) kprintf("[BM-CFG] smooth scrolling: the Amiga follows the display\n"); }
         kv_get(ini_text, "chipspeed", c, sizeof c);   /* v1.52 */
         __atomic_store_n(&bm_chip_state, ieq(c, "fast") || ieq(c, "schnell"), __ATOMIC_RELAXED);
         if ((bm_chip_read() & CHIP_FAST)) kprintf("[BM-CFG] Chip RAM speed: fast (not held to 7 MHz)\n");
@@ -2319,6 +2322,7 @@ int bm_osd_save_restart(const int disp[BMD_N])
         itoa_s(b, pseudo_ms); kv_set(ini_text, &ini_len, 4096, "stereodelay", b); }
     kv_set(ini_text, &ini_len, 4096, "turbo", floppy_turbo ? "on" : "off");
     kv_set(ini_text, &ini_len, 4096, "cpu", cpu_speeds[bm_cpu_speed_get(NULL)].key);
+    { extern volatile int bm_follow_on; kv_set(ini_text, &ini_len, 4096, "smoothscroll", bm_follow_on ? "on" : "off"); }
     kv_set(ini_text, &ini_len, 4096, "chipspeed", (bm_chip_read() & CHIP_FAST) ? "fast" : "real");
     {   char b[16]; b[0] = (char)('0' + stereo_i); b[1] = 0; kv_set(ini_text, &ini_len, 4096, "stereo", b);
         itoa_s(b, bm_mouse_pct); kv_set(ini_text, &ini_len, 4096, "maus", b);

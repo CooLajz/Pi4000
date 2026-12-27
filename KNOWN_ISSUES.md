@@ -44,6 +44,9 @@
   seconds after plugging it in. The sound goes through the same mix as HDMI
   (volume, filter, effects) and since v1.27 also plays on monitors without HDMI
   sound (DVI, HDMI-DVI adapters).
+- **Smooth scrolling (since v1.75, off by default):** new and not yet tested on
+  many Pis and monitors. It needs PAL at 50 Hz or NTSC at 60 Hz; while a game is
+  too much for the Pi and pictures are left out, it cannot help.
 - **Some monitors and 50 Hz:** some PC monitors accept a 50 Hz signal but show
   it internally at 60 Hz. Then scrolling games stutter although Pi4000 delivers
   an even 50 frames per second. The Samsung U28E590 (4K), for example, behaves
