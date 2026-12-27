@@ -2,6 +2,11 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.79-beta1 (test version, branch beta/greaseweazle)
+
+- **Real floppy disks with a Greaseweazle, read only** (issue #54; Pi 4 and 400, the Pi 500 should work too): F11 → Drives → **Real floppy** makes DF0 or DF1 a real drive - a 3.5" PC drive on a [Greaseweazle](https://github.com/keirf/greaseweazle) in a USB port. Tracks are read as they are on the disk, so not only AmigaDOS disks; damaged ones are tried up to four times. A disk that is changed is noticed. Nothing is written: the drive always counts as write protected. Not yet: HD disks, Amiga drives (no disk change signal on pin 34), the Pi 3.
+- Tested with a simulated drive only: the USB driver in QEMU, also with transfer errors and unplugging while it reads, and AROS starting from such a disk and reading all of it without an error. **Not tested with real hardware yet.**
+
 ## v1.78
 
 - **USB mouse, keyboard or controller no longer goes silent after an error on the wire** (issue #53, thanks to Jumpman64 for the report and the log; Pi 4, 400 and 500): on a Pi 4 the mouse of a Rapoo 8000 wireless set (24ae:2000) stopped for good after a few seconds, while the keyboard on the same receiver went on. The log showed a failed transfer between the Pi's USB hub and the receiver. The controller stops that one channel after such an error until it is reset, and Pi4000 only gave it the next request, which it never took. Now the channel is reset and goes on within about 10 ms; if it keeps failing, it is tried again up to 3 times a second. A key held at that moment is released, so that none stays stuck. The Pi 3 has another USB driver and was not affected.
