@@ -2,6 +2,12 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.80
+
+- **More Bluetooth controllers work, 8BitDo in every mode** (issue #56, thanks to snummelruff; Pi 3, Zero 2 W, 4 and 400): until now every Bluetooth controller that was not a Switch one was read as a PS4 controller. An 8BitDo SN30 Pro in X-input mode steered with the noise of its stick, so the menu jumped, and in D-input mode the buttons were not where they were looked for. Now such a controller is asked, each time it connects, how its reports are laid out (the HID report descriptor, over SDP), and is read that way: stick, D-pad, buttons, analog triggers and Home. That also covers Xbox controllers with classic Bluetooth and many others. PS4 and Switch controllers and their clones are read as before. A controller that does not answer is treated as before, too.
+- The log shows what a controller says about itself (`[BT] descriptor`), for reports about controllers.
+- Tested on the PC with a made-up radio, the real descriptions of an 8BitDo SN30 Pro+ and several Xbox controllers, and a D-input layout put together by hand. Not tested with a real controller yet. Not included: controllers that only speak Bluetooth LE, such as the Xbox Series ones.
+
 ## v1.79
 
 - **Keyboard joystick with a second fire button** (issue #55, thanks to vanfanel): F11 → Controller → Keyboard joystick → **Arrows+Ctrl+Alt**. The arrows steer, Ctrl is fire and Alt is button 2 - left or right, whichever is handier. For games and WHDLoad installs that jump with button 2; with CD32 pad on it is the blue button. Together with another key both are still Ctrl and Alt (Ctrl+C, AltGr+Q). The other choices are as before.
