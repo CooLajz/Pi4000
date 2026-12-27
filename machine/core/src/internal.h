@@ -42,6 +42,8 @@ enum {
     COP_skip_in2,
     COP_bltwait,        /* čeka blitter */
     COP_strobe_delay,   /* COPJMP upisan: restart nakon ciklusa dohvaćanja */
+    COP_skip_idle,      /* SKIP: second cycle without a fetch */
+    COP_skip_read,      /* SKIP: compares while it fetches the next instruction */
 };
 
 typedef struct copper {

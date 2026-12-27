@@ -20,6 +20,8 @@
  *   DEMO_FAST=1, DEMO_SLOW=1  8 MB at $200000, 512 KB at $C00000
  *   DEMO_AGA=1          AGA Denise instead of ECS
  *   DEMO_CPU=68020|68030|68040  that CPU, with a 32-bit address bus
+ *   DEMO_EXEC=1         a made-up exec.library: every call returns 0, AllocMem
+ *                       gives $100000 (TEK - Rampage asks for memory)
  *   DEMO_OPS=f0,f1      disassembly of all code run in frames f0..f1
  * First use (v1.44): Spaceballs - State of the Art (issue #6). Its pictures
  * come out right at every CPU speed and on every CPU type here. On the Pi
@@ -347,8 +349,17 @@ int main(int argc, char **argv)
     m68k_pulse_reset();
     m68k_set_reg(M68K_REG_A1, 0x7B000);
     m68k_set_reg(M68K_REG_A6, 0x7A000);
+    if (getenv("DEMO_EXEC")) {
+        uint32_t ex = 0x1F0000;
+        for (int o = 6; o <= 0x300; o += 6) { chip[ex - o] = 0x70; chip[ex - o + 1] = 0; chip[ex - o + 2] = 0x4E; chip[ex - o + 3] = 0x75; }   /* moveq #0,d0; rts */
+        static const uint8_t al[6] = { 0x20, 0x3C, 0x00, 0x10, 0x00, 0x00 };                                                                   /* move.l #$100000,d0 */
+        memcpy(chip + ex - 0xC6, al, 6); chip[ex - 0xC0] = 0x4E; chip[ex - 0xBF] = 0x75;
+        chip[4] = ex >> 24; chip[5] = ex >> 16; chip[6] = ex >> 8; chip[7] = ex;
+        m68k_set_reg(M68K_REG_A6, ex);
+    }
     /* Kickstart's strap runs the bootblock in a task: user mode, interrupts on */
     m68k_set_reg(M68K_REG_SR, 0x0000);
+    m68k_set_reg(M68K_REG_ISP, 0x1EFFF0);      /* setting SR does not keep it */
     m68k_set_reg(M68K_REG_USP, 0x7AFF0);
     /* DMA on as Kickstart leaves it: master, disk, copper, bitplanes, blitter */
     aga_write(aga, 0x96, 0x83F0 | 0x0010, 2);

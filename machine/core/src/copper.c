@@ -193,6 +193,18 @@ void cop_sync(aga_t *a, int until)
         case COP_strobe_delay:
             c->state = COP_read1;
             break;
+        case COP_skip_read:
+            /* Pi4000 (issue #58): SKIP compares when the next instruction is
+               fetched, three free slots after its own second word (WinUAE
+               generate_copper: start 1, start 2, skiplatch), not one slot
+               after it. At the end of a line the beam is on the next one by
+               then: Rampage (TEK) leaves its line loops with a SKIP read at
+               $E0 and hung, a line late, when it was compared at once. */
+            if (pf_is_bpl_slot(a, c_hpos)) break;
+            if (prev >= 0 && beam_reached(a, prev) && !(c->blitwait && a->blt.busy))
+                c->ignore_next = 1;
+            c->state = COP_read1;
+            /* fall through */
         case COP_read1:
             if (pf_is_bpl_slot(a, c_hpos)) break;                 /* slot zauzeo bitplane DMA */
             if (c->reload) {                                      /* pokazivač strobea, pročitan sada */
@@ -300,10 +312,13 @@ void cop_sync(aga_t *a, int until)
                 cop_wait_wake(a, c_hpos);
             break;
         case COP_skip_in2:
+            if (pf_is_bpl_slot(a, c_hpos)) break;
             decode_compare(a);
-            if (prev >= 0 && beam_reached(a, prev) && !(c->blitwait && a->blt.busy))
-                c->ignore_next = 1;
-            c->state = COP_read1;
+            c->state = COP_skip_idle;
+            break;
+        case COP_skip_idle:
+            if (pf_is_bpl_slot(a, c_hpos)) break;
+            c->state = COP_skip_read;
             break;
         default:
             c->state = COP_stop;
