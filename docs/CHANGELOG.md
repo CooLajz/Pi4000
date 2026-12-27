@@ -2,6 +2,12 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.81
+
+- **Smooth scrolling: HDMI lockstep as a second way** (issue #51, asked for by vanfanel; Pi 3, Zero 2 W, 4 and 400; not on the Pi 500): F11 → Display → Smooth scrolling now has **Off**, **On** (since v1.75: the Amiga follows the display and runs 0.16 % faster) and **HDMI lockstep**: the Amiga keeps its exact speed and pitch, and each HDMI frame is made a few invisible lines longer instead. Some monitors go black for a moment when that number changes, about every 20 to 40 seconds with 1080p and 720p - for those **On** is the better choice. With a picture HDMI cannot follow (PAL on 60 Hz, NTSC on 50 Hz, the rare games with 312 lines) nothing is changed, and the menu says "inactive".
+- It is not the lockstep of v1.13 to v1.23 again: in a simulation that one only held at 1080p, with 720p and 576p it went on repeating pictures. The control is written anew (`bm_lockstep.h`): it measures over many pictures and changes the timing less often.
+- New PC test `test_v181_lockstep.c`: seven display modes, 40 runs of ten minutes each, and 60 games in a row with late pictures: no repeated picture once settled (it takes up to a minute), 2 to 30 changes of the timing in ten minutes. Not tested on real hardware yet.
+
 ## v1.80
 
 - **More Bluetooth controllers work, 8BitDo in every mode** (issue #56, thanks to snummelruff; Pi 3, Zero 2 W, 4 and 400): until now every Bluetooth controller that was not a Switch one was read as a PS4 controller. An 8BitDo SN30 Pro in X-input mode steered with the noise of its stick, so the menu jumped, and in D-input mode the buttons were not where they were looked for. Now such a controller is asked, each time it connects, how its reports are laid out (the HID report descriptor, over SDP), and is read that way: stick, D-pad, buttons, analog triggers and Home. That also covers Xbox controllers with classic Bluetooth and many others. PS4 and Switch controllers and their clones are read as before. A controller that does not answer is treated as before, too.

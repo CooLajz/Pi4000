@@ -47,6 +47,9 @@
 - **Quick start (since v1.77, on by default):** a HAT or a PoE fan put on
   after the first start is not found, so the fan does not run. Switch
   F11 → System → Quick start off, **Save**, start once, and switch it on again.
+- **HDMI lockstep (v1.81, Display → Smooth scrolling):** some monitors go black
+  for a moment now and then with it. Then choose **On** instead. No picture at
+  all? Put `smoothscroll=off` into `amiga/dat/bm-amiga.ini` on the PC.
 - **Smooth scrolling (since v1.75, off by default):** new and not yet tested on
   many Pis and monitors. It needs PAL at 50 Hz or NTSC at 60 Hz; while a game is
   too much for the Pi and pictures are left out, it cannot help.

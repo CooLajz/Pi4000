@@ -143,6 +143,7 @@ void aga_video_cut_data(int d);      /* five more bits of a custom edge - $58C0 
 void aga_video_cut_store(int slot);  /* that edge: slot & 3 L T R B, + 4 NTSC - $5870 + E3(slot) */
 void aga_video_crop_screen(int slot);/* the crop screen, that standard and edge - $5880 + E3(slot) */
 void aga_video_auto_window(int ok, int x0, int x1, int y0, int y1);   /* Size Auto: the frame's display window */
+void aga_video_lockstep_poll(void);  /* v1.81: core 3, often: a change of the HDMI timing that waits for its line */
 void aga_video_hdmi_sync(int on);    /* HDMI sync: the HDMI frame follows the emulated one - $5891 / $5890 */
 void aga_video_set_sharp(int on);    /* nearest-neighbour scaling instead of the smooth kernel */
 void aga_video_set_look(int look);   /* 0 sharp, 1 smooth, 2 TV (blends across) - $592L */
@@ -585,7 +586,7 @@ enum {
        height (+$8000 uzet u NTSC frameu), hires pixeli i linije u frameu;
        zadnje igre ostaju dok sljedeća ne pokaže svoje */
     AGA_D_AUTO_X, AGA_D_AUTO_Y,
-    /* ...and HDMI sync (aga_hvs.c, aga_sync.h): bit 0 on, bit 1 the PixelValve
+    /* ...and HDMI sync (aga_hvs.c, bm_lockstep.h): bit 0 on, bit 1 the PixelValve
        good / bit 2 refused, bits 4-5 reach + 1 (0 out of reach, 1 learning,
        2 steering), bits 8-15 the porch lines over the mode's own, bits 16-31
        the last phase (HVS line, $FFFF none); the need, lines 16.16; frames

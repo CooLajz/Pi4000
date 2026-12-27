@@ -939,9 +939,12 @@ static void card_load(void)
         }
         kv_get(ini_text, "usbauto", c, sizeof c);     /* v1.57: mount a USB stick when plugged in */
         { extern volatile int bm_usb_auto; bm_usb_auto = ieq(c, "on") || ieq(c, "an") || ieq(c, "1"); }
-        kv_get(ini_text, "smoothscroll", c, sizeof c);   /* v1.75: the Amiga follows the display (bm_follow.h) */
-        { extern volatile int bm_follow_on; bm_follow_on = ieq(c, "on") || ieq(c, "an") || ieq(c, "1");
-          if (bm_follow_on) kprintf("[BM-CFG] smooth scrolling: the Amiga follows the display\n"); }
+        kv_get(ini_text, "smoothscroll", c, sizeof c);   /* v1.75: the Amiga follows the display (bm_follow.h); v1.81: hdmi = the other way round */
+        { extern volatile int bm_follow_on; bm_follow_on = ieq(c, "hdmi") ? 2 : ieq(c, "on") || ieq(c, "an") || ieq(c, "1");
+#ifdef AGA_PI5
+          if (bm_follow_on == 2) bm_follow_on = 1;       /* the Pi 500's HDMI timing is not ours to change */
+#endif
+          if (bm_follow_on) kprintf("[BM-CFG] smooth scrolling: %s\n", bm_follow_on == 2 ? "HDMI follows the Amiga (lockstep)" : "the Amiga follows the display"); }
         kv_get(ini_text, "chipspeed", c, sizeof c);   /* v1.52 */
         __atomic_store_n(&bm_chip_state, ieq(c, "fast") || ieq(c, "schnell"), __ATOMIC_RELAXED);
         if ((bm_chip_read() & CHIP_FAST)) kprintf("[BM-CFG] Chip RAM speed: fast (not held to 7 MHz)\n");
@@ -2355,7 +2358,7 @@ int bm_osd_save_restart(const int disp[BMD_N])
     kv_set(ini_text, &ini_len, INI_CAP, "quickstart", qs_on ? "on" : "off");
     kv_set(ini_text, &ini_len, INI_CAP, "turbo", floppy_turbo ? "on" : "off");
     kv_set(ini_text, &ini_len, INI_CAP, "cpu", cpu_speeds[bm_cpu_speed_get(NULL)].key);
-    { extern volatile int bm_follow_on; kv_set(ini_text, &ini_len, INI_CAP, "smoothscroll", bm_follow_on ? "on" : "off"); }
+    { extern volatile int bm_follow_on; kv_set(ini_text, &ini_len, INI_CAP, "smoothscroll", bm_follow_on == 2 ? "hdmi" : bm_follow_on ? "on" : "off"); }
     kv_set(ini_text, &ini_len, INI_CAP, "chipspeed", (bm_chip_read() & CHIP_FAST) ? "fast" : "real");
     {   char b[16]; b[0] = (char)('0' + stereo_i); b[1] = 0; kv_set(ini_text, &ini_len, INI_CAP, "stereo", b);
         itoa_s(b, bm_mouse_pct); kv_set(ini_text, &ini_len, INI_CAP, "maus", b);
