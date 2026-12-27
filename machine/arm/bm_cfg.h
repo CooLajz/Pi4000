@@ -70,7 +70,6 @@ void bm_padset_get(uint8_t *src);
 void bm_padset_put(uint32_t key, const uint8_t *src);
 int  bm_padset_has(void);
 int  bm_padset_named(void);
-int  bm_pad_fixed_get(int i);                /* v1.71: the CD32 pad's rows */
 extern volatile uint32_t bm_ps_key, bm_ps_bits;
 extern volatile int bm_ps_kind;
 int  bm_osd_pseudo(void);  void bm_osd_pseudo_step(int dir);        /* v1.68: 0 off - 100 % */

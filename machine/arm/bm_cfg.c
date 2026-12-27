@@ -1974,6 +1974,7 @@ static void pm_load(void)
         if (!pm_named) pm_rows();
         pm_named = 2;
     }
+    if (pm_named) pm_rows();          /* v1.76: no rows of their own any more - by the names, whatever was saved */
     pm_count();
 }
 static void pm_save(void)
@@ -2047,12 +2048,6 @@ uint32_t bm_pad_map(uint32_t raw, int first, int *up, int *autof)
     *autof = HELD(au);
     #undef HELD
     return l;
-}
-/* the menu: this button is taken by fire, fire 2, jump, autofire or the menu's */
-int bm_osd_pad_taken(int b)
-{
-    if (b > 0 && bm_pad_cd32) return b == bm_pad_menu;
-    return b > 0 && (b == bm_pad_fire || b == bm_pad_fire2 || b == bm_pad_up || b == bm_pad_auto || b == bm_pad_menu);
 }
 int  bm_osd_afilter(void) { return afilter; }
 void bm_osd_afilter_set(int m)

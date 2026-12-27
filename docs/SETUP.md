@@ -253,7 +253,7 @@ for USB controllers yet.
 CD32, or a controller that is to be exactly that. With **F11 → CD32 pad →
 CD32 pad** on (up to v1.71: F11 → Controller), the buttons lie as on the CD32's pad: Cross red (fire), Circle
 blue, Square green, Triangle yellow, L1 and R1 the shoulders, Start
-Play/Pause. The rows in F11 → Controller and the setup by hand are greyed out, and Fire, Fire 2, Jump and Autofire rest;
+Play/Pause. The setup by hand and Fire, Fire 2, Jump and Autofire in F11 → Controller are greyed out and rest;
 switched off, they are back as they were (v1.71). Only the menu button always
 stays the menu button. Off by default. In Amiga port 1 it is there while a
 controller is used, not the mouse.
@@ -265,10 +265,12 @@ L2 and so on. Press a button on the controller first, choose **Assign all** and
 press what the menu asks for; Enter on the keyboard means "it has none", Esc
 stops. Each row can also be set alone, and **Remove setup** goes back. Then
 **Save**. After that every button reaches the Amiga, with the CD32 pad off
-(v1.71). F11 → Controller then has a row for each: Square, Triangle, L1, R1 and
-Start as green, yellow, the shoulders and Play/Pause at the joystick port, for
-programs that know such a pad; L2, R2, Select and Home as the Amiga's raw keys
-$5A, $5B, $5C and $5D. What you change there stays. The setup belongs to the controller type; up to four are kept.
+(v1.71): Square, Triangle, L1, R1 and Start as green, yellow, the shoulders and
+Play/Pause at the joystick port, for programs that know such a pad; L2, R2,
+Select and Home as the Amiga's raw keys $5A, $5B, $5C and $5D. Fire, Fire 2,
+Jump and Autofire are chosen in F11 → Controller. **Menu button** at the end of
+F11 → CD32 pad is the button that opens the F11 menu (v1.76, before in
+Controller). The setup belongs to the controller type; up to four are kept.
 
 **A setup for each kind of game (v1.76):** set the buttons in **F11 →
 Controller**, choose **Save setup as** and type a name, for example "Shooter" or

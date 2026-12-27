@@ -66,7 +66,7 @@ int main(void)
     /* the CD32 pad on: laid out as that is, whatever is set; the menu's button stays */
     bm_pad_cd32 = 1; bm_pad_fire = 5; bm_pad_up = 1; bm_pad_green = 9; bm_pad_play = 3;
     for (int b = 1; b <= 13; b++) assert(press(b) == (b == 10 ? 0 : b == 4 ? 8 : want[b - 1]) && !up && !af);
-    bm_pad_menu = 0; assert(press(10) == 128 && bm_pad_fixed_get(6) == 10);
+    bm_pad_menu = 0; assert(press(10) == 128);
     /* off again: as set */
     bm_pad_cd32 = 0;
     assert(press(7) == 1 && press(3) == 0 && up && press(9) == (8 | 1024) && bm_pad_fire == 5);
@@ -79,12 +79,12 @@ int main(void)
     ini_len = 0; ini_text[0] = 0; pm_named = 0; pm_save();
     factory(); bm_pad_fire = 4; bm_pad_fire2 = 2; bm_pad_menu = 9; pm_load();
     assert(named() && bm_pad_fire == 1 && bm_pad_fire2 == 2 && bm_pad_menu == 9 && !bm_pad_cd32 && bm_pad_own);
-    /* the first v1.71 (pad_names=on): the same, the rows stay as they are */
+    /* the first v1.71 (pad_names=on): the same. v1.76: the other buttons go by the names, whatever was saved */
     kv_set(ini_text, &ini_len, 4096, "pad_names", "on");
     bm_pad_fire = 4; bm_pad_green = 5; pm_load();
-    assert(bm_pad_fire == 1 && bm_pad_green == 5);
-    /* set by hand and saved: stays */
-    bm_pad_fire = 4; pm_save(); pm_load(); assert(bm_pad_fire == 4 && bm_pad_green == 5 && pm_named == 2);
+    assert(bm_pad_fire == 1 && named());
+    /* set by hand and saved: fire stays */
+    bm_pad_fire = 4; bm_pad_green = 5; pm_save(); pm_load(); assert(bm_pad_fire == 4 && named() && pm_named == 2);
     bm_pad_fire = 7; kv_set(ini_text, &ini_len, 4096, "pad_names", "on"); pm_load(); assert(bm_pad_fire == 7);
 
     /* the setup removed: as without one */

@@ -90,15 +90,9 @@ int bm_padset_has(void) { return pm_find(bm_ps_key) != 0; }
 /* the first controller's buttons can be called by their names */
 int bm_padset_named(void) { return pm_find(pm_first_key) || (pm_first_key && pm_first_key == bm_ps_key && bm_ps_kind == BM_PADKIND_NAMED); }
 
-/* the button of a CD32 pad's row (its place in pm_bit) on the first controller, for the menu */
-int bm_pad_fixed_get(int i)
-{
-    int k = pm_find(pm_first_key) ? BM_PADKIND_NAMED : pm_first_key && pm_first_key == bm_ps_key ? bm_ps_kind : bm_pad_own ? BM_PADKIND_NAMED : 0;
-    return pm_fixed[k & 3][i];
-}
-
-/* v1.71: the rows of F11 -> Controller by the buttons' names. Once: what is
-   changed there by hand afterwards stays (ini pad_names=, saved with the rows). */
+/* v1.71: the other buttons of a controller with a setup go by their names. v1.76:
+   always - they have no rows in F11 -> Controller any more; which button has
+   which name is said in the area CD32 pad. */
 static int pm_named;
 static void pm_rows(void)
 {

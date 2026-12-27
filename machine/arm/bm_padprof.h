@@ -1,12 +1,12 @@
 /* bm_padprof.h - Pi4000 v1.76: controller setups under names of one's own
  * (F11 -> Controller): one for shooters with autofire, one for racing without.
- * What belongs to one: the rows of that area for the controller's buttons,
- * the autofire rate, the Amiga port, and the CD32 pad's switch. The menu button
+ * What belongs to one: fire, fire 2, jump and autofire, the autofire rate,
+ * the Amiga port, and the CD32 pad's switch. The menu button
  * does not: whoever has only the controller would lose the menu with it. Nor
  * does what "Assign all" learned (bm_padmap.h): that is the controller's, not
  * the game's.
  *
- * bm-amiga.ini: padset1= to padset8=: "abcd-...1000 Name", a letter for each
+ * bm-amiga.ini: padset1= to padset8=: "ab-d1000 Name", a letter for each
  * button as in padmap1=, then rate, port 1, CD32 pad and whether the numbers are
  * the names' (after a controller setup) or the controller's own; pad_setup= is
  * the name of the one chosen. Included by bm_cfg.c.
@@ -14,13 +14,12 @@
  */
 #define PP_N      8
 #define PP_NAME   20                    /* bytes of UTF-8 */
-#define PP_ROWS   13
+#define PP_ROWS   4
 struct padprof { char name[PP_NAME + 1]; uint8_t b[PP_ROWS], rate, port1, cd32, named; };
 static struct padprof pps[PP_N];
 static int pp_n, pp_cur = -1;           /* how many, and the one chosen; -1: none */
 static volatile int *const pp_row[PP_ROWS] = {
-    &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw,
-    &bm_pad_play, &bm_pad_l2, &bm_pad_r2, &bm_pad_sel, &bm_pad_home };
+    &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto };
 
 int bm_pp_count(void) { return pp_n; }
 int bm_pp_current(void) { return pp_cur; }
@@ -45,12 +44,10 @@ static void pp_now(const struct padprof *p, struct padprof *o)
         for (int i = 0; i < PP_ROWS; i++) if (o->b[i] >= 1 && o->b[i] <= PM_BUTTONS) o->b[i] = src[o->b[i] - 1];
         return;
     }
-    static const uint8_t rest[PP_ROWS] = { 0, 0, 0, 0, 3, 4, 5, 6, 10, 7, 8, 9, 13 };      /* pm_rows */
     const struct padmap *m = pm_find(pm_first_key);
     for (int i = 0; !m && i < PM_MAPS; i++) if (padmaps[i].key) m = &padmaps[i];
     int stay = p->b[0] == 1 && p->b[1] == 2;           /* cross and circle, as bm_padset_put has it */
     for (int i = 0; i < PP_ROWS; i++) {
-        if (i >= 4) { o->b[i] = rest[i]; continue; }
         int n = p->b[i], k = 0, taken = 0;
         if (!n || !m || (stay && i < 2)) continue;
         for (int q = 0; q < BM_PADSET_N; q++) if (m->src[q] == n) { taken = 1; if (q < PM_BUTTONS && !k) k = q + 1; }

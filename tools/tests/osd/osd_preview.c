@@ -28,7 +28,7 @@ static void dump(const char *fn, int sx, int sy){
   FILE *f=fopen(fn,"wb"); fprintf(f,"P6 %d %d 255\n",800*sx,286*sy);
   for(int y=0;y<286*sy;y++)for(int x=0;x<800*sx;x++){uint32_t c=img[(y/sy)*800+x/sx];fputc(c>>16&255,f);fputc(c>>8&255,f);fputc(c&255,f);}
   fclose(f);}
-void bm_padset_get(uint8_t *m){ static const uint8_t x[17]={1,2,3,4,5,6,12,13,7,8,9,10,11,29,30,31,32}; memcpy(m,x,17); } int bm_padset_has(void){return 1;} int bm_padset_named(void){return 1;} volatile int bm_pad_own; int bm_pad_fixed_get(int i){ static const uint8_t t[11]={1,2,3,4,6,5,10,7,8,9,13}; return t[i]; } void bm_padset_put(uint32_t k,const uint8_t*m){(void)k;(void)m;}
+void bm_padset_get(uint8_t *m){ static const uint8_t x[17]={1,2,3,4,5,6,12,13,7,8,9,10,11,29,30,31,32}; memcpy(m,x,17); } int bm_padset_has(void){return 1;} int bm_padset_named(void){return 1;} volatile int bm_pad_own; void bm_padset_put(uint32_t k,const uint8_t*m){(void)k;(void)m;}
 int bm_pp_count(void){return 2;} int bm_pp_current(void){return getenv("OSD_PP")?0:-1;} int bm_pp_changed(void){return 0;} int bm_pp_find(const char*n){return strcmp(n,"Shooter")?-1:0;} int bm_pp_save(const char*n){(void)n;return 0;} int bm_pp_delete(void){return 0;} const char*bm_pp_name(int i){return i<0?"":"Shooter";}
 static int g_en; int bm_osd_lang_en(void){return g_en;}
 int main(int argc,char**argv){

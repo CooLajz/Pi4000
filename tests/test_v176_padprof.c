@@ -62,7 +62,7 @@ int main(void)
     bm_padset_put(K, 0); bm_pp_step(0); assert(bm_pad_fire >= 1);              /* without the setup: numbers again, never without fire */
 
     /* rubbish on the card is no setup */
-    strcpy(ini, "padset1=xx\npadset2=\npadset3=abcdefghijklm9000 X\npadset4=-bcdefghijklm1000 ok\npadset5=abcdefghijklm1000 \npad_setup=ok\n"); ini_len = (uint32_t)strlen(ini);
+    strcpy(ini, "padset1=xx\npadset2=\npadset3=abcd9000 X\npadset4=-bcd1000 ok\npadset5=abcd1000 \npad_setup=ok\n"); ini_len = (uint32_t)strlen(ini);
     pp_load(); assert(bm_pp_count() == 1 && bm_pp_current() == 0 && pps[0].b[0] == 1);
     puts("ok");
     return 0;
