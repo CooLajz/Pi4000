@@ -233,6 +233,7 @@ void bm_xhci_main(void)
                 if (!e) break;
                 evt_other(e); evt_done();
             }
+            hid_service();                                           /* v1.78: what an error has stopped */
             ua_service();
             msc_service();                                           /* v1.57: the stick's sectors for core 2 */
             if (again) { scan_ports(); scan_hubs(); }                /* a device plugged in or out */

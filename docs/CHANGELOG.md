@@ -2,6 +2,11 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.78
+
+- **USB mouse, keyboard or controller no longer goes silent after an error on the wire** (issue #53, thanks to Jumpman64 for the report and the log; Pi 4, 400 and 500): on a Pi 4 the mouse of a Rapoo 8000 wireless set (24ae:2000) stopped for good after a few seconds, while the keyboard on the same receiver went on. The log showed a failed transfer between the Pi's USB hub and the receiver. The controller stops that one channel after such an error until it is reset, and Pi4000 only gave it the next request, which it never took. Now the channel is reset and goes on within about 10 ms; if it keeps failing, it is tried again up to 3 times a second. A key held at that moment is released, so that none stays stuck. The Pi 3 has another USB driver and was not affected.
+- Tested in QEMU with errors put in on purpose (every 7th report): the old driver stopped after 7 of 40 mouse movements, the new one went on to the end. Not tested with the Rapoo set itself yet.
+
 ## v1.77
 
 - **Starts 10.7 seconds faster on the Pi 4 and 400**: measured on a Pi 400 with Kickstart 3.1, the Workbench in 800x600 is there **2.5 seconds** after Pi4000 starts instead of about 13 (before that, the Pi's own firmware takes its time as ever). Since v0.95 the USB start read a register of the PCIe bridge, for the log alone, while the bridge was still in reset; it answered only after the hardware's own timeout, and until then the Amiga, its picture and the firmware's mailbox stood still. The same 10.7 seconds are in nearly every log of a Pi 4 or 400.

@@ -347,6 +347,9 @@ struct hidep {
     uint8_t last[8];
     struct bm_mouse m;                                               /* v1.35: m.ok = reports in the mouse's own format */
     uint8_t odd;                                                     /* boot reports although we asked for the other */
+    uint8_t halted, out_halted;                                      /* v1.78: stopped by an error, see hid_service */
+    uint32_t errs;                                                   /* ... that many in a row */
+    uint64_t retry;
 };
 #define MAXEP 8
 static struct hidep eps[MAXEP];
@@ -371,7 +374,7 @@ static void receiver_send(struct hidep *e, int query)
         n = pp_next(&e->pad->talk, buf, now() * 1000u / hz());
         if (n) cmd = RX_TALK;
     }
-    if (cmd == RX_IDLE) return;
+    if (cmd == RX_IDLE || e->out_halted) return;
     e->out_busy = cmd;
     uint64_t addr = dma_addr(buf);
     ring_put(&e->out, (uint32_t)addr, (uint32_t)(addr >> 32),
@@ -381,6 +384,19 @@ static void receiver_send(struct hidep *e, int query)
 #endif
 
 static void ua_event(uint32_t slot, uint32_t dci, uint32_t code, uint64_t trb);
+
+/* v1.78: an error on the wire (24ae:2000's mouse on a Pi 4, issue #53: 36, a
+   split transaction that failed between the hub and the device) stops the
+   endpoint, and it takes nothing more until it is reset. Up to v1.77 the next
+   request was only put into its ring: the device was silent from then on.
+   Now hid_service sets it going again, 10 ms later and, if it goes on
+   failing, up to 320 ms - it may just have been pulled out. */
+static int ep_stopped(uint32_t code) { return code == 3 || code == 4 || code == 6 || code == 36; }   /* babble, transaction, stall, split */
+static void hid_error(struct hidep *e)
+{
+    e->retry = now() + hz() * (10u << (e->errs < 5u ? e->errs : 5u)) / 1000u;
+    e->errs++;
+}
 
 /* events that come while we wait for one thing: reports go on */
 static void evt_other(volatile uint32_t *e)
@@ -397,6 +413,7 @@ static void evt_other(volatile uint32_t *e)
                         LOG("[PAD] slot %u: %s completion %u\n", slot,
                             eps[i].out_busy == RX_LED1 ? "LED1" : eps[i].out_busy == RX_TALK ? "packet" : "presence query", code);
                     eps[i].out_busy = RX_IDLE;
+                    if (ep_stopped(code)) { eps[i].out_halted = 1; hid_error(&eps[i]); }
                     if (code == 1) receiver_send(&eps[i], 0);
                     return;
                 }
@@ -404,16 +421,23 @@ static void evt_other(volatile uint32_t *e)
         ua_event(slot, dci, code, get(&e[0]) | ((uint64_t)get(&e[1]) << 32));
         for (int i = 0; i < neps; i++)
             if (eps[i].slot == (int)slot && eps[i].dci == (int)dci) {
-                if (code == 1 || code == 13) hid_report(&eps[i], eps[i].buf, eps[i].xfer - (left < eps[i].xfer ? left : eps[i].xfer));
-                else {
-                    LOG("[XHCI] slot %u ep %u: completion %u\n", slot, dci, code);
+                if (code == 1 || code == 13) {
+                    eps[i].errs = 0;
+                    hid_report(&eps[i], eps[i].buf, eps[i].xfer - (left < eps[i].xfer ? left : eps[i].xfer));
+                } else {
+                    if (!(eps[i].errs & (eps[i].errs + 1u)))         /* the 1st, 2nd, 4th, 8th ... in a row */
+                        LOG("[XHCI] slot %u ep %u: completion %u (%u)\n", slot, dci, code, eps[i].errs + 1u);
 #ifdef BM_USB_PAD
                     /* Release held inputs, but keep the original transfer
                        queue and let the hub report connection changes. */
                     if (eps[i].pad && code == 36) pad_release(eps[i].pad);
 #endif
                 }
-                hid_queue(&eps[i]);
+                if (ep_stopped(code)) {
+                    eps[i].halted = 1; hid_error(&eps[i]);
+                    static const uint8_t none[8];
+                    if (eps[i].kind == 1) hid_report(&eps[i], none, 8);     /* its "key up" may be what got lost */
+                } else hid_queue(&eps[i]);
 #ifdef BM_USB_PAD
                 if (eps[i].out_dci && (eps[i].pad->led_pending || eps[i].pad->talk.talk)) receiver_send(&eps[i], 0);
 #endif
@@ -457,6 +481,33 @@ static int command(uint32_t d0, uint32_t d1, uint32_t d2, uint32_t d3, uint32_t 
     volatile struct trb *t = ring_put(&cmd, d0, d1, d2, d3);
     ring_db(0, 0);
     return evt_wait(t, TRB_EV_CMD, 500, out3);
+}
+
+/* v1.78: endpoints an error has stopped, from the loop */
+static int ep_restart(int slot, int dci, struct ring *r)
+{
+    uint32_t to = ((uint32_t)dci << 16) | ((uint32_t)slot << 24);
+    uint64_t a = dma_addr(&r->t[r->i]) | (uint64_t)r->cyc;           /* behind the request that failed */
+    command(0, 0, 0, (TRB_RESET_EP << 10) | to, 0);
+    return command((uint32_t)a, (uint32_t)(a >> 32), 0, (TRB_SET_DEQ << 10) | to, 0) == 1;
+}
+static void hid_service(void)
+{
+    for (int i = 0; i < neps; i++) {
+        struct hidep *e = &eps[i];
+        if (!(e->halted | e->out_halted) || now() < e->retry) continue;
+        if (e->halted) {
+            if (!ep_restart(e->slot, e->dci, &e->r)) { hid_error(e); continue; }
+            e->halted = 0;
+            hid_queue(e);
+        }
+#ifdef BM_USB_PAD
+        if (e->out_halted) {
+            if (!ep_restart(e->slot, e->out_dci, &e->out)) { hid_error(e); continue; }
+            e->out_halted = 0;
+        }
+#endif
+    }
 }
 
 /* ---- devices ---------------------------------------------------------- */
@@ -1592,6 +1643,7 @@ void bm_xhci_main(void)
     for (;;) {
         volatile uint32_t *e = evt_next();
         if (e) { evt_other(e); evt_done(); continue; }
+        hid_service();                                               /* v1.78: what an error has stopped */
         ua_service();                                                /* v1.22: the USB sound device */
         msc_service();                                               /* v1.57: the stick's sectors for core 2 */
 #ifdef BM_USB_PAD
