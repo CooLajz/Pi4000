@@ -2,6 +2,11 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.74
+
+- **Faster CPU, above all in 3D games** (all models; not tested on real hardware yet): Pi4000 translates the Amiga's program in blocks. The way from one block to the next was long: about 95 instructions with four calls and two locked exchanges between the Pi's processor cores, each time, though nearly always nothing was waiting. A 3D game goes that way hundreds of thousands of times a picture. There is now a short way of about 44 instructions and no locks, and the long one is taken only when something is waiting (an interrupt, the menu, a reset, a snapshot, the CPU speed setting, the check of changed code once per picture). How much it brings depends on the program: much with many small steps, little with long straight loops. The CPU speeds in F11 work as before.
+- **Tested in QEMU** (the Pi 500's kernel): AROS starts, ten resets, a 3D racing game with the same checksums of its pictures as before, programs that rewrite themselves with and without telling the CPU.
+
 ## v1.73
 
 - **Full-screen 3D on the Pi 4's 3D unit** (issue #49, found and tested by SteveElbows on a Pi 400): the RTG screen modes with 32 bit are now also there as BGRA. `ogles3.library` (OpenGL ES) and PiStorm3D (MiniGL) need them: they could not open a full screen, and PiStorm3D's windows had wrong colours. For those programs choose a "32bit BGRA" mode for the Workbench. The modes that were there before stay. Screenshots of such screens have the right colours. Pi 3 and Pi 500: the modes are there too, not tested yet.

@@ -471,7 +471,8 @@ void frf_vcia_disk_index_request(void)
 {
     __atomic_add_fetch(&frf_disk_index_requests,1u,__ATOMIC_RELEASE);
 }
-static volatile uint32_t frf_guest_reset_requests;
+#include "../../../arm/frf_jit_att.h"
+#define frf_guest_reset_requests frf_jit_att.guest_reset
 void frf_vcia_guest_soft_reset_request(void)
 {
     __atomic_add_fetch(&frf_guest_reset_requests,1u,__ATOMIC_RELEASE);
@@ -492,7 +493,7 @@ void frf_vcia_osd_hotkey(void)
  * translated blocks and spins in a WFE sleep.  aga_osd_set_cpu_pause(1)
  * is called by osd_set_open(1) on core 3; aga_osd_set_cpu_pause(0) is
  * called by osd_set_open(0) which wakes the JIT via SEV. */
-static volatile uint32_t frf_osd_cpu_pause;
+#define frf_osd_cpu_pause frf_jit_att.osd_pause
 void frf_osd_set_cpu_pause(int on)
 {
     if(on){

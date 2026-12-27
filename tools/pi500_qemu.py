@@ -155,7 +155,8 @@ def kernel_word(m, elf, name):
 def resets(q, elf, n):
     """the Amiga reset n times, as by the menu: the free memory (KB) after each start"""
     free = []
-    at, pause = symbol(elf, 'frf_guest_reset_requests'), symbol(elf, 'frf_osd_cpu_pause')
+    at = symbol(elf, 'frf_jit_att')          # machine/arm/frf_jit_att.h: guest_reset, osd_pause
+    pause = at + 4
     for _ in range(n):
         was = kernel_word(q.memory(0, 0x80000000), elf, 'rom_board_maps')
         # the welcome window holds the Amiga: let it run, as closing the window does

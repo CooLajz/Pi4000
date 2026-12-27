@@ -116,6 +116,40 @@ struct Entry {
 struct Entry    LRU_cache[EMU68_LRU_WAY_COUNT * EMU68_LRU_SET_COUNT] __attribute__((aligned(64)));
 uint32_t        LRU_alloc[EMU68_LRU_SET_COUNT];
 
+#if defined(AGA_PISTORM) && defined(FRF_VIRTUAL_AGA)
+/* ---- Pi4000 v1.74: short way from one translated block to the next ----------
+   Every branch the translator guessed wrong ends in the dispatcher, hundreds of
+   thousands of times a picture in a 3D game. The full way through MainLoop is
+   about 95 instructions with four calls and two locked exchanges. When nothing
+   is waiting, this table is asked instead: one entry per address, no ways to
+   search. An entry counts only while its generation is the current one, so
+   dropping everything (68k cache flush, once per picture) is one addition.
+   It only ever holds what the LRU cache holds or held in this generation. */
+#include "../../arm/frf_jit_att.h"
+struct frf_jit_att frf_jit_att;
+#define FRF_JUMP_BITS 12
+#define FRF_JUMP(pc) (((pc) >> 1) & ((1u << FRF_JUMP_BITS) - 1u))
+static struct { uint64_t key; uint32_t *arm; } frf_jump[1u << FRF_JUMP_BITS] __attribute__((aligned(64)));
+static uint32_t frf_jump_gen = 1;               /* 0 is an empty entry */
+#define FRF_JUMP_KEY(pc) ((uint64_t)frf_jump_gen << 32 | (uint32_t)(pc))
+static inline void frf_jump_put(uint32_t pc, uint32_t *arm)
+{
+    frf_jump[FRF_JUMP(pc)].arm = arm;
+    frf_jump[FRF_JUMP(pc)].key = FRF_JUMP_KEY(pc);
+}
+static inline void frf_jump_drop(uint32_t pc)
+{
+    if ((uint32_t)frf_jump[FRF_JUMP(pc)].key == pc) frf_jump[FRF_JUMP(pc)].key = 0;
+}
+static void frf_jump_drop_all(void)
+{
+    if (likely(++frf_jump_gen)) return;
+    for (unsigned i = 0; i < 1u << FRF_JUMP_BITS; i++) frf_jump[i].key = 0;
+    frf_jump_gen = 1;
+}
+#define FRF_JUMP_CACHE 1
+#endif
+
 #define ADDR_2_SET(addr) (((addr) >> 4) % EMU68_LRU_SET_COUNT)
 #define BIT_MASK (((1ULL << EMU68_LRU_WAY_COUNT) - 1) << (32 - EMU68_LRU_WAY_COUNT))
 
@@ -135,7 +169,9 @@ uint32_t *LRU_FindBlock(uint32_t address)
             uint32_t current = LRU_alloc[set] & ~mask; 
             if (current >> (32 - EMU68_LRU_WAY_COUNT) == 0) current = ~mask;
             LRU_alloc[set] = current;
-            
+#ifdef FRF_JUMP_CACHE
+            frf_jump_put(address, e[i].arm);
+#endif
             return e[i].arm;
         }
     }
@@ -145,6 +181,9 @@ uint32_t *LRU_FindBlock(uint32_t address)
 
 void LRU_MarkForVerify(uint32_t *addr)
 {
+#ifdef FRF_JUMP_CACHE
+    frf_jump_drop_all();
+#endif
     for (int i = 0; i < EMU68_LRU_SET_COUNT * EMU68_LRU_WAY_COUNT; i++)
     {
         if (LRU_cache[i].arm == addr)
@@ -160,6 +199,9 @@ void LRU_MarkForVerify(uint32_t *addr)
 
 void LRU_InvalidateByARMAddress(uint32_t *addr)
 {
+#ifdef FRF_JUMP_CACHE
+    frf_jump_drop_all();
+#endif
     for (int i = 0; i < EMU68_LRU_SET_COUNT * EMU68_LRU_WAY_COUNT; i++)
     {
         if (LRU_cache[i].arm == addr)
@@ -180,6 +222,9 @@ void LRU_InvalidateByM68kAddress(uint32_t addr)
 {
     const uint32_t set = ADDR_2_SET(addr);
     struct Entry *e = &LRU_cache[set * EMU68_LRU_WAY_COUNT];
+#ifdef FRF_JUMP_CACHE
+    frf_jump_drop(addr);
+#endif
 
     for (int i = 0; i < EMU68_LRU_WAY_COUNT; i++)
     {
@@ -195,6 +240,9 @@ void LRU_InvalidateByM68kAddress(uint32_t addr)
 
 void LRU_InvalidateAll()
 {
+#ifdef FRF_JUMP_CACHE
+    frf_jump_drop_all();
+#endif
     for (int i = 0; i < EMU68_LRU_SET_COUNT * EMU68_LRU_WAY_COUNT; i++)
     {
         LRU_cache[i].m68k = 0xffffffff;
@@ -214,6 +262,9 @@ void LRU_InsertBlock(struct M68KTranslationUnit *unit)
     int loc = __builtin_clz(LRU_alloc[set]);
     uint32_t mask = 0x80000000 >> loc;
 
+#ifdef FRF_JUMP_CACHE
+    frf_jump_put(unit->mt_M68kAddress, unit->mt_ARMEntryPoint);
+#endif
     // Insert new entry
     e[loc].m68k = unit->mt_M68kAddress;
     e[loc].arm = unit->mt_ARMEntryPoint;
@@ -483,6 +534,9 @@ void MainLoop()
 {
     uint32_t LastPC;
     struct M68KState *ctx = getCTX();
+#ifdef AGA_PISTORM
+    static uint32_t reval_seen;
+#endif
 
     LRU_InvalidateAll();
 
@@ -492,7 +546,31 @@ void MainLoop()
 
     /* The JIT loop is running forever */
     while(1)
-    {   
+    {
+#ifdef FRF_JUMP_CACHE
+        /* Pi4000 v1.74: the short way, as long as nothing is waiting. The
+           barrier keeps the 68k's writes in order from block to block for the
+           other cores, as the locked exchanges below did; the acquire goes
+           with whoever raised the interrupt. */
+        for (;;) {
+            uint32_t pc = PC;
+            struct M68KState *c = getCTX();
+            uint32_t cacr;
+            __asm__ volatile("dmb ishst" ::: "memory");
+            if (unlikely(__atomic_load_n(&c->INT64, __ATOMIC_ACQUIRE) != 0)) break;
+            if (unlikely((frf_jit_att.guest_reset | frf_jit_att.osd_pause | frf_jit_att.snap_request |
+                          frf_jit_att.snap_retry | (frf_jit_att.reval ^ reval_seen) |
+                          __atomic_load_n(&frf_cpu_ips, __ATOMIC_RELAXED) |
+                          __atomic_load_n(&c->THROTTLE, __ATOMIC_RELAXED)) != 0)) break;
+            __asm__ volatile("mov %w0, "REG_CACR_ASM:"=r"(cacr));
+            if (unlikely(!(cacr & CACR_IE))) break;
+            if (unlikely(frf_jump[FRF_JUMP(pc)].key != FRF_JUMP_KEY(pc))) break;
+            emu68_loop_ticks++;
+            setLastPC(pc);
+            ARMCode = (void *)frf_jump[FRF_JUMP(pc)].arm;
+            ARMCode();
+        }
+#endif
 #ifdef AGA_PISTORM
         emu68_loop_ticks++;
 #endif
@@ -527,9 +605,7 @@ void MainLoop()
            show again that its 68k code is unchanged before it runs: the
            same epoch + CRC check a 68k cache flush triggers. */
         {
-            extern volatile uint32_t aga_jit_reval_req;
-            static uint32_t reval_seen;
-            uint32_t r = aga_jit_reval_req;
+            uint32_t r = frf_jit_att.reval;
             if (unlikely(r != reval_seen)) {
                 reval_seen = r;
                 cache_invalidate_all(ICACHE);

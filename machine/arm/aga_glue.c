@@ -506,7 +506,8 @@ static uint16_t hook_ext_read(void *u, uint32_t reg)
    da razlikuješ "efekti nisu u outputu" od "efekti jesu u outputu i nešto ih
    maskira", sad kad counters pokazuju da kanal 2 proizvodi jednako zvuka kao
    glazbeni kanali. */
-volatile uint32_t aga_jit_reval_req;   /* Pi4000: once per picture - self-modifying 68k code */
+#include "frf_jit_att.h"
+#define aga_jit_reval_req frf_jit_att.reval   /* Pi4000: once per picture - self-modifying 68k code */
 static volatile int aud_mask_want = 15;
 void aga_audio_mask(unsigned m)
 {
@@ -2380,7 +2381,8 @@ void free(void *p)
 }
 
 #ifdef FRF_SNAP_DEV_CAPTURE
-static unsigned frf_snap_gate,frf_snap_requested;
+static unsigned frf_snap_gate;
+#define frf_snap_requested frf_jit_att.snap_request
 static uint32_t frf_snap_last_crc,frf_snap_last_bytes;
 static int frf_snap_last_status;
 /* Protocol registration is CPU0-owned; core3 sees only atomics. */
@@ -2389,7 +2391,7 @@ static unsigned snap_nheaders,snap_candidate_n,snap_session;
 static unsigned snap_slots,snap_used;
 static unsigned snap_restored;
 static uint64_t snap_retry_at,snap_retry_until;
-static unsigned snap_retry_op;
+#define snap_retry_op frf_jit_att.snap_retry
 static unsigned snap_drop_present;
 static size_t snap_game_count;
 static uint32_t snap_game_chip_bytes;
