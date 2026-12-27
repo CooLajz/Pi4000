@@ -15,7 +15,8 @@
  *   L2CAP      basic mode, signalling, two channels per device: HID control
  *              (PSM 0x11) and HID interrupt (PSM 0x13).
  *   HID        input reports of PS4 pads (0x01 / 0x11) and Switch Pro pads
- *              (0x3F / 0x30), with their clones; anything else is logged.
+ *              (0x3F / 0x30), with their clones; any other controller is
+ *              asked over SDP how its reports are laid out (bm_btpad.h).
  *
  * Runs on core 2 from bm_bt_service(), never blocking for long: a state
  * machine plus the receive FIFO, which RTS/CTS keeps from overflowing.
@@ -122,6 +123,7 @@ typedef struct { uint8_t addr[6]; uint8_t key[16]; uint8_t type; char name[32]; 
 static lkey_t keys[MAXKEY];
 static int nkeys, keys_loaded, keys_dirty;
 
+#include "bm_btpad.h"
 #define MAXCONN 4
 enum { PAD_UNKNOWN, PAD_DS4, PAD_SWITCH };
 typedef struct {
@@ -143,7 +145,18 @@ typedef struct {
     uint16_t crc_ok, crc_bad;         /* DS4 0x11: reports whose CRC-32 matched / did not */
     uint32_t want;                    /* buttons (bit 0-12) and directions (bit 16-19) it holds now */
     char     name[32];
+    /* v1.80: any other controller is asked for its report descriptor (bm_btpad.h) */
+    uint16_t sdp_l, sdp_r;
+    uint8_t  sdp_cfg, ask;            /* ask: 1 to be asked, 2 asked, 3 known, 4 it does not say */
+    uint64_t ask_t;
+    struct btpad bp;
 } conn_t;
+/* one is asked at a time; what was learned stays until the Pi is off */
+static struct btp_sdp sdp;
+static conn_t *sdp_who;
+static uint8_t sdp_pkt[700]; static int sdp_have, sdp_need;
+static struct { uint8_t addr[6]; struct btpad bp; } known[MAXCONN];
+static unsigned known_n;
 static conn_t conns[MAXCONN];
 
 static int acl_mtu = 300, acl_credits = 4;
@@ -505,7 +518,7 @@ static void sig_send(conn_t *c, uint8_t code, uint8_t id, const uint8_t *d, int 
 static void l2_connect(conn_t *c, uint16_t psm)
 {
     uint16_t lc = next_cid++;
-    if (psm == 0x11) c->ctl_l = lc; else c->int_l = lc;
+    if (psm == 0x11) c->ctl_l = lc; else if (psm == 0x01) c->sdp_l = lc; else c->int_l = lc;
     uint8_t d[4] = { (uint8_t)psm, (uint8_t)(psm >> 8), (uint8_t)lc, (uint8_t)(lc >> 8) };
     sig_send(c, 0x02, sig_id++, d, 4);
     kprintf("[BT] L2CAP: opening PSM %02x\n", psm);
@@ -524,14 +537,83 @@ static void hid_out(conn_t *c, const uint8_t *p, int n)    /* on the interrupt c
 
 static void pad_hello(conn_t *c);
 
+/* a PS4's or a Switch controller is read as ever; any other is asked */
+static int bt_unknown(const conn_t *c)
+{
+    if (!c->name[0] || strstr(c->name, "Pro Controller") || strstr(c->name, "Joy-Con")) return 0;
+    return !strstr(c->name, "Wireless Controller") || strstr(c->name, "Xbox") != NULL;
+}
+static void sdp_send(conn_t *c)
+{
+    uint8_t q[40];
+    int n = btp_ask(&sdp, q);
+    acl_send(c, c->sdp_r, q, n);
+}
+static void sdp_end(conn_t *c, int res)
+{
+    c->ask = (uint8_t)res;
+    if (c->sdp_l && c->sdp_r) {
+        uint8_t d[4] = { (uint8_t)c->sdp_r, (uint8_t)(c->sdp_r >> 8), (uint8_t)c->sdp_l, (uint8_t)(c->sdp_l >> 8) };
+        sig_send(c, 0x06, sig_id++, d, 4);
+    }
+    c->sdp_l = c->sdp_r = 0; c->sdp_cfg = 0;
+    if (sdp_who == c) sdp_who = NULL;
+    if (res == 4) for (unsigned i = 0; i < known_n; i++) if (!memcmp(known[i].addr, c->addr, 6)) {      /* no answer now, but it had one before */
+        c->bp = known[i].bp; c->ask = 3; return;
+    }
+    if (res == 4) kprintf("[BT] %s: does not say how its reports are laid out - read as a PS4 controller's\n", c->name);
+}
+static void sdp_data(conn_t *c, const uint8_t *p, int n)
+{
+    if (c != sdp_who || c->ask != 2) return;
+    int r = btp_answer(&sdp, p, (unsigned)n);
+    if (r == 0) { sdp_send(c); return; }
+    unsigned l = 0;
+    const uint8_t *d = r > 0 ? btp_desc(&sdp, &l) : NULL;
+    if (d) for (unsigned i = 0; i < l; i += 32) {              /* for the log: what it said */
+        char t[72]; int k = 0;
+        for (unsigned j = i; j < l && j < i + 32; j++) { t[k++] = "0123456789abcdef"[d[j] >> 4]; t[k++] = "0123456789abcdef"[d[j] & 15]; }
+        t[k] = 0;
+        kprintf("[BT] descriptor %s\n", t);
+    }
+    int nin = (c->name[0] == '8' && (c->name[1] | 32) == 'b');    /* 8BitDo, 8Bitdo */
+    if (!d || !btp_parse(&c->bp, d, l, nin)) { c->bp.ok = 0; sdp_end(c, 4); return; }
+    kprintf("[BT] %s: %d buttons, %s\n", c->name, c->bp.nb, c->bp.ok == 2 ? "laid out as a PS4 controller's" : "read as it says");
+    unsigned k = 0;
+    while (k < known_n && memcmp(known[k].addr, c->addr, 6)) k++;
+    if (k == MAXCONN) k = 0;
+    if (k == known_n) known_n++;
+    memcpy(known[k].addr, c->addr, 6); known[k].bp = c->bp;
+    sdp_end(c, 3);
+}
+/* from the loop: ask, and do not wait for ever */
+static void sdp_service(void)
+{
+    uint64_t t = now_ms();
+    if (sdp_who && !sdp_who->used) sdp_who = NULL;
+    if (sdp_who) { if (t - sdp_who->ask_t > 3000) sdp_end(sdp_who, 4); return; }
+    for (int i = 0; i < MAXCONN; i++) {
+        conn_t *c = &conns[i];
+        if (!c->used || c->ask != 1 || t - c->ask_t < 100) continue;
+        memset(&sdp, 0, sizeof sdp); sdp_need = 0;
+        sdp_who = c; c->ask = 2; c->ask_t = t; c->sdp_cfg = 0; c->sdp_r = 0;
+        l2_connect(c, 0x01);
+        return;
+    }
+}
+
 static void chan_ready(conn_t *c)
 {
+    if (c->sdp_l && c->sdp_cfg == 3 && c->ask == 2 && !sdp.tid) sdp_send(c);
     if (c->outgoing && c->ctl_cfg == 3 && !c->int_l) l2_connect(c, 0x13);
     if (c->ctl_cfg == 3 && c->int_cfg == 3 && !c->hello) {
         c->hello = 1;
         kprintf("[BT] %s: HID channels open\n", c->name[0] ? c->name : "controller");
         say("Controller bereit", "controller ready", -1);
         pad_hello(c);
+        if (bt_unknown(c)) {
+            c->ask = 1; c->ask_t = now_ms();          /* every time: the same controller can be switched to another mode */
+        }
     }
 }
 
@@ -562,18 +644,21 @@ static void on_signal(conn_t *c, const uint8_t *s, int n)
             uint16_t dcid = (uint16_t)(d[0] | d[1] << 8), scid = (uint16_t)(d[2] | d[3] << 8);
             uint16_t res = (uint16_t)(d[4] | d[5] << 8);
             if (res == 1) break;                     /* pending */
+            if (res && scid == c->sdp_l && scid) { c->sdp_l = 0; sdp_end(c, 4); break; }
             if (res) { kprintf("[BT] L2CAP: refused (%d)\n", res); say("Kanal abgelehnt", "channel refused", res); break; }
             if (scid == c->ctl_l) { c->ctl_r = dcid; l2_config(c, dcid); }
             else if (scid == c->int_l) { c->int_r = dcid; l2_config(c, dcid); }
+            else if (scid && scid == c->sdp_l) { c->sdp_r = dcid; l2_config(c, dcid); }
             break;
         }
         case 0x04: {                                 /* configuration request: take theirs */
             uint16_t dcid = (uint16_t)(d[0] | d[1] << 8);
-            uint16_t rc = dcid == c->ctl_l ? c->ctl_r : dcid == c->int_l ? c->int_r : 0;
+            uint16_t rc = dcid == c->ctl_l ? c->ctl_r : dcid == c->int_l ? c->int_r : dcid == c->sdp_l ? c->sdp_r : 0;
             uint8_t r[6] = { (uint8_t)rc, (uint8_t)(rc >> 8), 0, 0, 0, 0 };
             sig_send(c, 0x05, id, r, 6);
             if (dcid == c->ctl_l) c->ctl_cfg |= 2;
             else if (dcid == c->int_l) c->int_cfg |= 2;
+            else if (dcid && dcid == c->sdp_l) c->sdp_cfg |= 2;
             chan_ready(c);
             break;
         }
@@ -581,6 +666,7 @@ static void on_signal(conn_t *c, const uint8_t *s, int n)
             uint16_t scid = (uint16_t)(d[0] | d[1] << 8);
             if (scid == c->ctl_l) c->ctl_cfg |= 1;
             else if (scid == c->int_l) c->int_cfg |= 1;
+            else if (scid && scid == c->sdp_l) c->sdp_cfg |= 1;
             chan_ready(c);
             break;
         }
@@ -590,6 +676,7 @@ static void on_signal(conn_t *c, const uint8_t *s, int n)
             uint16_t dcid = (uint16_t)(d[0] | d[1] << 8);
             if (dcid == c->ctl_l) { c->ctl_l = c->ctl_r = 0; c->ctl_cfg = 0; }
             if (dcid == c->int_l) { c->int_l = c->int_r = 0; c->int_cfg = 0; }
+            if (dcid && dcid == c->sdp_l) { c->sdp_l = c->sdp_r = 0; sdp_end(c, c->ask == 2 ? 4 : c->ask); }
             break;
         }
         case 0x0a: {                                 /* information request: nothing extra */
@@ -875,6 +962,15 @@ static void on_hid(conn_t *c, const uint8_t *p, int n)
         }
     }
     else if (id == 0x11 && c->crc_ok) return;    /* cut short: damaged too */
+    if (c->pad == PAD_UNKNOWN && ((c->ask == 3 && !c->bp.ids) || (id != 0x11 && id != 0x3f && id != 0x21 && id != 0x30))) {
+        if (c->ask == 3 && c->bp.ok == 1) {      /* v1.80: as it said itself */
+            uint32_t raw; int dir;
+            int nid = !c->bp.ids;                /* no report ids: the data begins at once */
+            if (btp_read(&c->bp, id, nid ? p + 1 : r, (unsigned)(nid ? n - 1 : m), &raw, &dir)) pad_publish(raw, dir & 1, dir >> 1 & 1, dir >> 2 & 1, dir >> 3 & 1);
+            return;
+        }
+        if (c->ask == 1 || c->ask == 2) return;  /* it will say in a moment */
+    }
     switch (id) {
     case 0x01: if (c->pad != PAD_SWITCH) { c->pad = PAD_DS4; pad_ds4(c, r, m); } break;
     case 0x11: c->pad = PAD_DS4; if (m > 2) pad_ds4(c, r + 2, m - 2); if (!c->ds4_set) ds4_setup(c); break;
@@ -893,14 +989,26 @@ static void on_hid(conn_t *c, const uint8_t *p, int n)
 
 static void on_acl(const uint8_t *a, int n)
 {
-    if (n < 8) return;
+    if (n < 4) return;
     uint16_t h = (uint16_t)((a[0] | a[1] << 8) & 0x0fff);
     int pb = (a[1] >> 4) & 3;
     conn_t *c = conn_by_handle(h);
-    if (!c || pb == 1) return;                    /* continuation fragments: not needed for pads */
+    if (c && pb == 1 && c == sdp_who && sdp_need) {   /* v1.80: an SDP answer may come in several pieces */
+        int k = n - 4;
+        if (k > sdp_need - sdp_have) k = sdp_need - sdp_have;
+        memcpy(sdp_pkt + sdp_have, a + 4, (size_t)k); sdp_have += k;
+        if (sdp_have == sdp_need) { sdp_need = 0; sdp_data(c, sdp_pkt, sdp_have); }
+        return;
+    }
+    if (!c || pb == 1 || n < 8) return;           /* continuation fragments: not needed for pads */
     int len = a[4] | a[5] << 8;
     uint16_t cid = (uint16_t)(a[6] | a[7] << 8);
     const uint8_t *p = a + 8;
+    if (cid && cid == c->sdp_l) {
+        if (len <= n - 8) sdp_data(c, p, len);
+        else if (len <= (int)sizeof sdp_pkt) { memcpy(sdp_pkt, p, (size_t)(n - 8)); sdp_have = n - 8; sdp_need = len; }
+        return;
+    }
     if (len > n - 8) len = n - 8;
     if (cid == 0x0001) on_signal(c, p, len);
     else if (cid == c->int_l) on_hid(c, p, len);
@@ -1183,6 +1291,7 @@ void bm_bt_service(void)
 {
     uint64_t a = now_ms();
     bt_step();
+    if (st == ST_READY) sdp_service();
     if (pad_shown) pad_out();                     /* held presses run out */
     uint64_t d = now_ms() - a;
     static uint64_t worst;

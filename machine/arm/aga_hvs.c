@@ -26,7 +26,7 @@
 #endif
 #include "aga_crop.h"
 #include "aga_sharp.h"
-#include "aga_sync.h"
+#include "bm_lockstep.h"
 
 extern void kprintf(const char *fmt, ...);
 extern uintptr_t mmu_virt2phys(uintptr_t virt);
@@ -2986,9 +2986,9 @@ static void osd_value_text(int item, char *buf)
         break;
     }
     case OI_KBJOY: {
-        static const char *const de[4] = { "Aus", "Pfeile+Strg", "Ziffernbl.+0", "WASD+Alt" };
-        static const char *const en[4] = { "Off", "Arrows+Ctrl", "Keypad+0", "WASD+Alt" };
-        s = (osd_en() ? en : de)[bm_osd_kbjoy() & 3];
+        static const char *const de[5] = { "Aus", "Pfeile+Strg", "Ziffernbl.+0", "WASD+Alt", "Pfeile+Strg+Alt" };
+        static const char *const en[5] = { "Off", "Arrows+Ctrl", "Keypad+0", "WASD+Alt", "Arrows+Ctrl+Alt" };
+        s = (osd_en() ? en : de)[bm_osd_kbjoy()];
         break;
     }
     case OI_PAD_INFO: {
@@ -3079,6 +3079,11 @@ static void osd_value_text(int item, char *buf)
     }
     case OI_FOLLOW: {    /* v1.75: "On (+0.16%)" - how much faster the Amiga runs */
         if (!bm_follow_on) { s = osd_en() ? "Off" : "Aus"; break; }
+        if (bm_follow_on == 2) {                             /* v1.81: the HDMI frame follows the Amiga's */
+            extern int aga_video_lockstep_state(void);
+            s = aga_video_lockstep_state() < 0 ? (osd_en() ? "HDMI lockstep (inactive)" : "HDMI-Lockstep (inaktiv)") : osd_en() ? "HDMI lockstep" : "HDMI-Lockstep";
+            break;
+        }
         int32_t c = (int32_t)(((int64_t)bm_follow_e * 10000 + (bm_follow_e < 0 ? -354690 : 354690)) / FO_E_HZ);
         char *p = buf;
         const char *t = osd_en() ? "On (" : "An (";
@@ -3445,7 +3450,10 @@ static void osd_change(int item, int dir)
         return;
     }
     case OI_HDINFO: case OI_KBINFO: case OI_KBTIME: return;
-    case OI_KBJOY:     bm_osd_kbjoy_set((bm_osd_kbjoy() + 4 + dir) % 4); return;
+    case OI_KBJOY:     {      /* the two with the arrows next to each other */
+        static const uint8_t next[5] = { 1, 4, 3, 0, 2 }, prev[5] = { 3, 0, 4, 2, 1 };
+        bm_osd_kbjoy_set((dir < 0 ? prev : next)[bm_osd_kbjoy()]); return;
+    }
     case OI_PICLOCK: bm_osd_clock_set(bm_osd_clock_pct() + 10 * dir); return;
     case OI_REALFLP: { extern void bm_osd_realflp_step(int); bm_osd_realflp_step(dir); return; }
     case OI_FLTURBO: bm_osd_turbo_set(!bm_osd_turbo()); return;
@@ -3466,7 +3474,13 @@ static void osd_change(int item, int dir)
     case OI_PP_SET: bm_pp_step(dir); return;
     case OI_PAD_DEF: case OI_PP_SAVE: case OI_PP_DEL: return;              /* Enter only */
     case OI_QUICK: { extern int bm_osd_quick(void); extern void bm_osd_quick_set(int); bm_osd_quick_set(!bm_osd_quick()); return; }
-    case OI_FOLLOW: bm_follow_on = !bm_follow_on; return;                /* v1.75: right away */
+    case OI_FOLLOW:
+#ifndef AGA_PI5
+        bm_follow_on = (bm_follow_on + (dir < 0 ? 2 : 1)) % 3; return;       /* v1.81: off, on, HDMI lockstep */
+#else
+        bm_follow_on = !bm_follow_on; return;
+#endif
+                       /* v1.75: right away */
     case OI_CHIPSPEED: { unsigned fast = bm_chip_toggle();
         kprintf("[BM-CFG] Chip RAM speed: %s\n", fast ? "fast" : "real (7 MHz)"); return; }
     case OI_HDFNEW: bm_osd_hdfnew_step(dir); return;
@@ -4704,6 +4718,7 @@ static void welcome_draw(const struct osd_fb *f)
             "",
             "Tastatur-Joystick (F11 > Controller):",
             "  Pfeile + Strg, Ziffernblock + 0 oder WASD + Alt",
+            "  Pfeile + Strg + Alt: Alt ist Feuerknopf 2",
         };
         static const char *const ken[] = {
             "  F11, Ctrl+Esc              settings",
@@ -4722,6 +4737,7 @@ static void welcome_draw(const struct osd_fb *f)
             "",
             "Keyboard joystick (F11 > Controller):",
             "  arrows + Ctrl, keypad + 0 or WASD + Alt",
+            "  arrows + Ctrl + Alt: Alt is fire button 2",
         };
         static const char *const rde[] = {
             "RTG: die Workbench in hoher Aufloesung ueber HDMI",
@@ -5548,7 +5564,7 @@ static void calib_refresh(void)
 }
 
 /* ---- HDMI sync (1.114, agaboot RTG Image) ----------------------------------------
- * The HDMI frame follows the emulated one (aga_sync.h): at each frame shown,
+ * The HDMI frame follows the emulated one (bm_lockstep.h): at each frame shown,
  * the HVS's line says where in the HDMI frame it was presented, and the
  * vertical front porch of the PixelValve that times HDMI - VERTB's top half -
  * is made a line or two longer to hold that place. RGB2RTG's rules for the
@@ -5566,7 +5582,7 @@ static void calib_refresh(void)
 #define PV_V_CONTROL 0x04
 #define PV_VERTA     0x14
 #define PV_VERTB     0x18
-static volatile int hsync_on = 0;   /* v1.24: off again (v1.13-1.23 on): every change of the HDMI timing made
+static volatile int hsync_on = 0;   /* v1.81: a choice again (bm_follow_on 2). v1.24: off again (v1.13-1.23 on): every change of the HDMI timing made
                                       monitors such as a Dell P190S go black for a moment - opening the
                                       menu, Auto size, a slow Pi. Off, PAL 49.92 Hz on 50 Hz HDMI shows a
                                       frame twice every 12.5 s instead: a tiny hitch, never black */
@@ -5576,7 +5592,10 @@ static int pv_have;                     /* vfp0/vactive0 are the mode's own */
 static uint32_t pv_vfp0, pv_vactive0;
 static int pv_k;                        /* porch lines over the mode's own, in force */
 static uint64_t pv_look;                /* the next look at the PixelValve */
-static struct hsync hs = { .prev = -1, .ph16 = -1 };
+static struct lockstep hs = { .prev = -1, .ph16 = -1 };
+static int pv_want = -1;                /* v1.81: porch lines to be written when the display is at a good line; -1 nothing */
+static int pv_vtotal;                   /* the lines of the mode's own frame */
+static uint32_t pv_changes;
 
 static uint64_t cnt_freq(void) { uint64_t f; __asm__ volatile("mrs %0, CNTFRQ_EL0" : "=r"(f)); return f ? f : 1; }
 
@@ -5587,11 +5606,12 @@ static int pv_check(void)
         pv_vfp0 = vb >> 16;
         pv_vactive0 = vb & 0xffff;
         pv_have = 1;
-        pv_k = 0;
-        hsync_reset(&hs);
+        pv_k = 0; pv_want = -1;
+        ls_reset(&hs);
     }
     int32_t dh = (int32_t)disp_h - (int32_t)pv_vactive0;
-    uint32_t vtotal = pv_vactive0 + pv_vfp0 + (va >> 16) + (va & 0xffff);
+    uint32_t vtotal = pv_vactive0 + (vb >> 16) + (va >> 16) + (va & 0xffff);
+    pv_vtotal = (int)vtotal - pv_k;             /* VERTB is read with the lines added */
     aga_diag_set(AGA_D_HDMI_SYNC_PV, pv_vfp0 << 16 | pv_vactive0);
     return (vc & 1) && pv_vfp0 >= 1 && pv_vfp0 < 64 && dh >= -2 && dh <= 2 && vtotal > pv_vactive0;
 }
@@ -5604,27 +5624,32 @@ static void hsync_report(int phase)
     aga_diag_set(AGA_D_HDMI_SYNC_SLIPS, hs.slips);
 }
 
-/* porch na `k` linija preko modeovih vlastitih, kad je HVS duboko unutar
-   slike - čekajući do frame za to (wait 0: samo ako je sada) */
-static int pv_write(int k, int wait)
+/* v1.81: the wanted number of lines is written while the display is well inside
+   its picture, a sixteenth from either end. Asked for right after a picture was
+   shown (as up to v1.23) it never was when pictures came late in the frame:
+   720p and 576p stayed out of step. Core 3 comes by every few lines. */
+void aga_video_lockstep_poll(void)
 {
-    uint64_t end = cnt_now() + cnt_freq() / 40;
-    for (;;) {
-        uint32_t line = reg_rd(REG_DISPSTAT1) & 0xfff;
-        if (line > 100 && line + 200 < pv_vactive0) {
-            reg_wr(PV_BASE + PV_VERTB, (pv_vfp0 + (uint32_t)k) << 16 | pv_vactive0);
-            pv_k = k;
-            return 1;
-        }
-        if (!wait || cnt_now() >= end) return 0;
-    }
+    int k = pv_want;
+    if (k < 0 || pv_state != 1) return;
+    uint32_t line = reg_rd(REG_DISPSTAT1) & 0xfff, edge = pv_vactive0 / 16u;
+    static uint32_t seen; static int again;              /* again: one line was written in this frame, more are to come */
+    if (line < seen) again = 0;                          /* the next frame has begun */
+    seen = line;
+    if (again || line < edge || line + edge > pv_vactive0) return;
+    if (k < pv_k - 1) k = pv_k - 1;
+    if (k > pv_k + 1) k = pv_k + 1;
+    reg_wr(PV_BASE + PV_VERTB, (pv_vfp0 + (uint32_t)k) << 16 | pv_vactive0);
+    pv_k = k; again = 1;
+    pv_changes++; ls_done(&hs);
+    if (k == pv_want) pv_want = -1;
 }
 
 /* opet modeov vlastiti porch (isključeno, sandbox napušten) */
 static void hsync_restore(void)
 {
-    if (pv_have && pv_state == 1 && pv_k) pv_write(0, 1);
-    hs.prev = -1;
+    pv_want = pv_have && pv_state == 1 && pv_k ? 0 : -1;     /* v1.81: line by line, without waiting */
+    ls_pause(&hs);
     hsync_report(-1);
 }
 
@@ -5633,8 +5658,8 @@ static void hsync_restore(void)
    Out-of-reach or remeasuring modes go back to the original porch. */
 static void hsync_park(void)
 {
-    if (hsync_on && pv_have && pv_state == 1 && hs.reach == 1 && hs.steady) {
-        hs.prev = -1;
+    if (hsync_on && pv_have && pv_state == 1 && hs.reach == 1) {
+        ls_pause(&hs);
         hsync_report(-1);
         return;
     }
@@ -5646,12 +5671,12 @@ static void hsync_park(void)
    colour clock and the CIAs' E clock. The HDMI timing is only read. */
 volatile int bm_follow_on;
 static struct follow fo = { .prev = -1 };
-int32_t aga_video_follow_ppm(void) { return bm_follow_on ? fo.ppm : 0; }
+int32_t aga_video_follow_ppm(void) { return bm_follow_on == 1 ? fo.ppm : 0; }
 
 void aga_video_set_frame_len(uint32_t cck, uint32_t cck_hz)
 {
     frame_len = cck;
-    if (bm_follow_on) follow_len(&fo, cck, cck_hz);
+    if (bm_follow_on == 1) follow_len(&fo, cck, cck_hz);
 }
 
 volatile int aga_skip_active;   /* aga_glue.c: pictures are being left out */
@@ -5666,10 +5691,13 @@ static void follow_frame(void)
         was_on = bm_follow_on;
         follow_reset(&fo);
         shown = said_slips = 0; said_lost = 0;
-        kprintf("[BM-VIDEO] smooth scrolling: %s\n", was_on ? "on" : "off");
+        /* v1.81: HDMI lockstep; switched off, the mode's own porch comes back below */
+        hsync_on = was_on == 2; pv_look = 0; ls_reset(&hs);
+        if (!hsync_on) hsync_restore();
+        kprintf("[BM-VIDEO] smooth scrolling: %s\n", was_on == 2 ? "HDMI lockstep" : was_on ? "on" : "off");
         return;                                 /* the picture's length comes with the next one */
     }
-    if (!was_on) return;
+    if (was_on != 1) return;
     if (hsync_on || osd_open || aga_skip_active) { follow_hold(&fo); return; }
     uint32_t line = reg_rd(REG_DISPSTAT1) & 0xfff;
     follow_step(&fo, line + 2 < disp_h ? (int)line : -1, (int)disp_h);
@@ -5694,7 +5722,7 @@ static void hsync_frame(void)
        leaving pictures out. Their phase jumps made the controller pull the
        porch frame after frame, and a Dell P190S on a Pi 3 blanked at every
        change (2026-12-10). Held as it is; measuring starts afresh after. */
-    if (osd_open || aga_skip_active) { hs.prev = -1; hsync_report(-1); return; }
+    if (osd_open || aga_skip_active) { ls_pause(&hs); hsync_report(-1); return; }
     uint64_t now = cnt_now();
     if (!pv_state || now >= pv_look) {
         pv_state = pv_check() ? 1 : -1;
@@ -5703,18 +5731,20 @@ static void hsync_frame(void)
     if (pv_state != 1) { hsync_report(-1); return; }
     uint32_t line = reg_rd(REG_DISPSTAT1) & 0xfff;
     int phase = line + 2 < pv_vactive0 ? (int)line : -1;
-    hsync_len(&hs, frame_len);
-    int want = hsync_step(&hs, phase, (int)pv_vactive0, pv_k);
-    if (want > pv_k + 1) want = pv_k + 1;
-    if (want < pv_k - 1) want = pv_k - 1;
-    {   /* v1.25: at most one timing change a second - a monitor may resync at each */
-        static uint32_t hold;
-        if (hold) { hold--; want = pv_k; }
-        else if (want != pv_k) hold = 50;
+    ls_len(&hs, frame_len, pv_vtotal);
+    int want = ls_step(&hs, phase, (int)pv_vactive0, pv_vtotal, pv_k);
+    if (pv_want < 0 && want != pv_k) pv_want = want;      /* else one is still on its way */
+    static uint32_t shown, said_slips, said_changes;
+    if (++shown % 3000 == 500) {                 /* v1.81: once settled, then once a minute */
+        if (hs.reach < 0) kprintf("[BM-VIDEO] HDMI lockstep: this picture is out of HDMI's reach - not followed\n");
+        else kprintf("[BM-VIDEO] HDMI lockstep: %d lines more a frame, picture in display line %d of %d, %u repeated or missed, %u changes of the timing\n",
+                     pv_k, (int)line, (int)disp_h, (unsigned)(hs.slips - said_slips), (unsigned)(pv_changes - said_changes));
+        said_slips = hs.slips; said_changes = pv_changes;
     }
-    if (want != pv_k) pv_write(want, 0);
     hsync_report(phase);
 }
+
+int aga_video_lockstep_state(void) { return pv_state < 0 ? -1 : hs.reach; }    /* 1 in step, 0 finding out, -1 not possible with this picture */
 
 /* $5891 on / $5890 off (agaboot RTG Image, HDMI sync) - core 0, trap */
 void aga_video_hdmi_sync(int on)
@@ -6169,7 +6199,7 @@ void aga_video_present(const uint32_t *frame, int native_active, uint32_t vbr, u
         frf_force_pal_no_handoff=1;
 #endif
         aga_video_set_frame(0,0,0); /* native non-interlaced PAL */
-        hs.prev=-1;
+        ls_pause(&hs);
         aga_diag_log("[RTG] guest reset: forced native PAL, old P96 ownership revoked");
         {   volatile struct bmhd_rtg *r = bm_hd_rtg();   /* Pi4000: uaegfx.card starts over too */
             if (r) r->on = 0; }
@@ -6287,7 +6317,7 @@ void aga_video_present(const uint32_t *frame, int native_active, uint32_t vbr, u
             return;
         }
         snap_take();        /* the frame before this one is still in its page, until the next is drawn */
-        hs.prev = -1;       /* HDMI sync: the next frame shown starts a new run of phases */
+        ls_pause(&hs);      /* HDMI sync: the next frame shown starts a new run of phases */
         follow_hold(&fo);
         /* Default: hide. My display list REPLACES the HVS list, so while
            the plane is up the RTG desktop is not drawn at all - which hid

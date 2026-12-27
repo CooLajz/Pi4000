@@ -154,7 +154,8 @@ static int    nfloppy = 4, nfloppy_boot = 4;   /* nr_floppies: drives connected 
 static int    hd_changed;       /* DH0-DH3 edited: takes effect at the next start */
 static int kbjoy_from_text(const char *t);
 volatile int  bm_kbjoy_layout = 1;  /* keyboard joystick: 0 off, 1 arrows + left Ctrl,
-                                       2 keypad + 0, 3 W A S D + left Alt (core 1 reads it) */
+                                       2 keypad + 0, 3 W A S D + left Alt, 4 (v1.79) arrows + Ctrl,
+                                       button 2 on Alt (core 1 reads it) */
 static int    sd_ok;
 static int    sd_err;           /* why not: bm_sd_init code, or -100 - mount code */
 static char  *ini_text;
@@ -947,9 +948,12 @@ static void card_load(void)
         }
         kv_get(ini_text, "usbauto", c, sizeof c);     /* v1.57: mount a USB stick when plugged in */
         { extern volatile int bm_usb_auto; bm_usb_auto = ieq(c, "on") || ieq(c, "an") || ieq(c, "1"); }
-        kv_get(ini_text, "smoothscroll", c, sizeof c);   /* v1.75: the Amiga follows the display (bm_follow.h) */
-        { extern volatile int bm_follow_on; bm_follow_on = ieq(c, "on") || ieq(c, "an") || ieq(c, "1");
-          if (bm_follow_on) kprintf("[BM-CFG] smooth scrolling: the Amiga follows the display\n"); }
+        kv_get(ini_text, "smoothscroll", c, sizeof c);   /* v1.75: the Amiga follows the display (bm_follow.h); v1.81: hdmi = the other way round */
+        { extern volatile int bm_follow_on; bm_follow_on = ieq(c, "hdmi") ? 2 : ieq(c, "on") || ieq(c, "an") || ieq(c, "1");
+#ifdef AGA_PI5
+          if (bm_follow_on == 2) bm_follow_on = 1;       /* the Pi 500's HDMI timing is not ours to change */
+#endif
+          if (bm_follow_on) kprintf("[BM-CFG] smooth scrolling: %s\n", bm_follow_on == 2 ? "HDMI follows the Amiga (lockstep)" : "the Amiga follows the display"); }
         kv_get(ini_text, "chipspeed", c, sizeof c);   /* v1.52 */
         __atomic_store_n(&bm_chip_state, ieq(c, "fast") || ieq(c, "schnell"), __ATOMIC_RELAXED);
         if ((bm_chip_read() & CHIP_FAST)) kprintf("[BM-CFG] Chip RAM speed: fast (not held to 7 MHz)\n");
@@ -2248,7 +2252,7 @@ void bm_osd_audio_out_set(int v)
     aga_pwm_select(audio_jack);
 }
 int  bm_osd_kbjoy(void) { return bm_kbjoy_layout; }
-void bm_osd_kbjoy_set(int l) { bm_kbjoy_layout = (l < 0 || l > 3) ? 0 : l; }
+void bm_osd_kbjoy_set(int l) { bm_kbjoy_layout = (l < 0 || l > 4) ? 0 : l; }
 
 /* joyport1 of the .uae, UAE's names: kbd2 arrows, kbd1 keypad, kbd3 WASD */
 static int kbjoy_from_text(const char *t)
@@ -2256,7 +2260,10 @@ static int kbjoy_from_text(const char *t)
     char v[24];
     kv_get(t, "joyport1", v, sizeof v);
     if (!v[0]) return 1;                        /* default: arrows + left Ctrl */
-    if (ieq(v, "kbd2")) return 1;
+    if (ieq(v, "kbd2")) {
+        kv_get(t, "joyport1_fire2", v, sizeof v);   /* v1.79, our own: older versions and UAE see plain arrows */
+        return ieq(v, "alt") ? 4 : 1;
+    }
     if (ieq(v, "kbd1")) return 2;
     if (ieq(v, "kbd3")) return 3;
     return 0;                                   /* none, joy0 ...: no keyboard joystick */
@@ -2368,7 +2375,7 @@ int bm_osd_save_restart(const int disp[BMD_N])
     kv_set(ini_text, &ini_len, INI_CAP, "realfloppy", real_flp < 0 ? "off" : real_flp ? "df1" : "df0");
     kv_set(ini_text, &ini_len, INI_CAP, "turbo", floppy_turbo ? "on" : "off");
     kv_set(ini_text, &ini_len, INI_CAP, "cpu", cpu_speeds[bm_cpu_speed_get(NULL)].key);
-    { extern volatile int bm_follow_on; kv_set(ini_text, &ini_len, INI_CAP, "smoothscroll", bm_follow_on ? "on" : "off"); }
+    { extern volatile int bm_follow_on; kv_set(ini_text, &ini_len, INI_CAP, "smoothscroll", bm_follow_on == 2 ? "hdmi" : bm_follow_on ? "on" : "off"); }
     kv_set(ini_text, &ini_len, INI_CAP, "chipspeed", (bm_chip_read() & CHIP_FAST) ? "fast" : "real");
     {   char b[16]; b[0] = (char)('0' + stereo_i); b[1] = 0; kv_set(ini_text, &ini_len, INI_CAP, "stereo", b);
         itoa_s(b, bm_mouse_pct); kv_set(ini_text, &ini_len, INI_CAP, "maus", b);
@@ -2385,8 +2392,11 @@ int bm_osd_save_restart(const int disp[BMD_N])
         kv_set(ini_text, &ini_len, INI_CAP, "takt", pi_clock_pct == 100 ? "100" : t + 1); }
     kv_set(ini_text, &ini_len, INI_CAP, "audio", audio_usb ? "usb" : audio_jack ? "jack" : "hdmi");
     {
-        static const char *const jp[4] = { "none", "kbd2", "kbd1", "kbd3" };
-        kv_set(c->text, &c->len, CFG_CAP, "joyport1", jp[bm_kbjoy_layout & 3]);
+        static const char *const jp[5] = { "none", "kbd2", "kbd1", "kbd3", "kbd2" };
+        char v[8];
+        kv_set(c->text, &c->len, CFG_CAP, "joyport1", jp[bm_kbjoy_layout]);
+        kv_get(c->text, "joyport1_fire2", v, sizeof v);
+        if (v[0] || bm_kbjoy_layout == 4) kv_set(c->text, &c->len, CFG_CAP, "joyport1_fire2", bm_kbjoy_layout == 4 ? "alt" : "none");
     }
 
     /* the card belongs to the kernel alone (no Amiga SD driver) */

@@ -2,7 +2,7 @@
  * Pi4000 v1.75: smooth scrolling - the Amiga follows the display (issue #51).
  *
  * A PAL Amiga makes 49.92 pictures a second, HDMI shows 50: every 12 seconds
- * one is shown twice and a scroll hitches. aga_sync.h bends the HDMI timing to
+ * one is shown twice and a scroll hitches. bm_lockstep.h bends the HDMI timing to
  * the Amiga; some monitors go black at every such change. Here the HDMI signal
  * is never touched. The Amiga's clock runs a trace faster instead (PAL 0.16 %,
  * NTSC 0.3 %), held so that every picture arrives in the middle of a display
@@ -111,6 +111,8 @@ static inline int32_t follow_e_hz(int32_t ppm)
     return (int32_t)((v + (v < 0 ? -500000 : 500000)) / 1000000);
 }
 
-extern volatile int bm_follow_on;        /* F11 -> Display -> Smooth scrolling, bm-amiga.ini smoothscroll= */
+/* F11 -> Display -> Smooth scrolling, bm-amiga.ini smoothscroll=: 0 off, 1 the
+   Amiga follows the display, 2 (v1.81) HDMI follows the Amiga (bm_lockstep.h) */
+extern volatile int bm_follow_on;
 extern volatile int32_t bm_follow_e;     /* in force: E clock ticks a second more; 0 = the crystal's rate */
 #endif

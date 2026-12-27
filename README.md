@@ -81,7 +81,7 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   and Linux) – Pi4000 makes it by itself on the first start, across the whole card
 - Sound over the headphone jack (default, Pi 3), HDMI or – on Pi 4/400 – a USB
   sound card (appears in the menu under Sound → Sound output once one is found),
-  keyboard joystick (arrows + left Ctrl and others)
+  keyboard joystick (arrows + Ctrl, also with button 2 on Alt, and others)
 - Settings menu **F11** (Pi 400: **Ctrl + Esc**) like BMCA: areas on the left
   (System, Memory, Display, Drives, Controller, Bluetooth, WLAN, Sound, Menu),
   settings on the right; floppy menu **F12** (Pi 400: **Ctrl + Tab**)
@@ -236,7 +236,7 @@ menu), **F11**/**F12** close at once. Held arrow keys repeat.
 |---|---|
 | System | Kickstart, CPU (always 68040 JIT), CPU speed (full or like a real 68000 to 68060; also from the Shell with `CPUSpeed`), Chip RAM speed (real 7 MHz like an A4000, or fast like Amiberry/WinUAE), Pi clock, measured clock and temperature, chipset AGA/ECS, video standard PAL/NTSC, Quick start, Amiga reset |
 | Memory | Chip RAM, Fast RAM (Zorro III card, 128 MB), Emu68 RAM (the Pi's RAM, about 880 MB) – each free / total |
-| Display | Scanlines, shape, CRT mask, look, size, scale, brightness, gamma, flicker fixer, softening (Soft H/V), HDMI output, Smooth scrolling (no picture shown twice), Monitor (the Pi's temperature and frames per second in the top right corner: green, yellow at the temperature limit, red while the Pi throttles or gets too little voltage) |
+| Display | Scanlines, shape, CRT mask, look, size, scale, brightness, gamma, flicker fixer, softening (Soft H/V), HDMI output, Smooth scrolling (no picture shown twice; the Amiga follows the display, or HDMI lockstep), Monitor (the Pi's temperature and frames per second in the top right corner: green, yellow at the temperature limit, red while the Pi throttles or gets too little voltage) |
 | Drives | Number of floppy drives, floppy turbo, hard disks DH0–DH3, the CD drive CD0 (the disc changes at once), the USB stick (mount / eject, automatic), make a new hard disk (an .hdf or a folder) |
 | Controller | Amiga port, fire, fire 2, jump, autofire, setups under your own names, keyboard joystick, mouse speed |
 | CD32 pad | The CD32 pad on or off, which button of your controller is which, the button that opens this menu |

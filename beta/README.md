@@ -6,6 +6,10 @@ PC floppy drive on a [Greaseweazle](https://github.com/keirf/greaseweazle/wiki)
 
 So far this has been tested with a simulated drive only, never with a real one.
 
+**v1.82-beta2** replaces v1.79-beta1. The drive code is the same, but everything
+from v1.79 to v1.81 is in it now. If you already have the first one, the update
+package is enough.
+
 ## What you need
 
 - A Raspberry Pi **4** or **400** (Pi 500: should work too). Not the Pi 3 or Zero 2 W.
@@ -17,9 +21,9 @@ So far this has been tested with a simulated drive only, never with a real one.
 
 ## Set it up
 
-1. Use a **spare SD card**: write `Pi4000v1.79-beta1.img.xz` to it with the
+1. Use a **spare SD card**: write `Pi4000v1.82-beta2.img.xz` to it with the
    Raspberry Pi Imager. Or, on a card with v1.70 or newer, unpack
-   `Pi4000v1.79-beta1-update.7z` and follow its `UPDATE.txt`.
+   `Pi4000v1.82-beta2-update.7z` and follow its `UPDATE.txt`.
 2. Start once and copy your Kickstart 3.1 to `amiga/rom` as usual.
 3. Make an empty file `log.txt` in `amiga/sys` - the log shows what happens.
 4. Plug the Greaseweazle into the Pi.

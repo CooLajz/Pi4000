@@ -164,7 +164,9 @@ void frf_native_keyboard_report(struct frf_native_keyboard *s,
     extern volatile int bm_kbjoy_layout;
     static uint8_t fire_mod_sent;
     const int kl = bm_kbjoy_layout;
-    const uint8_t fire_mod = kl == 1 ? 0x01u : kl == 3 ? 0x04u : 0u;
+    /* v1.79 (issue #55): 4 = arrows, fire Ctrl and button 2 Alt, on either
+       side; right Ctrl not while it is the right Amiga key */
+    const uint8_t fire_mod = kl == 1 ? 0x01u : kl == 3 ? 0x04u : kl == 4 ? (bm_rctrl_ramiga ? 0x45u : 0x55u) : 0u;
     for (unsigned i=0; i<8; ++i) {
         uint8_t bit = (uint8_t)(1u << i);
         if ((s->modifiers ^ modifiers) & bit) {
@@ -206,12 +208,14 @@ void frf_native_keyboard_report(struct frf_native_keyboard *s,
             if(k==0x43 && ((modifiers & 0x11u)!=0u))continue;   /* Ctrl+F10: switch off */
             /* a key with the fire modifier held that is not a direction:
                now the Amiga gets the modifier, first */
-            if (fire_mod && (modifiers & fire_mod) && !(fire_mod_sent & fire_mod)) {
-                int dir = kl == 1 ? (k >= 0x4F && k <= 0x52)
+            const uint8_t unsent = (uint8_t)(modifiers & fire_mod & ~fire_mod_sent);
+            if (unsent) {
+                int dir = kl != 3 ? (k >= 0x4F && k <= 0x52)
                                   : (k == 0x1A || k == 0x16 || k == 0x04 || k == 0x07);
                 if (!dir) {
-                    output(s, emit, ctx, mod_map[fire_mod == 0x01u ? 0 : 2], 0);
-                    fire_mod_sent |= fire_mod;
+                    for (unsigned m=0; m<8; ++m)
+                        if (unsent & (1u << m)) output(s, emit, ctx, mod_map[m], 0);
+                    fire_mod_sent |= unsent;
                 }
             }
             output(s,emit,ctx,usage_to_amiga(k),0);
@@ -227,9 +231,11 @@ void frf_native_keyboard_report(struct frf_native_keyboard *s,
         unsigned d = 0, f = 0;
         switch (bm_kbjoy_layout) {
         case 1:                                  /* arrows + left Ctrl */
+        case 4:                                  /* v1.79: ... + button 2 */
             d = (contains(keys,0x52u) ? 1u : 0u) | (contains(keys,0x51u) ? 2u : 0u) |
                 (contains(keys,0x50u) ? 4u : 0u) | (contains(keys,0x4Fu) ? 8u : 0u);
             f = (modifiers & 0x01u) ? 1u : 0u;
+            if (kl == 4) f = ((modifiers & fire_mod & 0x11u) ? 1u : 0u) | ((modifiers & 0x44u) ? 2u : 0u);
             break;
         case 2:                                  /* keypad 8 2 4 6, fire 0 or 5 */
             d = (contains(keys,0x60u) ? 1u : 0u) | (contains(keys,0x5Au) ? 2u : 0u) |
