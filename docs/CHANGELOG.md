@@ -2,9 +2,17 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.76
+
+- **Controller setups under names of your own** (all models; not tested on real hardware yet): F11 → Controller → **Save setup as** opens a field for a name - "Shooter", "Racing" - and keeps the buttons, the autofire rate, the Amiga port and the CD32 pad's switch under it, up to eight. **My setup** changes between them with left and right, at once; Enter brings back the chosen one as it was saved. The same name again replaces it, **Delete my setup** removes it. A setup is written to the card as soon as it is saved; **Save** in the menu keeps which one is chosen. The menu button and what "Assign all" learned belong to the controller and stay as they are.
+- **Set to default** at the top of F11 → Controller: buttons, autofire, port and CD32 pad as on the first day.
+- **Menu over a Picasso96 screen no longer squeezed** (seen with a game in 800x600 on a 5:4 monitor): with the Amiga in NTSC the menu was a little too high for the Amiga's picture and was drawn half as large across as down, letters two thirds as wide as they should be. It now has the whole display there.
+- `bm-amiga.ini` may be longer: beyond 3000 characters its end was lost at the start.
+- **Smooth scrolling** (v1.75): picture and sound are fine with it on real hardware (Dell P190S over DVI).
+
 ## v1.75
 
-- **Smooth scrolling: no more repeated picture** (issue #51, asked for by vanfanel; F11 → Display → **Smooth scrolling**, off by default; not tested on a real Pi yet): a PAL Amiga makes 49.92 pictures a second, HDMI shows 50 - so about every 12 seconds a picture was shown twice and scrolling hitched. NTSC at 60 Hz: about every 6 seconds. With the switch on, the Amiga follows the display: it runs 0.16 % faster (NTSC 0.3 %) and every picture gets a display frame of its own. The HDMI signal is never changed, so no monitor goes black - that was the trouble with the HDMI lockstep of v1.13 to v1.23. Processor timers (CIA), Paula and the sound outputs follow together; the pitch rises by less than a tenth of a semitone. The menu shows how much faster the Amiga runs. With **Save** it stays on (`smoothscroll=on` in `bm-amiga.ini`). Off, the Amiga keeps its exact clock as before.
+- **Smooth scrolling: no more repeated picture** (issue #51, asked for by vanfanel; F11 → Display → **Smooth scrolling**, off by default): a PAL Amiga makes 49.92 pictures a second, HDMI shows 50 - so about every 12 seconds a picture was shown twice and scrolling hitched. NTSC at 60 Hz: about every 6 seconds. With the switch on, the Amiga follows the display: it runs 0.16 % faster (NTSC 0.3 %) and every picture gets a display frame of its own. The HDMI signal is never changed, so no monitor goes black - that was the trouble with the HDMI lockstep of v1.13 to v1.23. Processor timers (CIA), Paula and the sound outputs follow together; the pitch rises by less than a tenth of a semitone. The menu shows how much faster the Amiga runs. With **Save** it stays on (`smoothscroll=on` in `bm-amiga.ini`). Off, the Amiga keeps its exact clock as before.
 - It works when the display runs at the Amiga's rate (PAL at 50 Hz, NTSC at 60 Hz). An NTSC game on a 50 Hz screen or PAL on 60 Hz is not followed. On a Pi that is too slow for a game and leaves pictures out, it cannot help.
 - New PC test `test_v175_follow.c`: a simulated display and Amiga, ten minutes for each of 320 cases (PAL, NTSC, interlace, 50, 59.94 and 60 Hz, uneven pictures): no repeated picture once settled, 48 without the switch.
 

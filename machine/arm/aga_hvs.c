@@ -1,5 +1,6 @@
 #include "bm_chip_speed.h"
 #include "bm_follow.h"
+#include "bm_osd_fit.h"
 #include "frf_osd_steps.h"
 /* AGA-STORM — video izlaz kroz VideoCore HVS (VC6: Pi 4 / CM4).
  * SPDX-License-Identifier: GPL-2.0-only
@@ -2202,7 +2203,7 @@ enum { OI_SCAN, OI_SHAPE, OI_MASK, OI_LOOK, OI_SIZE, OI_SCALE, OI_BRIGHT, OI_GAM
        OI_NFLOPPY, OI_DH0, OI_DH1, OI_DH2, OI_DH3, OI_HDINFO, OI_KBINFO, OI_KBTIME, OI_PICLOCK, OI_FLTURBO, OI_HDMIMODE,
        OI_PAD_INFO, OI_PAD_PORT, OI_PAD_FIRE, OI_PAD_FIRE2, OI_PAD_UP, OI_PAD_AUTO, OI_PAD_RATE, OI_KB_AUTO, OI_PAD_HELD, OI_PI_TEMP, OI_STEREO, OI_MOUSE_SPEED, OI_AFILTER, OI_HDFNEW, OI_PI_MHZ, OI_AUDCH, OI_EMURAM, OI_CPUSPEED, OI_CD0, OI_RCTRL,
        OI_BT_STATE, OI_BT_SCAN, OI_BT_DEV0, OI_BT_DEV1, OI_BT_DEV2, OI_BT_DEV3, OI_BT_PAIRED,
-       OI_WLAN_ON, OI_WLAN_NET, OI_WLAN_STATE, OI_WLAN_ADDR, OI_WLAN_SMB, OI_WLAN_SMBPW, OI_WLAN_AMIGA, OI_CD0AUTO, OI_PAD_MENU, OI_CHIPSPEED, OI_USB, OI_USBAUTO, OI_FLSOUND, OI_CDMUSIC, OI_FOLLOW,
+       OI_WLAN_ON, OI_WLAN_NET, OI_WLAN_STATE, OI_WLAN_ADDR, OI_WLAN_SMB, OI_WLAN_SMBPW, OI_WLAN_AMIGA, OI_CD0AUTO, OI_PAD_MENU, OI_CHIPSPEED, OI_USB, OI_USBAUTO, OI_FLSOUND, OI_CDMUSIC, OI_FOLLOW, OI_PAD_DEF, OI_PP_SET, OI_PP_SAVE, OI_PP_DEL,
        OI_PAD_CD32, OI_PAD_GREEN, OI_PAD_YELLOW, OI_PAD_REW, OI_PAD_FFW, OI_PAD_PLAY, OI_PSEUDO, OI_PSDELAY,
        OI_PS_DEV, OI_PS_ALL, OI_PS_UP, OI_PS_DOWN, OI_PS_LEFT, OI_PS_RIGHT, OI_PS_S, OI_PS_E, OI_PS_W, OI_PS_N,
        OI_PS_L1, OI_PS_R1, OI_PS_L2, OI_PS_R2, OI_PS_L3, OI_PS_R3, OI_PS_SELECT, OI_PS_START, OI_PS_HOME, OI_PS_RESET, OI_PAD_L2, OI_PAD_R2, OI_PAD_SEL, OI_PAD_HOME, OI_PAD_RED, OI_PAD_BLUE,
@@ -2219,7 +2220,7 @@ static const char *const osd_label[OI_N] = {
     "Floppy drives", "DH0", "DH1", "DH2", "DH3", "Driver", "Keyboard info", "Times (ms)", "Pi clock", "Floppy turbo", "HDMI output",
     "Controller", "Amiga port", "Fire", "Fire 2", "Jump", "Autofire", "Autofire rate", "Keyboard autofire", "Buttons held", "Temperature", "Stereo", "Mouse speed", "Audio filter", "New hard disk", "Clock (measured)", "Sound channels", "Emu68 RAM", "CPU speed", "CD0", "Right Ctrl",
     "Bluetooth", "Search controllers", "Found 1", "Found 2", "Found 3", "Found 4", "Paired",
-    "WLAN", "Network", "Status", "File page", "Share", "Share password", "Amiga in network", "CD0 automatic", "Menu button", "Chip RAM speed", "USB stick", "USB automatic", "Floppy sounds", "CD music", "Smooth scrolling",
+    "WLAN", "Network", "Status", "File page", "Share", "Share password", "Amiga in network", "CD0 automatic", "Menu button", "Chip RAM speed", "USB stick", "USB automatic", "Floppy sounds", "CD music", "Smooth scrolling", "Set to default", "My setup", "Save setup as", "Delete my setup",
     "CD32 pad", "Green", "Yellow", "Left shoulder", "Right shoulder", "Play/Pause", "Pseudo stereo", "Stereo delay",
     "Device", "Assign all", "Up", "Down", "Left", "Right", "Cross / A", "Circle / B", "Square / X", "Triangle / Y",
     "L1", "R1", "L2", "R2", "L3 (stick)", "R3 (stick)", "Select", "Start", "Home / PS", "Remove setup", "L2 (key $5A)", "R2 (key $5B)", "Select (key $5C)", "Home (key $5D)", "Red", "Blue",
@@ -2237,7 +2238,7 @@ static const char *const osd_label_de[OI_N] = {
     "Diskettenlaufwerke", "DH0", "DH1", "DH2", "DH3", "Treiber", "Tastatur-Info", "Zeiten (ms)", "Pi-Takt", "Disketten-Turbo", "HDMI-Ausgabe",
     "Controller", "Amiga-Port", "Feuer", "Feuer 2", "Springen", "Dauerfeuer", "Dauerfeuer-Rate", "Tastatur-Dauerfeuer", "Gedrueckt", "Temperatur", "Stereo", "Maus-Tempo", "Audiofilter", "Neue Festplatte", "Takt (gemessen)", "Tonkanaele", "Emu68-RAM", "CPU-Tempo", "CD0", "Rechte Strg",
     "Bluetooth", "Controller suchen", "Gefunden 1", "Gefunden 2", "Gefunden 3", "Gefunden 4", "Gekoppelt",
-    "WLAN", "Netzwerk", "Status", "Dateiseite", "Freigabe", "Freigabe-Passwort", "Amiga im Netz", "CD0 automatisch", "Menue-Taste", "Chip-RAM-Tempo", "USB-Stick", "USB automatisch", "Floppy-Geraeusche", "CD-Musik", "Ruhiges Scrollen",
+    "WLAN", "Netzwerk", "Status", "Dateiseite", "Freigabe", "Freigabe-Passwort", "Amiga im Netz", "CD0 automatisch", "Menue-Taste", "Chip-RAM-Tempo", "USB-Stick", "USB automatisch", "Floppy-Geraeusche", "CD-Musik", "Ruhiges Scrollen", "Standard setzen", "Mein Setup", "Setup speichern", "Mein Setup weg",
     "CD32-Pad", "Gruen", "Gelb", "Schulter links", "Schulter rechts", "Play/Pause", "Pseudo-Stereo", "Stereo-Verzoeg.",
     "Geraet", "Alle zuweisen", "Hoch", "Runter", "Links", "Rechts", "Kreuz / A", "Kreis / B", "Quadrat / X", "Dreieck / Y",
     "L1", "R1", "L2", "R2", "L3 (Stick)", "R3 (Stick)", "Select", "Start", "Home / PS", "Setup loeschen", "L2 (Taste $5A)", "R2 (Taste $5B)", "Select (Taste $5C)", "Home (Taste $5D)", "Rot", "Blau",
@@ -2252,14 +2253,14 @@ static const uint8_t osd_list_top[] = { OI_CAT_SYSTEM, OI_CAT_MEM, OI_CAT_DISPLA
 static const uint8_t osd_list_system[] = { OI_KICK, OI_CPU, OI_CPUSPEED, OI_CHIPSPEED, OI_PICLOCK, OI_PI_MHZ, OI_PI_TEMP, OI_CHIPSET, OI_VIDEO,
                                            OI_RCTRL, OI_AMIGA_RESET };
 /* like BMCA's "Controller": what each pad button does, autofire, keys */
-static const uint8_t osd_list_pad[] = { OI_PAD_INFO, OI_PAD_PORT, OI_PAD_FIRE, OI_PAD_FIRE2, OI_PAD_UP,
+static const uint8_t osd_list_pad[] = { OI_PAD_DEF, OI_PP_SET, OI_PP_SAVE, OI_PP_DEL, OI_PAD_INFO, OI_PAD_PORT, OI_PAD_FIRE, OI_PAD_FIRE2, OI_PAD_UP,
                                         OI_PAD_AUTO, OI_PAD_MENU, OI_PAD_RATE, OI_KBJOY, OI_KB_AUTO, OI_MOUSE_SPEED, OI_PAD_HELD };
 /* v1.71: a controller with a setup: its other buttons too */
-static const uint8_t osd_list_padown[] = { OI_PAD_INFO, OI_PAD_PORT, OI_PAD_FIRE, OI_PAD_FIRE2, OI_PAD_UP, OI_PAD_AUTO,
+static const uint8_t osd_list_padown[] = { OI_PAD_DEF, OI_PP_SET, OI_PP_SAVE, OI_PP_DEL, OI_PAD_INFO, OI_PAD_PORT, OI_PAD_FIRE, OI_PAD_FIRE2, OI_PAD_UP, OI_PAD_AUTO,
                                            OI_PAD_GREEN, OI_PAD_YELLOW, OI_PAD_REW, OI_PAD_FFW, OI_PAD_PLAY, OI_PAD_L2, OI_PAD_R2,
                                            OI_PAD_SEL, OI_PAD_HOME, OI_PAD_MENU, OI_PAD_RATE, OI_KBJOY, OI_KB_AUTO, OI_MOUSE_SPEED, OI_PAD_HELD };
 /* v1.68: the CD32 pad: laid out as that pad is, only to look at */
-static const uint8_t osd_list_pad32[] = { OI_PAD_INFO, OI_PAD_PORT, OI_PAD_RED, OI_PAD_BLUE, OI_PAD_GREEN, OI_PAD_YELLOW, OI_PAD_REW,
+static const uint8_t osd_list_pad32[] = { OI_PAD_DEF, OI_PP_SET, OI_PP_SAVE, OI_PP_DEL, OI_PAD_INFO, OI_PAD_PORT, OI_PAD_RED, OI_PAD_BLUE, OI_PAD_GREEN, OI_PAD_YELLOW, OI_PAD_REW,
                                           OI_PAD_FFW, OI_PAD_PLAY, OI_PAD_L2, OI_PAD_R2, OI_PAD_SEL, OI_PAD_HOME, OI_PAD_MENU, OI_KBJOY, OI_KB_AUTO, OI_PAD_RATE, OI_MOUSE_SPEED, OI_PAD_HELD };
 extern int bm_pad_fixed_get(int i);
 extern volatile int bm_pad_own;
@@ -2294,6 +2295,14 @@ static int osd_pad_fixed(int item)
     for (int i = 0; bm_pad_cd32 && i < 11; i++) if (it[i] == item) return i;
     return -1;
 }
+/* v1.76: controller setups under names of one's own (bm_padprof.h) */
+extern int bm_pp_count(void), bm_pp_current(void), bm_pp_changed(void), bm_pp_find(const char *), bm_pp_save(const char *), bm_pp_delete(void);
+extern const char *bm_pp_name(int i);
+extern void bm_pp_step(int dir), bm_pad_default(void);
+#define PN_MAX 20
+static char pn_name[PN_MAX + 1];    /* the name being typed (osd_direct 8) */
+static int pn_len, pn_err;
+static int pp_said, pp_code;        /* the row that has something to say, and what: 0 done, else the error */
 static int osd_learn;               /* OI_PAD_*: waiting for a pad button (the row) */
 static uint32_t osd_learn_prev;     /* buttons held when it began */   /* one machine: no model row */
 #include "bm_cfg.h"
@@ -2669,6 +2678,67 @@ static void wlan_backspace(void)
 }
 
 static void osd_menu_box(const struct osd_fb *f, int *left_w, int *px, int *py, int *pw, int *ph);
+/* v1.76: the name of a controller setup. It begins with the chosen one's, or
+   "Setup 1": who has only the controller takes that with fire. */
+static void pn_open(void)
+{
+    const char *s = bm_pp_name(bm_pp_current());
+    char t[8] = "Setup 1";
+    for (int i = 0; !*s && i < 9; i++) { t[6] = (char)('1' + i); if (bm_pp_find(t) < 0) break; }
+    if (!*s) s = t;
+    for (pn_len = 0; s[pn_len] && pn_len < PN_MAX; pn_len++) pn_name[pn_len] = s[pn_len];
+    pn_name[pn_len] = 0;
+    pn_err = 0;
+    osd_direct = 8;
+}
+static void pn_done(void)
+{
+    int rc = bm_pp_save(pn_name);
+    if (rc == -1 || rc == -2) { pn_err = rc; return; }      /* no name, or no place: stay */
+    pp_said = OI_PP_SAVE; pp_code = rc;
+    osd_direct = 0;
+}
+static void pn_type(int code, int shift)
+{
+    const char *c = wlan_char(code, shift, osd_ralt);
+    int l = osd_len(c);
+    if (!l || pn_len + l > PN_MAX) return;
+    for (int i = 0; i < l; i++) pn_name[pn_len++] = c[i];
+    pn_name[pn_len] = 0; pn_err = 0;
+}
+static void pn_backspace(void)
+{
+    while (pn_len > 0 && ((unsigned char)pn_name[pn_len - 1] & 0xC0) == 0x80) pn_len--;
+    if (pn_len > 0) pn_len--;
+    pn_name[pn_len] = 0; pn_err = 0;
+}
+static void pn_draw(const struct osd_fb *f)
+{
+    const uint32_t back = 0xFF0055AAu, white = 0xFFFFFFFFu, dim = 0xFFB0C8E8u, orange = 0xFFFF8800u;
+    const int cw = OSD_CW, ch = OSD_CH, rh = OSD_CH + 1, en = osd_en();
+    int lw, x, y, w, h;
+    osd_menu_box(f, &lw, &x, &y, &w, &h);
+    osd_fill(f, x - 2, y - 2, w + 4, h + 4, white);
+    osd_fill(f, x, y, w, h, back);
+    osd_text(f, x + cw, y + ch / 2 + 1, en ? "Save controller setup" : "Controller-Setup speichern", white);
+    int y_top = y + 2 * ch, y_bot = y + h - 2 * ch, ly = y_top + ch / 2;
+    osd_fill(f, x + cw, y_top - 3, w - 2 * cw, 1, orange);
+    osd_text(f, x + 2 * cw, ly, en ? "Name, for example Shooter or Racing:" : "Name, zum Beispiel Shooter oder Autorennen:", dim);
+    ly += rh + ch / 2;
+    char b[2 * PN_MAX + 4];
+    wlan_shown(b, pn_name, 2 * PN_MAX + 2);
+    int n = osd_len(b);
+    b[n] = '_'; b[n + 1] = 0;
+    osd_fill(f, x + 2 * cw, ly - 2, w - 4 * cw, ch + 4, white);
+    osd_text(f, x + 3 * cw, ly, b, back);
+    ly += 2 * rh;
+    const char *t = pn_err == -1 ? (en ? "Please type a name" : "Bitte einen Namen eingeben")
+                  : pn_err == -2 ? (en ? "All 8 places are taken - delete one first" : "Alle 8 Plaetze belegt - erst eins loeschen")
+                  : bm_pp_find(pn_name) >= 0 ? (en ? "There is one of this name: Enter replaces it" : "Gibt es schon: Enter ersetzt es") : 0;
+    if (t) osd_text(f, x + 2 * cw, ly, t, orange);
+    osd_fill(f, x + cw, y_bot - 3, w - 2 * cw, 1, dim);
+    osd_text(f, x + cw, y_bot + ch / 2, en ? "Enter save  Esc back" : "Enter speichern  Esc zurueck", dim);
+}
 static void wlan_draw(const struct osd_fb *f)
 {
     const uint32_t back = 0xFF0055AAu, white = 0xFFFFFFFFu, dim = 0xFFB0C8E8u, orange = 0xFFFF8800u;
@@ -3000,6 +3070,23 @@ static void osd_value_text(int item, char *buf)
     case OI_FLSOUND: { char *p = osd_num(buf, bm_osd_floppyvol()); *p++ = '%'; *p = 0; return; }
     case OI_MOUSE_SPEED: { char *p = osd_num(buf, bm_osd_mouse_pct()); *p++ = '%'; *p = 0; return; }
     case OI_CPUSPEED: s = bm_osd_cpuspeed_name(osd_en()); break;
+    case OI_PAD_DEF: s = pp_said == item ? (osd_en() ? "Done" : "Erledigt") : "Enter"; break;
+    case OI_PP_SET: {        /* v1.76: "Shooter", "Shooter (changed)" */
+        if (!bm_pp_count()) { s = osd_en() ? "none saved" : "keins gespeichert"; break; }
+        if (bm_pp_current() < 0) { s = osd_en() ? "none" : "keins"; break; }
+        wlan_shown(buf, bm_pp_name(bm_pp_current()), 24);
+        if (bm_pp_changed()) { char *p = buf + osd_len(buf); const char *t = osd_en() ? " (changed)" : " (anders)"; while (*t) *p++ = *t++; *p = 0; }
+        return;
+    }
+    case OI_PP_SAVE: case OI_PP_DEL: {
+        if (pp_said == item) {
+            if (!pp_code) { s = item == OI_PP_SAVE ? (osd_en() ? "Saved" : "Gespeichert") : (osd_en() ? "Deleted" : "Geloescht"); break; }
+            char *p = buf; const char *t = osd_en() ? "Not on the card " : "Nicht auf Karte "; while (*t) *p++ = *t++;
+            p = osd_num(p, -pp_code); *p = 0; return;
+        }
+        s = item == OI_PP_SAVE ? "Enter" : bm_pp_current() < 0 ? "-" : osd_confirm == OI_PP_DEL ? (osd_en() ? "Enter = yes" : "Enter = ja") : "Enter";
+        break;
+    }
     case OI_FOLLOW: {    /* v1.75: "On (+0.16%)" - how much faster the Amiga runs */
         if (!bm_follow_on) { s = osd_en() ? "Off" : "Aus"; break; }
         int32_t c = (int32_t)(((int64_t)bm_follow_e * 10000 + (bm_follow_e < 0 ? -354690 : 354690)) / FO_E_HZ);
@@ -3377,6 +3464,8 @@ static void osd_change(int item, int dir)
     case OI_FLSOUND: bm_osd_floppyvol_step(dir); return;
     case OI_MOUSE_SPEED: bm_osd_mouse_step(dir); return;
     case OI_CPUSPEED: bm_osd_cpuspeed_step(dir); return;
+    case OI_PP_SET: bm_pp_step(dir); return;
+    case OI_PAD_DEF: case OI_PP_SAVE: case OI_PP_DEL: return;              /* Enter only */
     case OI_FOLLOW: bm_follow_on = !bm_follow_on; return;                /* v1.75: right away */
     case OI_CHIPSPEED: { unsigned fast = bm_chip_toggle();
         kprintf("[BM-CFG] Chip RAM speed: %s\n", fast ? "fast" : "real (7 MHz)"); return; }
@@ -3515,6 +3604,7 @@ static void osd_show(int level, int cat, int row)
     osd_row = row >= 0 && row < osd_list_n ? row : 0;
     osd_confirm = 0;
     osd_act_result = 0;
+    pp_said = 0;
     osd_reset_confirm = 0;
     osd_adf_result = 0;
 }
@@ -3718,6 +3808,7 @@ static void osd_back(void)
     if (osd_direct == 4) { osd_direct = 0; return; }
     if (osd_direct == 6) { osd_direct = 0; return; }
     if (osd_direct == 7) { osd_direct = 6; return; }
+    if (osd_direct == 8) { osd_direct = 0; return; }
     if (osd_learn) { osd_learn = 0; return; }
     if (osd_pick >= 0) { osd_pick = -1; return; }
     if (osd_direct == 1) { osd_set_open(0); return; }
@@ -3739,6 +3830,7 @@ static void osd_enter(void)
     if (osd_direct == 4) { osd_direct = 0; return; }
     if (osd_direct == 6) { wlan_pick(); return; }
     if (osd_direct == 7) { wlan_connect(); return; }
+    if (osd_direct == 8) { pn_done(); return; }
     if (osd_direct == 1) { flp_enter(); return; }
     if (osd_pick >= 0) {                           /* take it, stay in the menu */
         pick_take(osd_pick_row);
@@ -3772,6 +3864,16 @@ static void osd_enter(void)
         else ps_next();
         return;
     }
+    if (it == OI_PAD_DEF) { bm_pad_default(); pp_said = it; pp_code = 0; return; }
+    if (it == OI_PP_SET) { bm_pp_step(0); return; }
+    if (it == OI_PP_SAVE) { pn_open(); return; }
+    if (it == OI_PP_DEL) {
+        if (bm_pp_current() < 0) return;
+        if (osd_confirm != it) { osd_confirm = it; pp_said = 0; return; }
+        osd_confirm = 0;
+        pp_code = bm_pp_delete(); pp_said = it;
+        return;
+    }
     if (osd_pad_grey(it) || it == OI_PS_DEV) return;
     if (it == OI_PS_ALL) { ps_begin(OI_PS_UP, 1); return; }
     if (it == OI_PS_RESET) { if (bm_padset_has()) bm_padset_put(bm_ps_key, 0); return; }
@@ -3794,7 +3896,7 @@ static void osd_enter(void)
 static void osd_move(int d)
 {
     if (osd_learn && ps_is_button(osd_learn)) return;         /* v1.70: first finish it */
-    if (osd_direct == 3 || osd_direct == 4 || osd_direct == 7) return;
+    if (osd_direct == 3 || osd_direct == 4 || osd_direct == 7 || osd_direct == 8) return;
     if (osd_direct == 6) { int n = bm_wlan_count() + 1; wl_row = (wl_row + n + d) % n; return; }
     if (osd_pick >= 0) {
         int n = pick_n();
@@ -3807,7 +3909,7 @@ static void osd_move(int d)
         if (flp_msg != -20) flp_msg = 0;
         return;
     }
-    osd_reset_confirm = 0; osd_adf_result = 0; osd_confirm = 0;
+    osd_reset_confirm = 0; osd_adf_result = 0; osd_confirm = 0; pp_said = 0;
     if (osd_act_result >= 1) osd_act_result = 0;
     osd_bt_refresh();
     osd_row = (osd_row + osd_list_n + d) % osd_list_n;
@@ -3819,7 +3921,7 @@ static void osd_lr(int d)
     if (osd_learn && ps_is_button(osd_learn)) return;
     if (osd_direct == 3) { welcome_sel = d > 0; return; }
     if (osd_direct == 4) { help_page = (help_page + 3 + d) % 3; return; }
-    if (osd_direct == 6 || osd_direct == 7) return;
+    if (osd_direct >= 6 && osd_direct <= 8) return;
     if (osd_pick >= 0) return;
     if (osd_direct == 1) {
         int was_dh = flp_is_dh();
@@ -3942,6 +4044,17 @@ int aga_osd_key(int code, int up)
         return 0;
     }
     if (!up && osd_open) osd_keys_seen++;
+    if (osd_direct == 8) {                       /* v1.76: the name of a controller setup */
+        if (up) return 1;
+        switch (code) {
+        case 0x44: case 0x43: pn_done(); return 1;
+        case 0x45: osd_direct = 0; return 1;                  /* Esc */
+        case 0x41: pn_backspace(); return 1;
+        case 0x7e: case 0x7f: osd_set_open(0); return 1;
+        case 0x42: case 0x4c: case 0x4d: case 0x4e: case 0x4f: return 1;
+        default: pn_type(code, lshift || rshift); return 1;
+        }
+    }
     if (osd_direct == 7) {                       /* v1.28: the WLAN password */
         if (up) return 1;
         switch (code) {
@@ -4784,6 +4897,7 @@ static void osd_draw(const struct osd_fb *f)
     if (osd_direct == 3 || osd_direct == 4) { welcome_draw(f); return; }
     if (osd_direct == 5) { off_draw(f); return; }
     if (osd_direct == 6 || osd_direct == 7) { wlan_draw(f); return; }
+    if (osd_direct == 8) { pn_draw(f); return; }
     if (osd_pick >= 0) { pick_draw(f); return; }
     const uint32_t back = 0xFF0055AAu, white = 0xFFFFFFFFu, dim = 0xFFB0C8E8u,
                    orange = 0xFFFF8800u, sel_fg = 0xFF0055AAu;
@@ -4886,7 +5000,7 @@ static void osd_draw(const struct osd_fb *f)
             if (v[0]) {
                 /* v1.10: values the menu only shows (temperature, clock, CPU,
                    Fast RAM, ...) greyed and without the < > */
-                int ro = it == OI_CPU || it == OI_FASTRAM || it == OI_EMURAM || it == OI_HDINFO || it == OI_KBINFO ||
+                int ro = it == OI_PAD_DEF || it == OI_PP_SAVE || it == OI_PP_DEL || (it == OI_PP_SET && !bm_pp_count()) || it == OI_CPU || it == OI_FASTRAM || it == OI_EMURAM || it == OI_HDINFO || it == OI_KBINFO ||
                          it == OI_KBTIME || it == OI_PAD_INFO || it == OI_PAD_HELD || it == OI_PI_TEMP || it == OI_PS_DEV || it == OI_PS_ALL || it == OI_PS_RESET ||
                          it == OI_PI_MHZ || it == OI_BT_STATE || it == OI_WLAN_NET || it == OI_WLAN_STATE || it == OI_WLAN_ADDR ||
                          it == OI_WLAN_SMB || it == OI_WLAN_SMBPW || osd_pad_grey(it) ||
@@ -4979,48 +5093,44 @@ static uint32_t osd_pl_x, osd_pl_y, osd_pl_w, osd_pl_h, osd_pl_pitch, osd_pl_has
 /* v0.92: the Pi 4 draws the menu into the Amiga picture - over an RTG screen
    there is none, so there it gets its own plane too (rtg_present) */
 static int rtg_osd_vc6;
+static int osd_over_rtg;                   /* v1.76: osd_plane_update for rtg_present */
 static int osd_plane_ok(void) { return (hvs_gen == 4 || rtg_osd_vc6) && !win_mode && disp_w && dst_w && crop_w && crop_h; }
 
 static void osd_plane_update(void)
 {
     if (!osd_plane_ok() || (!osd_open && !toast_on())) { osd_pl_on = 0; return; }
-    struct osd_meas m = { 1 << 30, 1 << 30, -(1 << 30), -(1 << 30), 2166136261u };
+    struct osd_meas m;
     struct osd_fb f = { 0 };
     osd_fb_view(&f);
     f.m = &m;
-    osd_paint(&f);
-    if (m.x1 <= m.x0 || m.y1 <= m.y0) { osd_pl_on = 0; return; }
-    int lw = m.x1 - m.x0, lh = m.y1 - m.y0;
+    /* v1.76: over a Picasso96 screen (osd_over_rtg) there is no Amiga picture
+       to stay inside: the whole display is the room, and the menu pixel is a
+       PAL one whatever standard the Amiga is in. And where the full menu has no
+       size of the right shape, a lower one is tried - it scrolls then (v1.71).
+       A 5:4 monitor on a 720p signal with an NTSC game screen of 800 x 600
+       (Dell P190S, 2026-12-27): 2:3 was 24 lines too high for the Amiga's
+       picture, so it became 1:2 - letters half as wide as they should be. */
+    const int rx0 = osd_over_rtg ? 0 : (int)dst_x, ry0 = osd_over_rtg ? 0 : (int)dst_y;
+    const int rw = osd_over_rtg ? (int)disp_w : (int)dst_w, rh = osd_over_rtg ? (int)disp_h : (int)dst_h;
     /* inside the Amiga picture (a 4:3 monitor may not show the display's
        sides), and never larger than the display */
-    int aw = (int)(dst_w < disp_w ? dst_w : disp_w), ah = (int)(dst_h < disp_h ? dst_h : disp_h);
-    /* v1.14: whole display pixels per menu pixel, sx:sy chosen as a pair
-       for the menu's own shape (v1.20: a PAL screen's, see below). Rounding each axis
-       alone gave 1:3 at 720p (picture 1.33 x 2.52) - a narrow, tall box.
-       Among the pairs that fit: within 12 % of the right shape, the one
-       nearest the picture's own size; else the best shape there is. */
-    int sx = 1, sy = 1;
-    {
-        uint64_t best_t = ~0ull, best_s = ~0ull;
-        for (int ty = 1; ty <= 8; ty++)
-            for (int tx = 1; tx <= 8; tx++) {
-                if (lw * tx > aw && tx > 1) continue;
-                if (lh * ty > ah && ty > 1) continue;
-                uint32_t pt = ((uint32_t)(lw * tx) + 3u) & ~3u;
-                if ((uint64_t)pt * (uint32_t)(lh * ty) * 4u > OSD_BUF_BYTES) continue;
-                /* v1.20: the shape a menu pixel has on the screen itself - a
-                   PAL hires pixel, 0.52 as wide as high (fit()'s 520) - not
-                   the Amiga picture's, which Fill, 16:9 or a size setting
-                   stretch. A display whose pixels are not square (EDID cm,
-                   phys_w/phys_h as in fit()) counts. */
-                uint64_t pw = phys_w && phys_h ? (uint64_t)phys_w * disp_h : 1, ph = phys_w && phys_h ? (uint64_t)phys_h * disp_w : 1;
-                uint64_t a = (uint64_t)tx * pw * 1000, b = (uint64_t)ty * ph * (frame_ntsc ? 430 : 520);
-                uint64_t err = a > b ? a * 1000 / b : b * 1000 / a;          /* shape, 1000 = exact */
-                uint64_t c = (uint64_t)tx * crop_w, d = dst_w;
-                uint64_t dev = c > d ? c * 1000 / d : d * 1000 / c;          /* size vs the picture */
-                uint64_t tier = err <= 1120 ? 0 : 1, score = tier ? err : dev;
-                if (tier < best_t || (tier == best_t && score < best_s)) { best_t = tier; best_s = score; sx = tx; sy = ty; }
-            }
+    const int aw = rw < (int)disp_w ? rw : (int)disp_w, ah = rh < (int)disp_h ? rh : (int)disp_h;
+    const int full = f.h;
+    int sx = 1, sy = 1, lw = 0, lh = 0;
+    const int hs_try[4] = { full, 227, 200, full };      /* no height gives the right shape: the full menu again */
+    for (int k = 0; k < 4; k++) {
+        if (k && (!osd_over_rtg || hs_try[k] > full || (k < 3 && hs_try[k] == full))) continue;
+        f.h = hs_try[k];
+        m = (struct osd_meas){ 1 << 30, 1 << 30, -(1 << 30), -(1 << 30), 2166136261u };
+        osd_paint(&f);
+        if (m.x1 <= m.x0 || m.y1 <= m.y0) { osd_pl_on = 0; return; }
+        lw = m.x1 - m.x0; lh = m.y1 - m.y0;
+        /* v1.14, v1.20: whole display pixels per menu pixel, for the shape a
+           PAL hires pixel has on the glass, 0.52 as wide as high (fit()'s 520) -
+           not the Amiga picture's, which Fill, 16:9 or a size setting stretch */
+        struct osd_fit o = { lw, lh, aw, ah, disp_w, disp_h, phys_w, phys_h,
+                             frame_ntsc && !osd_over_rtg ? 430 : 520, crop_w, dst_w, OSD_BUF_BYTES };
+        if (!osd_fit_pick(&o, &sx, &sy)) break;
     }
     {
         uint32_t pt = ((uint32_t)(lw * sx) + 3u) & ~3u;
@@ -5028,10 +5138,10 @@ static void osd_plane_update(void)
     }
     uint32_t bw = (uint32_t)(lw * sx), bh = (uint32_t)(lh * sy), pitch = (bw + 3u) & ~3u;
     /* centred where the frame's own pixels would put it */
-    int cx = (int)dst_x + (int)((int64_t)((m.x0 + m.x1) / 2 - (int)crop_x) * (int)dst_w / (int)crop_w);
-    int cy = (int)dst_y + (int)((int64_t)((m.y0 + m.y1) / 2 - (int)crop_y) * (int)dst_h / (int)crop_h);
+    int cx = rx0 + (int)((int64_t)((m.x0 + m.x1) / 2 - f.x0) * rw / f.w);
+    int cy = ry0 + (int)((int64_t)((m.y0 + m.y1) / 2 - f.y0) * rh / f.h);
     int px = cx - (int)bw / 2, py = cy - (int)bh / 2;
-    int x0 = (int)dst_x, y0 = (int)dst_y, x1 = x0 + aw, y1 = y0 + ah;
+    int x0 = rx0, y0 = ry0, x1 = x0 + aw, y1 = y0 + ah;
     if (px + (int)bw > x1) px = x1 - (int)bw;
     if (py + (int)bh > y1) py = y1 - (int)bh;
     if (px < x0) px = x0;
@@ -6035,7 +6145,9 @@ static int rtg_present(void)
     if (live != LIST_A && live != LIST_B) saved_list = live;
     /* the last list asked for not latched yet: keep it a frame longer */
     if (!(cur_list && live == cur_list && reg_rd(REG_DISPLACT1) != cur_list)) {
+        osd_over_rtg = 1;
         osd_plane_update();
+        osd_over_rtg = 0;
         uint32_t block = (cur_list == LIST_A) ? LIST_B : LIST_A;
         rtg_build(block, addr, w, h, bpr, ctlf);
         reg_wr(REG_DISPLIST1, block);

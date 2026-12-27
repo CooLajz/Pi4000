@@ -270,6 +270,14 @@ Start as green, yellow, the shoulders and Play/Pause at the joystick port, for
 programs that know such a pad; L2, R2, Select and Home as the Amiga's raw keys
 $5A, $5B, $5C and $5D. What you change there stays. The setup belongs to the controller type; up to four are kept.
 
+**A setup for each kind of game (v1.76):** set the buttons in **F11 →
+Controller**, choose **Save setup as** and type a name, for example "Shooter" or
+"Racing" (the keyboard is needed for that; with a controller alone, fire takes
+the name offered). **My setup** changes between the saved ones with left and
+right. Up to eight; the same name again replaces one, **Delete my setup** removes
+it. **Set to default** at the top puts everything back as on the first day. What
+"Assign all" learned and the menu button stay in all of them.
+
 The three devices tested on a Pi 400 were a Microsoft receiver with an
 Xbox 360 wireless controller, an Arduino adapter using wired Xbox 360
 input and an Arduino HID joystick (`2341:8036`). Each was tested separately.

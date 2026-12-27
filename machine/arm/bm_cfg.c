@@ -89,7 +89,7 @@ volatile int bm_pad_fire = 1, bm_pad_fire2 = 2, bm_pad_up, bm_pad_auto, bm_pad_r
    that pad and none of these count. Off, these do: fire, fire 2, jump and
    autofire above, and for a controller with a setup the others here too, so
    that every one of its buttons reaches the Amiga (bm_pad_map) */
-static void pm_load(void), pm_save(void);           /* the controllers' setups */
+static void pm_load(void), pm_save(void), pp_load(void), pp_to_ini(void);           /* the controllers' setups */
 volatile int bm_pad_cd32, bm_pad_green = 3, bm_pad_yellow = 4, bm_pad_rew = 5, bm_pad_ffw = 6, bm_pad_play = 8;
 volatile int bm_pad_l2 = 12, bm_pad_r2 = 13;       /* v1.70: Amiga keys $5A and $5B, with the CD32 pad on */
 volatile int bm_pad_sel, bm_pad_home;              /* v1.71: $5C and $5D, set by the controller setup (bm_padmap.h) */
@@ -159,6 +159,7 @@ static int    sd_ok;
 static int    sd_err;           /* why not: bm_sd_init code, or -100 - mount code */
 static char  *ini_text;
 static uint32_t ini_len;
+#define INI_CAP 8192
 static char   boot_rom_desc[48];
 
 /* ---- small string helpers --------------------------------------------- */
@@ -857,9 +858,9 @@ static void card_load(void)
     uint32_t n = 0;
     uint8_t *ini = load_file("amiga/dat/bm-amiga.ini", &n);
     if (ini) {
-        ini_text = bm_alloc(4096);
+        ini_text = bm_alloc(INI_CAP);
         if (ini_text) {
-            if (n > 3000) n = 3000;
+            if (n > INI_CAP - 1000) n = INI_CAP - 1000;   /* v1.76: was 3000 - the controller setups need room */
             memcpy(ini_text, ini, n);
             ini_text[n] = 0;
             ini_len = n;
@@ -890,6 +891,7 @@ static void card_load(void)
             }
             if (bm_pad_rate > 2) bm_pad_rate = 1;
             pm_load();
+            pp_load();
         }
         kv_get(ini_text, "rctrl", c, sizeof c);
         bm_rctrl_ramiga = ieq(c, "amiga");
@@ -1981,10 +1983,38 @@ static void pm_save(void)
         k[6] = (char)('1' + i);
         if (!padmaps[i].key && !kv_has(ini_text, k)) continue;
         pm_text(&padmaps[i], c);
-        kv_set(ini_text, &ini_len, 4096, k, c);
+        kv_set(ini_text, &ini_len, INI_CAP, k, c);
     }
-    if (pm_named || kv_has(ini_text, "pad_names")) kv_set(ini_text, &ini_len, 4096, "pad_names", pm_named ? "2" : "off");
+    if (pm_named || kv_has(ini_text, "pad_names")) kv_set(ini_text, &ini_len, INI_CAP, "pad_names", pm_named ? "2" : "off");
 }
+
+/* the controller's part of bm-amiga.ini */
+static void pads_to_ini(void)
+{
+    char b[16];
+    static const char *const k[15] = { "pad_fire", "pad_fire2", "pad_up", "pad_auto", "pad_rate", "pad_menu",
+                                       "pad_green", "pad_yellow", "pad_rew", "pad_ffw", "pad_play", "pad_l2", "pad_r2", "pad_select", "pad_home" };
+    volatile int *v[15] = { &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_rate, &bm_pad_menu,
+                            &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play, &bm_pad_l2, &bm_pad_r2, &bm_pad_sel, &bm_pad_home };
+    kv_set(ini_text, &ini_len, INI_CAP, "pad_cd32", bm_pad_cd32 ? "on" : "off");
+    for (int i = 0; i < 15; i++) { itoa_s(b, *v[i]); kv_set(ini_text, &ini_len, INI_CAP, k[i], b); }
+    pm_save();
+    kv_set(ini_text, &ini_len, INI_CAP, "pad_port", bm_pad_port1 ? "port1" : "port2");
+    pp_to_ini();
+}
+/* v1.76: that part alone, on the card at once: what else was changed in the
+   menu and not saved stays unsaved */
+static int pads_store(void)
+{
+    if (!bm_osd_sd_ok()) return -3;
+    if (!ini_text) return -3;
+    pads_to_ini();
+    bm_fat_invalidate();
+    bm_file_t f;
+    if (bm_fat_find("amiga/dat/bm-amiga.ini", &f)) return -4;
+    return bm_fat_rewrite(&f, ini_text, ini_len) ? -5 : 0;
+}
+#include "bm_padprof.h"
 
 /* raw as bm_pad_setup() gives it: 28 buttons, above them what is known about the controller */
 uint32_t bm_pad_map(uint32_t raw, int first, int *up, int *autof)
@@ -2272,7 +2302,7 @@ void bm_off_service(void)
 int bm_osd_welcome_done(void)
 {
     if (!sd_ok || !ini_text) return -1;
-    kv_set(ini_text, &ini_len, 4096, "willkommen", "aus");
+    kv_set(ini_text, &ini_len, INI_CAP, "willkommen", "aus");
     bm_fat_invalidate();
     bm_file_t f;
     if (bm_fat_find("amiga/dat/bm-amiga.ini", &f)) return -2;
@@ -2310,41 +2340,34 @@ int bm_osd_save_restart(const int disp[BMD_N])
             kv_set(c->text, &c->len, CFG_CAP, disp_keys[i], b);
         }
     if (!ini_text) {
-        ini_text = bm_alloc(4096);
+        ini_text = bm_alloc(INI_CAP);
         if (!ini_text) return -2;
         ini_len = 0;
     }
-    kv_set(ini_text, &ini_len, 4096, "lang", lang_en ? "en" : "de");
-    kv_set(ini_text, &ini_len, 4096, "pause", pause_on ? "on" : "off");
-    {   char b[16]; itoa_s(b, cdmusic_vol); kv_set(ini_text, &ini_len, 4096, "cdmusic", b); }
-    {   char b[16]; itoa_s(b, floppy_vol); kv_set(ini_text, &ini_len, 4096, "floppysound", b); }
-    {   char b[16]; itoa_s(b, pseudo_pct); kv_set(ini_text, &ini_len, 4096, "pseudostereo", b);
-        itoa_s(b, pseudo_ms); kv_set(ini_text, &ini_len, 4096, "stereodelay", b); }
-    kv_set(ini_text, &ini_len, 4096, "turbo", floppy_turbo ? "on" : "off");
-    kv_set(ini_text, &ini_len, 4096, "cpu", cpu_speeds[bm_cpu_speed_get(NULL)].key);
-    { extern volatile int bm_follow_on; kv_set(ini_text, &ini_len, 4096, "smoothscroll", bm_follow_on ? "on" : "off"); }
-    kv_set(ini_text, &ini_len, 4096, "chipspeed", (bm_chip_read() & CHIP_FAST) ? "fast" : "real");
-    {   char b[16]; b[0] = (char)('0' + stereo_i); b[1] = 0; kv_set(ini_text, &ini_len, 4096, "stereo", b);
-        itoa_s(b, bm_mouse_pct); kv_set(ini_text, &ini_len, 4096, "maus", b);
-        kv_set(ini_text, &ini_len, 4096, "filter", afilter == 1 ? "a500" : afilter == 2 ? "a1200" : "off"); }
-    {   char b[16];
-        static const char *const k[15] = { "pad_fire", "pad_fire2", "pad_up", "pad_auto", "pad_rate", "pad_menu",
-                                           "pad_green", "pad_yellow", "pad_rew", "pad_ffw", "pad_play", "pad_l2", "pad_r2", "pad_select", "pad_home" };
-        volatile int *v[15] = { &bm_pad_fire, &bm_pad_fire2, &bm_pad_up, &bm_pad_auto, &bm_pad_rate, &bm_pad_menu,
-                                &bm_pad_green, &bm_pad_yellow, &bm_pad_rew, &bm_pad_ffw, &bm_pad_play, &bm_pad_l2, &bm_pad_r2, &bm_pad_sel, &bm_pad_home };
-        kv_set(ini_text, &ini_len, 4096, "pad_cd32", bm_pad_cd32 ? "on" : "off");
-        for (int i = 0; i < 15; i++) { itoa_s(b, *v[i]); kv_set(ini_text, &ini_len, 4096, k[i], b); }
-        pm_save();
-        kv_set(ini_text, &ini_len, 4096, "pad_port", bm_pad_port1 ? "port1" : "port2");
-        kv_set(ini_text, &ini_len, 4096, "kb_auto", bm_kb_auto ? "on" : "off");
-        kv_set(ini_text, &ini_len, 4096, "rctrl", bm_rctrl_ramiga ? "amiga" : "ctrl");
-        { extern volatile int bm_anet_lan; kv_set(ini_text, &ini_len, 4096, "amiganet", bm_anet_lan ? "lan" : "nat"); }
-        { extern volatile int bm_cd_auto; kv_set(ini_text, &ini_len, 4096, "cd0auto", bm_cd_auto ? "on" : "off"); }
-        { extern volatile int bm_usb_auto; kv_set(ini_text, &ini_len, 4096, "usbauto", bm_usb_auto ? "on" : "off"); }
+    kv_set(ini_text, &ini_len, INI_CAP, "lang", lang_en ? "en" : "de");
+    kv_set(ini_text, &ini_len, INI_CAP, "pause", pause_on ? "on" : "off");
+    {   char b[16]; itoa_s(b, cdmusic_vol); kv_set(ini_text, &ini_len, INI_CAP, "cdmusic", b); }
+    {   char b[16]; itoa_s(b, floppy_vol); kv_set(ini_text, &ini_len, INI_CAP, "floppysound", b); }
+    {   char b[16]; itoa_s(b, pseudo_pct); kv_set(ini_text, &ini_len, INI_CAP, "pseudostereo", b);
+        itoa_s(b, pseudo_ms); kv_set(ini_text, &ini_len, INI_CAP, "stereodelay", b); }
+    kv_set(ini_text, &ini_len, INI_CAP, "turbo", floppy_turbo ? "on" : "off");
+    kv_set(ini_text, &ini_len, INI_CAP, "cpu", cpu_speeds[bm_cpu_speed_get(NULL)].key);
+    { extern volatile int bm_follow_on; kv_set(ini_text, &ini_len, INI_CAP, "smoothscroll", bm_follow_on ? "on" : "off"); }
+    kv_set(ini_text, &ini_len, INI_CAP, "chipspeed", (bm_chip_read() & CHIP_FAST) ? "fast" : "real");
+    {   char b[16]; b[0] = (char)('0' + stereo_i); b[1] = 0; kv_set(ini_text, &ini_len, INI_CAP, "stereo", b);
+        itoa_s(b, bm_mouse_pct); kv_set(ini_text, &ini_len, INI_CAP, "maus", b);
+        kv_set(ini_text, &ini_len, INI_CAP, "filter", afilter == 1 ? "a500" : afilter == 2 ? "a1200" : "off"); }
+    pads_to_ini();
+    {
+        kv_set(ini_text, &ini_len, INI_CAP, "kb_auto", bm_kb_auto ? "on" : "off");
+        kv_set(ini_text, &ini_len, INI_CAP, "rctrl", bm_rctrl_ramiga ? "amiga" : "ctrl");
+        { extern volatile int bm_anet_lan; kv_set(ini_text, &ini_len, INI_CAP, "amiganet", bm_anet_lan ? "lan" : "nat"); }
+        { extern volatile int bm_cd_auto; kv_set(ini_text, &ini_len, INI_CAP, "cd0auto", bm_cd_auto ? "on" : "off"); }
+        { extern volatile int bm_usb_auto; kv_set(ini_text, &ini_len, INI_CAP, "usbauto", bm_usb_auto ? "on" : "off"); }
     }
     {   char t[4] = { (char)('0' + pi_clock_pct / 100), (char)('0' + pi_clock_pct / 10 % 10), (char)('0' + pi_clock_pct % 10), 0 };
-        kv_set(ini_text, &ini_len, 4096, "takt", pi_clock_pct == 100 ? "100" : t + 1); }
-    kv_set(ini_text, &ini_len, 4096, "audio", audio_usb ? "usb" : audio_jack ? "jack" : "hdmi");
+        kv_set(ini_text, &ini_len, INI_CAP, "takt", pi_clock_pct == 100 ? "100" : t + 1); }
+    kv_set(ini_text, &ini_len, INI_CAP, "audio", audio_usb ? "usb" : audio_jack ? "jack" : "hdmi");
     {
         static const char *const jp[4] = { "none", "kbd2", "kbd1", "kbd3" };
         kv_set(c->text, &c->len, CFG_CAP, "joyport1", jp[bm_kbjoy_layout & 3]);
