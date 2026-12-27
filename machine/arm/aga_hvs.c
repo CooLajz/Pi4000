@@ -1048,7 +1048,7 @@ static struct crop_auto autow = { -1, 0, 0, 0, 0, 0, 0, 0, 0 };
    (aga_video_auto_window), where Auto's window is applied too. */
 static volatile int osd_open;
 static int menu_crop;
-static int osd_plane_ok(void);              /* the menu in a plane of its own (Pi 3): never cut */
+static int osd_plane_ok(void);              /* the menu in a plane of its own: never cut */
 static void apply_crop(void)
 {
     int menu = menu_crop && zoom_mode >= 2 && !crop_on && !faithful;
@@ -1578,7 +1578,7 @@ static void build_list(uint32_t block, uintptr_t frame_phys)
     dl_wr(block, bl_ctl);
     if (scan_ready()) o = scan_plane(o);
     if (grille_ready()) o = mask_plane(o);
-    if (hvs_gen == 4 && osd_pl_on) o = osd_plane(o);      /* the menu, on top of everything */
+    if (osd_pl_on) o = osd_plane(o);      /* the menu, on top of everything */
     dl_wr(o++, LIST_END);
     hvs_rebuilds++;
 }
@@ -1826,7 +1826,7 @@ static void show_frame_nl(uintptr_t frame_phys, int compose_hud)
            59-60 frames and clean). With the menu or a message on screen it
            still waits: they are composed into the shown page here (v1.26).
            The Monitor digits are not drawn on a woven picture. */
-        if (active == block && hvs_gen != 4 && frame_woven && menu_on_screen() && wait_latched(cur_list, 25000)) active = reg_rd(REG_DISPLACT1);
+        if (active == block && hvs_gen != 4 && frame_woven && menu_on_screen() && !osd_plane_ok() && wait_latched(cur_list, 25000)) active = reg_rd(REG_DISPLACT1);
         if (active == block && (hvs_gen == 4 || drop_run < 2)) { drop_run++; flip_drops++; show_dropped = 1; return; }
         drop_run = 0;
 
@@ -1835,7 +1835,7 @@ static void show_frame_nl(uintptr_t frame_phys, int compose_hud)
            here, at the END of frame production, before the alternate list
            can make the page visible on the next refresh. */
         if (compose_hud) hud_compose(frame_phys);
-        if (hvs_gen == 4) osd_plane_update();
+        osd_plane_update();
 
         if (win_mode && list_len(saved_list) > 0)
             build_windowed_list(block, saved_list, frame_phys, win_x, win_y, win_w, win_h);
@@ -1862,7 +1862,7 @@ static void show_frame_nl(uintptr_t frame_phys, int compose_hud)
        is still scanning; wait for it to move to the current one first */
     if (AGA_PI3_BUILD && cur_list && reg_rd(REG_DISPLACT1) == block) wait_latched(cur_list, 25000);
     if (compose_hud) hud_compose(frame_phys);
-    if (hvs_gen == 4) osd_plane_update();
+    osd_plane_update();
     if (win_mode && list_len(saved_list) > 0)
         build_windowed_list(block, saved_list, frame_phys, win_x, win_y, win_w, win_h);
     else
@@ -5043,77 +5043,48 @@ static void osd_fb_view(struct osd_fb *f)
     if (f->w <= 0 || f->h <= 0) { f->x0 = f->y0 = 0; f->w = AGA_OUT_W; f->h = AGA_OUT_H; }
 }
 
-/* ---- the menu as its own HVS plane (Pi 3 / VC4) ----------------------------
+/* ---- the menu as its own HVS plane (Pi 3 / VC4, since v1.76 every Pi) ----------------------------
    Drawing the menu into the Amiga's frames flickered and tore: the chipset
    core keeps writing its pages while one of them is on HDMI, and a dropped
    present leaves a page up that the core then draws over. So the menu gets
    its own picture, double buffered, laid over the Amiga's by the HVS
-   unscaled (whole display pixels per menu pixel). It is redrawn only when
+   unscaled (v1.76: enlarged here, bm_osd_fit.h). It is redrawn only when
    it changes, into the buffer the HVS is not reading. */
 #define OSD_BUF_OFF    0x400000u
 #define OSD_BUF_BYTES  0x300000u
 _Static_assert(OSD_BUF_OFF + 2u * OSD_BUF_BYTES <= AGA_HDMI_AUDIO_OFF, "the menu buffers would reach the HDMI sound ring");
 static int osd_pl_on, osd_pl_buf;
+static uint32_t osd_scratch[AGA_OUT_W * 2 * AGA_OUT_H];
 static uint32_t osd_draw_us;               /* the last menu redraw (HUD: D) */
 static inline uint64_t cntfrq_el0(void) { uint64_t f; __asm__ volatile("mrs %0, CNTFRQ_EL0" : "=r"(f)); return f; }
 static uint32_t osd_pl_x, osd_pl_y, osd_pl_w, osd_pl_h, osd_pl_pitch, osd_pl_hash;
 
-/* v0.92: the Pi 4 draws the menu into the Amiga picture - over an RTG screen
-   there is none, so there it gets its own plane too (rtg_present) */
-static int rtg_osd_vc6;
-static int osd_over_rtg;                   /* v1.76: osd_plane_update for rtg_present */
-static int osd_plane_ok(void) { return (hvs_gen == 4 || rtg_osd_vc6) && !win_mode && disp_w && dst_w && crop_w && crop_h; }
+/* v1.76: on every Pi, over every picture. Up to v1.75 a Pi 4 painted the menu
+   into the Amiga's own picture (v0.92: not over an RTG screen) - as large as
+   that was drawn, so nearly the whole screen with 256 lines, and small with 286. */
+static int osd_plane_ok(void) { return !win_mode && disp_w && disp_h && dst_w && crop_w && crop_h; }
 
 static void osd_plane_update(void)
 {
     if (!osd_plane_ok() || (!osd_open && !toast_on())) { osd_pl_on = 0; return; }
-    struct osd_meas m;
+    struct osd_meas m = { 1 << 30, 1 << 30, -(1 << 30), -(1 << 30), 2166136261u };
     struct osd_fb f = { 0 };
-    osd_fb_view(&f);
+    f.w = OSD_VIEW_W; f.h = OSD_VIEW_H;
     f.m = &m;
-    /* v1.76: over a Picasso96 screen (osd_over_rtg) there is no Amiga picture
-       to stay inside: the whole display is the room, and the menu pixel is a
-       PAL one whatever standard the Amiga is in. And where the full menu has no
-       size of the right shape, a lower one is tried - it scrolls then (v1.71).
-       A 5:4 monitor on a 720p signal with an NTSC game screen of 800 x 600
-       (Dell P190S, 2026-12-27): 2:3 was 24 lines too high for the Amiga's
-       picture, so it became 1:2 - letters half as wide as they should be. */
-    const int rx0 = osd_over_rtg ? 0 : (int)dst_x, ry0 = osd_over_rtg ? 0 : (int)dst_y;
-    const int rw = osd_over_rtg ? (int)disp_w : (int)dst_w, rh = osd_over_rtg ? (int)disp_h : (int)dst_h;
-    /* inside the Amiga picture (a 4:3 monitor may not show the display's
-       sides), and never larger than the display */
-    const int aw = rw < (int)disp_w ? rw : (int)disp_w, ah = rh < (int)disp_h ? rh : (int)disp_h;
-    const int full = f.h;
-    int sx = 1, sy = 1, lw = 0, lh = 0;
-    const int hs_try[4] = { full, 227, 200, full };      /* no height gives the right shape: the full menu again */
-    for (int k = 0; k < 4; k++) {
-        if (k && (!osd_over_rtg || hs_try[k] > full || (k < 3 && hs_try[k] == full))) continue;
-        f.h = hs_try[k];
-        m = (struct osd_meas){ 1 << 30, 1 << 30, -(1 << 30), -(1 << 30), 2166136261u };
-        osd_paint(&f);
-        if (m.x1 <= m.x0 || m.y1 <= m.y0) { osd_pl_on = 0; return; }
-        lw = m.x1 - m.x0; lh = m.y1 - m.y0;
-        /* v1.14, v1.20: whole display pixels per menu pixel, for the shape a
-           PAL hires pixel has on the glass, 0.52 as wide as high (fit()'s 520) -
-           not the Amiga picture's, which Fill, 16:9 or a size setting stretch */
-        struct osd_fit o = { lw, lh, aw, ah, disp_w, disp_h, phys_w, phys_h,
-                             frame_ntsc && !osd_over_rtg ? 430 : 520, crop_w, dst_w, OSD_BUF_BYTES };
-        if (!osd_fit_pick(&o, &sx, &sy)) break;
-    }
-    {
-        uint32_t pt = ((uint32_t)(lw * sx) + 3u) & ~3u;
-        if ((uint64_t)pt * (uint32_t)(lh * sy) * 4u > OSD_BUF_BYTES) { osd_pl_on = 0; return; }
-    }
-    uint32_t bw = (uint32_t)(lw * sx), bh = (uint32_t)(lh * sy), pitch = (bw + 3u) & ~3u;
-    /* centred where the frame's own pixels would put it */
-    int cx = rx0 + (int)((int64_t)((m.x0 + m.x1) / 2 - f.x0) * rw / f.w);
-    int cy = ry0 + (int)((int64_t)((m.y0 + m.y1) / 2 - f.y0) * rh / f.h);
-    int px = cx - (int)bw / 2, py = cy - (int)bh / 2;
-    int x0 = rx0, y0 = ry0, x1 = x0 + aw, y1 = y0 + ah;
-    if (px + (int)bw > x1) px = x1 - (int)bw;
-    if (py + (int)bh > y1) py = y1 - (int)bh;
-    if (px < x0) px = x0;
-    if (py < y0) py = y0;
+    osd_paint(&f);
+    if (m.x1 <= m.x0 || m.y1 <= m.y0) { osd_pl_on = 0; return; }
+    const int lw = m.x1 - m.x0, lh = m.y1 - m.y0;
+    /* v1.76: size and shape from the display alone (bm_osd_fit.h). They came
+       from the Amiga's picture, and whole display pixels had to do: over a
+       Workbench, a game in 800 x 600 and the Amiga's own picture the menu had
+       three sizes, and on a 5:4 monitor letters too narrow or too wide
+       (Dell P190S). */
+    int sx, sy;
+    osd_fit(disp_w, disp_h, phys_w, phys_h, OSD_BUF_BYTES, &sx, &sy);
+    uint32_t bw = (uint32_t)(lw * sx + 7) / 8u, bh = (uint32_t)(lh * sy + 7) / 8u, pitch = (bw + 3u) & ~3u;
+    if ((uint64_t)pitch * bh * 4u > OSD_BUF_BYTES || bw > disp_w || bh > disp_h || lw > AGA_OUT_W || lh > 2 * AGA_OUT_H) { osd_pl_on = 0; return; }
+    int px = (int)((int64_t)(m.x0 + m.x1) * (int)disp_w / (2 * OSD_VIEW_W)) - (int)bw / 2;
+    int py = (int)((int64_t)(m.y0 + m.y1) * (int)disp_h / (2 * OSD_VIEW_H)) - (int)bh / 2;
     if (px + (int)bw > (int)disp_w) px = (int)disp_w - (int)bw;
     if (py + (int)bh > (int)disp_h) py = (int)disp_h - (int)bh;
     if (px < 0) px = 0;
@@ -5126,12 +5097,12 @@ static void osd_plane_update(void)
     }
     int b = osd_pl_on ? 1 - osd_pl_buf : osd_pl_buf;   /* never the one on HDMI */
     f.m = 0;
-    f.d = (uint32_t *)(fb_va + OSD_BUF_OFF + (uintptr_t)b * OSD_BUF_BYTES);
-    f.pitch = (int)pitch; f.sx = sx; f.sy = sy;
-    f.ox = m.x0; f.oy = m.y0; f.bw = (int)bw; f.bh = (int)bh;
+    f.d = osd_scratch; f.pitch = AGA_OUT_W; f.sx = f.sy = 1;       /* one to one, in cached memory */
+    f.ox = m.x0; f.oy = m.y0; f.bw = lw; f.bh = lh;
     uint64_t t0, t1;
     __asm__ volatile("mrs %0, CNTVCT_EL0" : "=r"(t0));
     osd_paint(&f);
+    osd_grow(osd_scratch, AGA_OUT_W, lw, lh, (uint32_t *)(fb_va + OSD_BUF_OFF + (uintptr_t)b * OSD_BUF_BYTES), (int)pitch, (int)bw, (int)bh, sx, sy);
     __asm__ volatile("dsb sy" ::: "memory");
     __asm__ volatile("mrs %0, CNTVCT_EL0" : "=r"(t1));
     osd_draw_us = (uint32_t)((t1 - t0) * 1000000u / cntfrq_el0());
@@ -5180,7 +5151,6 @@ static int toast_on(void);
      through it. So it is painted aside (osd_scratch) and only the finished
      rectangle copied in, and only when it changed. */
 static volatile int osd_mask_on, osd_mask_x0, osd_mask_y0, osd_mask_x1, osd_mask_y1;
-static uint32_t osd_scratch[AGA_OUT_W * 2 * AGA_OUT_H];
 int aga_video_osd_mask(int *x0, int *y0, int *x1, int *y1)
 {
     *x0 = osd_mask_x0; *y0 = osd_mask_y0; *x1 = osd_mask_x1; *y1 = osd_mask_y1;
@@ -6091,9 +6061,8 @@ static int rtg_present(void)
         else if (!fmt_ok) rtg_log("[RTG] uaegfx: Format nicht unterstuetzt (Format, Breite, Hoehe)", fmt, w, h);
         else rtg_log("[RTG] uaegfx: Werte unbrauchbar (Breite, Hoehe, Bytes je Zeile)", w, h, bpr);
     }
-    if (!ok) { rtg_shown = 0; rtg_osd_vc6 = 0; return 0; }
-    rtg_osd_vc6 = hvs_gen != 4;                                     /* v0.92: the menu on its own plane */
-    if (osd_open && !osd_plane_ok()) { rtg_shown = 0; rtg_osd_vc6 = 0; return 0; }   /* the menu lives in the Amiga picture */
+    if (!ok) { rtg_shown = 0; return 0; }
+    if (osd_open && !osd_plane_ok()) { rtg_shown = 0; return 0; }   /* the menu lives in the Amiga picture */
     while (__atomic_exchange_n(&show_lock, 1u, __ATOMIC_ACQUIRE)) __asm__ volatile("yield");
     {
         extern void frf_boot_splash_done(void);
@@ -6113,9 +6082,7 @@ static int rtg_present(void)
     if (live != LIST_A && live != LIST_B) saved_list = live;
     /* the last list asked for not latched yet: keep it a frame longer */
     if (!(cur_list && live == cur_list && reg_rd(REG_DISPLACT1) != cur_list)) {
-        osd_over_rtg = 1;
         osd_plane_update();
-        osd_over_rtg = 0;
         uint32_t block = (cur_list == LIST_A) ? LIST_B : LIST_A;
         rtg_build(block, addr, w, h, bpr, ctlf);
         reg_wr(REG_DISPLIST1, block);
