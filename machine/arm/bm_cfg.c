@@ -803,6 +803,8 @@ static int sync_hdmi(int ntsc)
     return changed;
 }
 
+#include "bm_quick.h"
+
 static volatile int first_start_pending;   /* v0.91: no data partition - made in bm_cfg_boot_late, on screen */
 
 /* v0.91: Pi4000's own files live in amiga/sys - amiga/ holds only folders */
@@ -1056,6 +1058,7 @@ void bm_cfg_boot(void)
         kprintf("[BM-CFG] HDMI refresh changed for %s - restarting\n", msys.ntsc ? "NTSC" : "PAL");
         bm_pi_reboot();
     }
+    if (sd_ok) quick_start();
 
     bm_boot_chip_bytes = (uint32_t)msys.chip_kb << 10;
     bm_boot_ntsc = msys.ntsc;
@@ -1792,7 +1795,7 @@ void bm_cfg_boot_late(void)
         extern int bm_mkfs_first_start(void);
         kprintf("[BM-CFG] first start: making the data partition\n");
         int rc = bm_mkfs_first_start();
-        if (!rc) { sd_err = 0; card_load(); }
+        if (!rc) { sd_err = 0; card_load(); if (sd_ok) quick_start(); }
         else sd_err = -100 + rc;
         {   extern void frf_boot_task(const char *text, unsigned pct) __attribute__((weak));
             uint64_t t0, t, f;
@@ -2345,6 +2348,7 @@ int bm_osd_save_restart(const int disp[BMD_N])
     {   char b[16]; itoa_s(b, floppy_vol); kv_set(ini_text, &ini_len, INI_CAP, "floppysound", b); }
     {   char b[16]; itoa_s(b, pseudo_pct); kv_set(ini_text, &ini_len, INI_CAP, "pseudostereo", b);
         itoa_s(b, pseudo_ms); kv_set(ini_text, &ini_len, INI_CAP, "stereodelay", b); }
+    kv_set(ini_text, &ini_len, INI_CAP, "quickstart", qs_on ? "on" : "off");
     kv_set(ini_text, &ini_len, INI_CAP, "turbo", floppy_turbo ? "on" : "off");
     kv_set(ini_text, &ini_len, INI_CAP, "cpu", cpu_speeds[bm_cpu_speed_get(NULL)].key);
     { extern volatile int bm_follow_on; kv_set(ini_text, &ini_len, INI_CAP, "smoothscroll", bm_follow_on ? "on" : "off"); }

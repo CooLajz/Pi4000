@@ -590,3 +590,27 @@ void bm_log_service(void)
         if (log_write(&f, out ? out : txt, out ? n : txt_len) != 0) state = -1;
     }
 }
+
+/* v1.77: how long after the ARM's start something was reached */
+void bm_time(const char *what)
+{
+    kprintf("[TIME] %u ms  %s\n", (unsigned)(cnt() * 1000u / frq()), what);
+}
+
+/* v1.77 (bm_quick.h): the Pi's serial number, and whether something with a
+   memory of its own (a HAT) or a PoE board sits on top of it - the firmware
+   puts both into the device tree when it looks */
+#include <devicetree.h>
+void bm_board_look(char *serial, int n, int *extra)
+{
+    of_node_t *root = dt_find_node("/");
+    of_property_t *p = root ? dt_find_property(root, "serial-number") : 0;
+    int k = 0;
+    const char *s = p ? (const char *)p->op_value : "";
+    for (; p && k < n - 1 && k < (int)p->op_length && s[k] > ' '; k++) serial[k] = s[k];
+    if (!k) serial[k++] = '?';
+    serial[k] = 0;
+    *extra = dt_find_node("/hat") != 0;
+    for (of_node_t *c = root ? root->on_children : 0; c; c = c->on_next)
+        for (const char *a = c->on_name; a && *a; a++) if (a[0] == 'p' && a[1] == 'o' && a[2] == 'e') *extra = 1;
+}

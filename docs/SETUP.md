@@ -58,6 +58,13 @@ change a value, Enter does it, Esc goes back.
 **Settings only last after F11 → Save.** Some take effect after the restart
 that Save then does.
 
+**The starts after that are quick (v1.77).** The first one looks at your Pi and
+remembers what it found; from then on the Amiga starts while USB comes up.
+**F11 → System → Quick start** switches this off (then **Save**). Switch it off
+for one start after you put a HAT or a PoE fan on the Pi. If a quick start ever
+does not get as far as the menu: put `quickstart=off` into
+`amiga/dat/bm-amiga.ini` on the PC.
+
 ## 3. Kickstart
 
 Adding a ROM takes **two** steps. Copying the file is not enough, because new

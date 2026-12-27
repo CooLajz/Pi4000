@@ -44,6 +44,9 @@
   seconds after plugging it in. The sound goes through the same mix as HDMI
   (volume, filter, effects) and since v1.27 also plays on monitors without HDMI
   sound (DVI, HDMI-DVI adapters).
+- **Quick start (since v1.77, on by default):** a HAT or a PoE fan put on
+  after the first start is not found, so the fan does not run. Switch
+  F11 → System → Quick start off, **Save**, start once, and switch it on again.
 - **Smooth scrolling (since v1.75, off by default):** new and not yet tested on
   many Pis and monitors. It needs PAL at 50 Hz or NTSC at 60 Hz; while a game is
   too much for the Pi and pictures are left out, it cannot help.

@@ -1509,6 +1509,7 @@ void boot(void *dtree)
         extern uint32_t bm_boot_chip_bytes, bm_boot_z3_mb;
         extern void frf_z3ram_configure(uint32_t mb);
         bm_cfg_boot();
+        { extern void bm_time(const char *); bm_time("kernel: card and settings read"); }
         if (aga_chip_size && bm_boot_chip_bytes && bm_boot_chip_bytes <= aga_chip_size)
             aga_chip_size = bm_boot_chip_bytes;
         frf_z3ram_configure(bm_boot_z3_mb);
@@ -2510,9 +2511,11 @@ void boot(void *dtree)
     /* v0.94: the Pi 4 build too - without it the keyboard never counted as
        ready (aga_kbd_allowed), the welcome window never came and the USB
        core (bm_xhci.c) waited for ever */
+    { extern void bm_usb_wait(void) __attribute__((weak)); if (bm_usb_wait) bm_usb_wait(); }   /* v1.77 */
     { extern volatile uint64_t bm_m68k_start_tick; uint64_t t; __asm__ volatile("mrs %0, CNTVCT_EL0" : "=r"(t));
       __atomic_store_n(&bm_m68k_start_tick, t, __ATOMIC_RELEASE); }
 #endif
+    { extern void bm_time(const char *); bm_time("Amiga: switched on"); }
     M68K_StartEmu(0, NULL);
 
     while(1) __asm__ volatile("wfe");

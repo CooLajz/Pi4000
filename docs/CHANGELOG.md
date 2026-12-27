@@ -2,6 +2,13 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.77
+
+- **Starts 10.7 seconds faster on the Pi 4 and 400**: measured on a Pi 400 with Kickstart 3.1, the Workbench in 800x600 is there **2.5 seconds** after Pi4000 starts instead of about 13 (before that, the Pi's own firmware takes its time as ever). Since v0.95 the USB start read a register of the PCIe bridge, for the log alone, while the bridge was still in reset; it answered only after the hardware's own timeout, and until then the Amiga, its picture and the firmware's mailbox stood still. The same 10.7 seconds are in nearly every log of a Pi 4 or 400.
+- **Quick start** (F11 → System → **Quick start**, on by default; not on the Pi 500): the first start on a Pi is a normal one. The firmware looks for boards on top of the Pi and for a PoE fan, a monitor that does not answer is waited for up to 2 seconds, and on a Pi 4 or 400 the Amiga is switched on when the USB devices are there. What was found is noted together with the Pi's serial number; from the next start on it is not looked for again, and the Amiga starts while USB comes up. The card in another Pi: normal once, then noted anew. After putting on or taking off a HAT or a PoE fan: switch Quick start off, **Save**, start once, and switch it on again.
+- The log shows how many milliseconds after the start each step was reached (`[TIME]`).
+- Tested: the faster USB start on a Pi 400 with keyboard, mouse, controller, USB sound, a stick, WLAN and Bluetooth. The switch and the noting are tested on the PC only so far.
+
 ## v1.76
 
 - **Controller setups under names of your own** (all models; not tested on real hardware yet): F11 → Controller → **Save setup as** opens a field for a name - "Shooter", "Racing" - and keeps fire, fire 2, jump, autofire and its rate, the Amiga port and the CD32 pad's switch under it, up to eight. **My setup** changes between them with left and right, at once; Enter brings back the chosen one as it was saved. The same name again replaces it, **Delete my setup** removes it. A setup is written to the card as soon as it is saved; **Save** in the menu keeps which one is chosen. The menu button and what "Assign all" learned belong to the controller and stay as they are.

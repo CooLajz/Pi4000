@@ -148,10 +148,16 @@ static int ibar_size(uint64_t size)          /* BAR / SCB size field: log2 encod
     return 0;
 }
 
+extern void bm_time(const char *what);
 static int pcie_up(void)
 {
-    uint32_t st = rd(rc + MISC_PCIE_STATUS);
-    LOG("[XHCI] PCIe: status %08x before\n", st);
+    /* v1.77: MISC_PCIE_STATUS is not read here any more, it was for the log
+       alone. The firmware leaves the bridge in reset unless it started from
+       USB, and a register behind a bridge in reset answers only after the bus'
+       own timeout: 10.7 s in which the Amiga, its picture and the firmware's
+       mailbox stood still, at every start of a Pi 4 or 400 since v0.95. */
+    uint32_t st = 0;
+    bm_time("USB: PCIe start");
     /* reset, then bring the bridge and its PHY up */
     wr(rc + RGR1_SW_INIT_1, rd(rc + RGR1_SW_INIT_1) | 3u);          /* PERST, bridge init */
     udelay(200);
@@ -1541,13 +1547,25 @@ static int vl805_start(uintptr_t win, int cm4)
     return 0;
 }
 
+/* v1.77: the Amiga waits for the USB devices in a normal start (bm_quick.h) */
+volatile int bm_usb_go, bm_usb_up;
+void bm_usb_wait(void)                       /* core 0, just before the Amiga is switched on */
+{
+    extern int bm_quick_fast(void);
+    if (bm_quick_fast()) return;
+    __atomic_store_n(&bm_usb_go, 1, __ATOMIC_RELEASE);
+    uint64_t end = now() + hz() * 8u;
+    while (!__atomic_load_n(&bm_usb_up, __ATOMIC_ACQUIRE) && now() < end) mdelay(5);
+}
+
 void bm_xhci_main(void)
 {
     /* a PCIe access that goes wrong raises an SError: on this core it stays
        pending instead of taking the core (and the log with it) down */
     __asm__ volatile("msr daifset, #4" ::: "memory");
     extern volatile uint64_t bm_m68k_start_tick;
-    while (!__atomic_load_n(&bm_m68k_start_tick, __ATOMIC_ACQUIRE)) mdelay(10);   /* boot done, mailbox quiet */
+    while (!__atomic_load_n(&bm_m68k_start_tick, __ATOMIC_ACQUIRE) &&
+           !__atomic_load_n(&bm_usb_go, __ATOMIC_ACQUIRE)) mdelay(10);   /* boot done, mailbox quiet */
     mdelay(200);
     dma_next = aga_chip_base + aga_chip_size + AGA_FB_RESERVE;
     dma_end = dma_next + BM_XHCI_DMA_SIZE - 4096u;                  /* last 4 KB: the mailbox bounce (aga_hvs.c) */
@@ -1555,8 +1573,8 @@ void bm_xhci_main(void)
     uintptr_t win = find_win();
     kprintf("[XHCI] Pi 4 USB: root complex at %p, window at %p, DMA %p\n", (void *)rc, (void *)win, (void *)dma_next);
     int cm4 = is_cm4();
-    if (!aga_chip_base || (vl805_start(win, cm4) && (!cm4 || !(xhci = cm4_xhci())))) { kprintf("[XHCI] no USB\n"); for (;;) __asm__ volatile("wfe"); }
-    if (xhci_start()) { kprintf("[XHCI] controller did not start - no USB\n"); for (;;) __asm__ volatile("wfe"); }
+    if (!aga_chip_base || (vl805_start(win, cm4) && (!cm4 || !(xhci = cm4_xhci())))) { kprintf("[XHCI] no USB\n"); bm_usb_up = 1; for (;;) __asm__ volatile("wfe"); }
+    if (xhci_start()) { kprintf("[XHCI] controller did not start - no USB\n"); bm_usb_up = 1; for (;;) __asm__ volatile("wfe"); }
     scratch = dma_alloc(1024, 64);
     for (uint32_t p = 1; p <= ports; p++) {                          /* power on */
         uintptr_t ps = op + 0x400 + 0x10u * (p - 1);
@@ -1567,6 +1585,8 @@ void bm_xhci_main(void)
     scan_ports();
     for (int i = 0; i < neps; i++) { if (eps[i].kind == 1) bm_xhci_keyboards++; else if (eps[i].kind == 2) bm_xhci_mice++; }
     kprintf("[XHCI] ready: %u keyboard(s), %u mouse/mice\n", bm_xhci_keyboards, bm_xhci_mice);
+    __atomic_store_n(&bm_usb_up, 1, __ATOMIC_RELEASE);
+    bm_time("USB: devices ready");
     extern void bm_pi_reboot(void);
     uint64_t rescan = now() + hz() * 2;
     for (;;) {

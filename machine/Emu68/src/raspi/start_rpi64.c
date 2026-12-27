@@ -1387,7 +1387,9 @@ void display_logo()
                picture came out with the signal's shape, too tall on a 5:4
                screen fed 1080p. Up to 2 s of tries, 50 ms apart. */
             int edid_ok = 0;
-            for (int tries = 0; tries < 40 && !edid_ok; tries++) {
+            extern int bm_quick_fast(void);
+            const int max_tries = bm_quick_fast() ? 12 : 40;        /* v1.77: quick start - half a second */
+            for (int tries = 0; tries < max_tries && !edid_ok; tries++) {
                 if (tries) {
                     uint64_t t0, t, f;
                     __asm__ volatile("mrs %0, cntvct_el0" : "=r"(t0));

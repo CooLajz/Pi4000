@@ -1191,6 +1191,7 @@ void bm_hd_stage_service(void)
     __asm__ volatile("mrs %0, cntvct_el0" : "=r"(t)); __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(f));
     if (stage == 0 && bm_m68k_start_tick) { stage = 1; bm_log_ev(9, 1, 0, 0); }
     if (stage == 1 && s && (s->reserved[1] & 0x8000u)) {
+        { extern void bm_time(const char *); bm_time("Amiga: Kickstart has its drives"); }
         stage = 2; bm_log_ev(9, 2, 0, s->reserved[1] & 0xffu);
         kprintf("[PI4000] Kickstart hat %u Laufwerk(e) angemeldet\n", s->reserved[1] & 0xffu);
     }
