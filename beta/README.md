@@ -9,7 +9,7 @@ So far this has been tested with a simulated drive only, never with a real one.
 ## What you need
 
 - A Raspberry Pi **4** or **400** (Pi 500: should work too). Not the Pi 3 or Zero 2 W.
-- A Greaseweazle (V4, V4.1 or F7) with firmware **1.0 or newer**. On the PC:
+- A Greaseweazle (V4, V4.1 or F7) with the **latest firmware**. On the PC:
   `gw info` shows it, `gw update` updates it.
 - A 3.5" **PC** floppy drive with its cable, and power for the drive. An Amiga
   drive does not work yet: it has no "disk change" signal on pin 34.
