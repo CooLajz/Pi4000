@@ -215,6 +215,7 @@ The ones most people need:
 - **Controllers:** F11 → Bluetooth → Search controllers. USB controllers work on
   the Pi 3 and [Pi 4 / Pi 400](#usb-controllers-on-pi-4-and-pi-400).
   To play with the keyboard, choose F11 → Controller → Keyboard joystick.
+  **Arrows+Ctrl+Alt** also has button 2 (Alt), for games that jump with it.
 - **WLAN:** F11 → WLAN:
   switch it on, choose the network, enter the password (WPA2). Afterwards you can copy ROMs, floppies and disks from the PC:
   - in the browser at `http://pi4000.local`

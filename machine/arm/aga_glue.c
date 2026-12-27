@@ -246,7 +246,8 @@ void aga_virtual_cd32_cia(uint8_t pra, uint8_t ddra)
 }
 
 /* BM-Amiga: keyboard joystick (core 1, frf_native_keyboard.c), on top of
-   what a USB pad says for port 2. Bits: 1 up, 2 down, 4 left, 8 right. */
+   what a USB pad says for port 2. Bits: 1 up, 2 down, 4 left, 8 right;
+   fire: 1 fire, 2 button 2 (v1.79). */
 static volatile uint8_t kbjoy_dirs, kbjoy_fire;
 void aga_virtual_kbjoy_set(unsigned dirs, unsigned fire)
 {
@@ -254,7 +255,7 @@ void aga_virtual_kbjoy_set(unsigned dirs, unsigned fire)
         if (bm_osd_off_state()) { dirs = 0; fire = 0; }
     }
     __atomic_store_n(&kbjoy_dirs, (uint8_t)(dirs & 15u), __ATOMIC_RELEASE);
-    __atomic_store_n(&kbjoy_fire, (uint8_t)(fire & 1u), __ATOMIC_RELEASE);
+    __atomic_store_n(&kbjoy_fire, (uint8_t)(fire & 3u), __ATOMIC_RELEASE);
 }
 static uint16_t joy1_with_keys(uint16_t pad)
 {
@@ -295,7 +296,7 @@ static uint8_t frf_virtual_ciaa_buttons_value(uint8_t buttons)
     extern volatile int bm_kb_auto;
     uint8_t v = 0xC0u;
     uint8_t ab = __atomic_load_n(&pad_auto_bits, __ATOMIC_ACQUIRE);
-    int kf = __atomic_load_n(&kbjoy_fire, __ATOMIC_ACQUIRE);
+    int kf = __atomic_load_n(&kbjoy_fire, __ATOMIC_ACQUIRE) & 1;
     int ph = (ab || (kf && bm_kb_auto)) ? autofire_phase() : 0;
     uint8_t fire = __atomic_load_n(&frf_fire_bits, __ATOMIC_ACQUIRE);
     if (port1_shared()) fire = (uint8_t)((fire & 2u) | (buttons & 1u));
@@ -415,9 +416,12 @@ static uint16_t frf_virtual_potgor_value(uint8_t mb)
     if (frf_usb_early_startup_active()) mb |= 3u;
     uint16_t pad = __atomic_load_n(&frf_pad_potgor[0],__ATOMIC_ACQUIRE) |
                    __atomic_load_n(&frf_pad_potgor[1],__ATOMIC_ACQUIRE);
+    int kb2 = __atomic_load_n(&kbjoy_fire, __ATOMIC_ACQUIRE) & 2;     /* v1.79: the keyboard joystick's button 2 */
+    if (kb2) pad |= 0x4000u;
     uint16_t v = frf_potgor_model(pg,mb,pad);
     for (int i = 0; i < 2; i++) if (cd32_on(i)) {
         uint32_t held = __atomic_load_n(&cd32_held[i], __ATOMIC_ACQUIRE);
+        if (i == 1 && kb2) held |= CD32_BLUE;
         if (frf_cd32_serial(pg, i) && !(frf_virtual_ciaa_buttons_value(port1_buttons()) & (0x40u << i))) held |= CD32_RED;
         v = frf_cd32_potgor(&cd32, v, pg, i, held);
     }

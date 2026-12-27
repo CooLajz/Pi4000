@@ -2986,9 +2986,9 @@ static void osd_value_text(int item, char *buf)
         break;
     }
     case OI_KBJOY: {
-        static const char *const de[4] = { "Aus", "Pfeile+Strg", "Ziffernbl.+0", "WASD+Alt" };
-        static const char *const en[4] = { "Off", "Arrows+Ctrl", "Keypad+0", "WASD+Alt" };
-        s = (osd_en() ? en : de)[bm_osd_kbjoy() & 3];
+        static const char *const de[5] = { "Aus", "Pfeile+Strg", "Ziffernbl.+0", "WASD+Alt", "Pfeile+Strg+Alt" };
+        static const char *const en[5] = { "Off", "Arrows+Ctrl", "Keypad+0", "WASD+Alt", "Arrows+Ctrl+Alt" };
+        s = (osd_en() ? en : de)[bm_osd_kbjoy()];
         break;
     }
     case OI_PAD_INFO: {
@@ -3429,7 +3429,10 @@ static void osd_change(int item, int dir)
         return;
     }
     case OI_HDINFO: case OI_KBINFO: case OI_KBTIME: return;
-    case OI_KBJOY:     bm_osd_kbjoy_set((bm_osd_kbjoy() + 4 + dir) % 4); return;
+    case OI_KBJOY:     {      /* the two with the arrows next to each other */
+        static const uint8_t next[5] = { 1, 4, 3, 0, 2 }, prev[5] = { 3, 0, 4, 2, 1 };
+        bm_osd_kbjoy_set((dir < 0 ? prev : next)[bm_osd_kbjoy()]); return;
+    }
     case OI_PICLOCK: bm_osd_clock_set(bm_osd_clock_pct() + 10 * dir); return;
     case OI_FLTURBO: bm_osd_turbo_set(!bm_osd_turbo()); return;
     case OI_HDMIMODE: {   /* v1.15: Automatisch, 720p, 1080p, the monitor's own - in that order */
@@ -4681,6 +4684,7 @@ static void welcome_draw(const struct osd_fb *f)
             "",
             "Tastatur-Joystick (F11 > Controller):",
             "  Pfeile + Strg, Ziffernblock + 0 oder WASD + Alt",
+            "  Pfeile + Strg + Alt: Alt ist Feuerknopf 2",
         };
         static const char *const ken[] = {
             "  F11, Ctrl+Esc              settings",
@@ -4699,6 +4703,7 @@ static void welcome_draw(const struct osd_fb *f)
             "",
             "Keyboard joystick (F11 > Controller):",
             "  arrows + Ctrl, keypad + 0 or WASD + Alt",
+            "  arrows + Ctrl + Alt: Alt is fire button 2",
         };
         static const char *const rde[] = {
             "RTG: die Workbench in hoher Aufloesung ueber HDMI",

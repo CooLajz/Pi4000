@@ -81,7 +81,7 @@ int  bm_osd_stereo(void); void bm_osd_stereo_set(int i); int bm_osd_mouse_pct(vo
 int  bm_osd_turbo(void); void bm_osd_turbo_set(int on);   /* floppy turbo */
 int  bm_osd_clock_pct(void); int bm_osd_clock_mhz(void); void bm_osd_clock_set(int pct);   /* Pi clock % */
 const char *bm_osd_cpuspeed_name(int en); void bm_osd_cpuspeed_step(int dir);   /* v1.37: CPU speed */
-int  bm_osd_kbjoy(void);   void bm_osd_kbjoy_set(int l);     /* 0 off, 1 arrows+LCtrl, 2 keypad, 3 WASD */
+int  bm_osd_kbjoy(void);   void bm_osd_kbjoy_set(int l);     /* 0 off, 1 arrows+LCtrl, 2 keypad, 3 WASD, 4 arrows+Ctrl+Alt */
 
 /* ---- F12 floppy browser (core 3, 68k paused) -------------------------- */
 int         bm_flp_list(void);              /* (re)read the current folder; <0 error */

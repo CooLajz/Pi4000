@@ -81,7 +81,7 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   and Linux) – Pi4000 makes it by itself on the first start, across the whole card
 - Sound over the headphone jack (default, Pi 3), HDMI or – on Pi 4/400 – a USB
   sound card (appears in the menu under Sound → Sound output once one is found),
-  keyboard joystick (arrows + left Ctrl and others)
+  keyboard joystick (arrows + Ctrl, also with button 2 on Alt, and others)
 - Settings menu **F11** (Pi 400: **Ctrl + Esc**) like BMCA: areas on the left
   (System, Memory, Display, Drives, Controller, Bluetooth, WLAN, Sound, Menu),
   settings on the right; floppy menu **F12** (Pi 400: **Ctrl + Tab**)

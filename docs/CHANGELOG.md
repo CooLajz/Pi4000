@@ -2,6 +2,10 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.79
+
+- **Keyboard joystick with a second fire button** (issue #55, thanks to vanfanel): F11 → Controller → Keyboard joystick → **Arrows+Ctrl+Alt**. The arrows steer, Ctrl is fire and Alt is button 2 - left or right, whichever is handier. For games and WHDLoad installs that jump with button 2; with CD32 pad on it is the blue button. Together with another key both are still Ctrl and Alt (Ctrl+C, AltGr+Q). The other choices are as before.
+
 ## v1.78
 
 - **USB mouse, keyboard or controller no longer goes silent after an error on the wire** (issue #53, thanks to Jumpman64 for the report and the log; Pi 4, 400 and 500): on a Pi 4 the mouse of a Rapoo 8000 wireless set (24ae:2000) stopped for good after a few seconds, while the keyboard on the same receiver went on. The log showed a failed transfer between the Pi's USB hub and the receiver. The controller stops that one channel after such an error until it is reset, and Pi4000 only gave it the next request, which it never took. Now the channel is reset and goes on within about 10 ms; if it keeps failing, it is tried again up to 3 times a second. A key held at that moment is released, so that none stays stuck. The Pi 3 has another USB driver and was not affected.
