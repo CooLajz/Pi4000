@@ -4,7 +4,7 @@ Newest version at the top. Each section can be copied as it is into the text of 
 
 ## v1.92
 
-- **New, EXPERIMENTAL: Raspberry Pi 5, only the newer board** ("Rev 1.1", chip BCM2712 stepping D0). It starts the Pi 500's kernel with its own device tree. **Not tested on a real Pi 5 yet**, it may not start at all; reports are very welcome. The same things are missing as on the Pi 500: Bluetooth, USB controllers, CRT effects, the GPIO pins.
+- **New, BETA (experimental): Raspberry Pi 5, only the newer board** ("Rev 1.1", chip BCM2712 stepping D0). It starts the Pi 500's kernel with its own device tree. **Not tested on a real Pi 5 yet**, it may not start at all; reports are very welcome. The same things are missing as on the Pi 500: Bluetooth, USB controllers, CRT effects, the GPIO pins.
 - **The older Pi 5 ("Rev 1.0", chip C1) is not supported.** Pi4000 should say so on the screen there instead of staying black, and the LED flashes in groups of seven.
 - All memory sizes of the Pi 5 are taken, from 1 to 16 GB. The kernel asked for more than 4 GB before, as every Pi 500 has.
 - A fan in the Pi 5's own socket is switched on at 60 °C and off below 50 °C, at full speed. New PC test `test_v192_pi5_fan.c`.

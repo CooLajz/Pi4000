@@ -7,6 +7,16 @@
   <a href="https://pi4000.com/whats-new/">What's new</a>
 </p>
 
+> [!IMPORTANT]
+> **🧪 Raspberry Pi 5: BETA, not tested yet!** Since v1.92 Pi4000 should also start on a Raspberry Pi 5, but **nobody has
+> tried it on a real one so far**. It is only for the **newer board, "Rev 1.1"** (chip BCM2712 D0); the older "Rev 1.0" is not
+> supported.
+>
+> **Do you own a Pi 5? I would be very happy about your `log.txt`** – whether it works or not! Write the full image, make an
+> empty file `log.txt` in the folder `amiga/sys` on the drive PI4000, start again and send the file in an
+> [issue](https://github.com/simplemusic-repo/Pi4000/issues). No picture, or no such drive after the first start? Then a
+> photo of the screen, or how the green LED flashes, helps just as much. [More about the Pi 5](#raspberry-pi-5-beta)
+
 > **Thank you** to **hrwath** and **nobody**, both from the
 > [English Amiga Board](https://eab.abime.net/), for their patches: the Pi 500, the A4000 Kickstarts,
 > a much faster chipset core and sprites, and many fixes. Details [below](#origins-thanks-and-licences).
@@ -58,8 +68,8 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
 - Runs on **Raspberry Pi 3A+, 3B, 3B+, Zero 2 W, 4, 400 and 500** (the image picks
   the right kernel by itself; what works on the Pi 500:
   [Raspberry Pi 500](#raspberry-pi-500)). The **Raspberry Pi 5** is
-  **experimental** (v1.92), and only the newer board, "Rev 1.1", works:
-  [Raspberry Pi 5](#raspberry-pi-5-experimental). The **Compute Module 4** has USB
+  **beta, experimental and not tested yet** (v1.92), and only for the newer
+  board, "Rev 1.1": [Raspberry Pi 5](#raspberry-pi-5-beta). The **Compute Module 4** has USB
   since v1.64, not yet confirmed on real hardware
 - Settings in `amiga/config/A4000.uae` in WinUAE/Amiberry format
 - Kickstart from `amiga/rom` (`kick13.rom`, `kick20.rom`, `kick31.rom` …),
@@ -325,9 +335,9 @@ default applies.
   input and standalone HID joysticks and gamepads with unnumbered reports.
 - **Raspberry Pi 500** – supported since v1.44, with a kernel of its own
   (chosen automatically), with WLAN; Bluetooth is still missing; see below
-- **Raspberry Pi 5** – **experimental** since v1.92, **only the newer board
+- **Raspberry Pi 5** – **beta (experimental)** since v1.92, **only the newer board
   ("Rev 1.1", chip BCM2712 D0)**, not tested on a real one yet; see
-  [below](#raspberry-pi-5-experimental)
+  [below](#raspberry-pi-5-beta)
 
 ### Raspberry Pi 500
 
@@ -357,10 +367,10 @@ Pinball Fantasies and State of the Art; two monitors ([test results](docs/PI500-
 What is still open:
 [docs/PI500.md](docs/PI500.md#what-is-still-open).
 
-### Raspberry Pi 5 (experimental)
+### Raspberry Pi 5 (beta)
 
-> **Experimental, and only for the newer Raspberry Pi 5.** Nobody has tried it on a real board yet.
-> It may not start at all. Reports are very welcome.
+> **Beta, experimental, and only for the newer Raspberry Pi 5.** Nobody has tried it on a real board yet.
+> It may not start at all. A `log.txt` from Pi 5 owners is very welcome.
 
 - **Only boards with the newer chip, BCM2712 stepping D0.** That is **"Raspberry Pi 5 Model B Rev 1.1"**. In
   Raspberry Pi OS `cat /proc/device-tree/model` shows it. All boards with 1 or 16 GB have it, with 2, 4 and 8 GB it depends on
