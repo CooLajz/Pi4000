@@ -2525,6 +2525,9 @@ void boot(void *dtree)
       __atomic_store_n(&bm_m68k_start_tick, t, __ATOMIC_RELEASE); }
 #endif
     { extern void bm_time(const char *); bm_time("Amiga: switched on"); }
+#ifdef FRF_VIRTUAL_AGA
+    { extern void bm_z2ram_alone(void); bm_z2ram_alone(); }
+#endif
     M68K_StartEmu(0, NULL);
 
     while(1) __asm__ volatile("wfe");

@@ -28,7 +28,7 @@ void bm_cfg_boot_late(void);
 extern uint32_t    bm_boot_chip_bytes;   /* 512K, 1M or 2M              */
 extern int         bm_boot_ntsc;
 extern int         bm_boot_ecs;
-extern uint32_t    bm_boot_z2_mb;        /* 8 = the Zorro II card is in, 0 = not */
+extern uint32_t    bm_boot_z2_mb;        /* 8 = only the Zorro II card, 0 = the most there is */
 extern uint32_t    bm_boot_z3_mb;        /* 0 = no Z3 Fast RAM board    */
 extern const void *bm_boot_rom;          /* NULL = use the built-in ROM */
 extern uint32_t    bm_boot_rom_size;

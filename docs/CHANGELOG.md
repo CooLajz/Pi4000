@@ -10,10 +10,9 @@ Newest version at the top. Each section can be copied as it is into the text of 
 
 ## v1.91
 
-- **New: Zorro II RAM** (F11 → Memory, all models; asked for by alynna in issue #63): a Fast RAM card with 8 MB below 16 MB, as many a real A4000 had one, for old programs that need memory with 24-bit addresses. **Off by default**, and nothing changes while it is off. It needs a restart; the setting is `fastmem_size` in the `.uae` file, as in WinUAE (`8` = on). A `.uae` file of your own that already has a `fastmem_size` above 0 switches it on.
-- The card is there beside the Zorro III RAM and the Emu68 RAM, not instead of them. AmigaOS hands it out last, except to programs that ask for 24-bit memory. AROS leaves out the 128 MB of the Zorro III card while it is on; a real Kickstart 3.1 has them all.
-- The menu row "Fast RAM" is now called **Zorro III RAM**, which is what it always was.
-- Checked in QEMU with AROS and with Kickstart 3.1 (40.68): the card is found and in the system's memory list. New PC test `test_v191_z2ram.c`: changed code in the card is seen at once. **Not tested on a real Pi yet.**
+- **New: Fast RAM can be switched between Max and 8 MB** (F11 → Memory, all models; asked for by alynna in issue #63). **Max** is the default and what it always was: the Zorro III card and the Pi's own memory. **8 MB** is a Zorro II card below 16 MB and nothing else, as many a real A4000 had one, for old programs that only know 24-bit addresses. It needs a restart. In the `.uae` file it is `fastmem_size=8` with `z3mem_size=0`, as in WinUAE.
+- The menu row that showed the size of the Zorro III card is now called **Zorro III RAM**.
+- Checked in QEMU with AROS and with Kickstart 3.1 (40.68). New PC test `test_v191_z2ram.c`: changed code in the card is seen at once. **Not tested on a real Pi yet.**
 
 ## v1.90
 

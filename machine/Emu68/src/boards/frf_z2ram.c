@@ -1,6 +1,8 @@
 /* frf_z2ram.c - Pi4000: an 8 MB Zorro II Fast RAM card at $200000-$9fffff
  * (issue #63), for programs that only know 24-bit addresses. Off as shipped:
- * F11 -> Memory -> Zorro II RAM, "fastmem_size=8" in the .uae file.
+ * F11 -> Memory -> Fast RAM: 8 MB, "fastmem_size=8" with "z3mem_size=0" in
+ * the .uae file. Then it is the only Fast RAM: AmigaOS hands out the memory
+ * above 16 MB first, and such programs do not ask for anything else.
  *
  * Its memory is taken from the end of the Pi's first block of RAM before the
  * Amiga is given the rest (start.c), and only if the card is in. Emu68's own
@@ -44,6 +46,22 @@ static void z2_map(struct ExpansionBoard *board)
 
 static struct ExpansionBoard z2_board = { z2_rom, Z2_BYTES, 0, 0, 0, z2_map };
 static void * __attribute__((used, section(".boards.z2"))) z2_board_ref = &z2_board;
+
+/* Right before the Amiga is switched on: the Pi's own memory, which it sees at
+   the Pi's addresses from 16 MB on, goes out of its sight. A Kickstart 3.x
+   looks for memory there by itself, as on a real A4000 (motherboard and CPU
+   slot), whatever the device tree says. The kernel uses other addresses. */
+void bm_z2ram_alone(void)
+{
+    if (!bm_z2ram_phys) return;
+    for (int i = 0; i < 64 && sys_memory[i].mb_Size; i++) {
+        uint64_t a = sys_memory[i].mb_Base, e = a + sys_memory[i].mb_Size;
+        if (e > 0xf2000000u) e = 0xf2000000u;
+        if (a >= 0x01000000u && a < e) mmu_unmap(a, e - a);
+    }
+    __asm__ volatile("dsb ishst; tlbi vmalle1is; dsb ish; isb" ::: "memory");
+    kprintf("[BOARD] the Zorro II card is the only Fast RAM\n");
+}
 
 /* the end of a block of RAM for the card; returns what is left of the block */
 uintptr_t bm_z2ram_take(uintptr_t base, uintptr_t size)

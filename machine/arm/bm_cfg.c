@@ -506,11 +506,13 @@ static void sys_from_text(msys_t *s, const char *t)
     int slow = kv_int(t, "bogomem_size", 0);        /* units of 256 KB */
     int kb = chip * 512 + slow * 256;
     s->chip_kb = kb <= 512 ? 512 : kb <= 1024 ? 1024 : 2048;
-    s->z2_mb = kv_int(t, "fastmem_size", 0) > 0 ? 8 : 0;    /* v1.91: the Zorro II card, as in WinUAE */
     int z3 = kv_int(t, "z3mem_size", 0);
     int fast = kv_int(t, "a3000mem_size", 0) + kv_int(t, "mbresmem_size", 0);
     if (!z3 && fast) z3 = fast;                      /* mainboard RAM -> Z3 */
     s->z3_mb = z3 <= 0 ? 0 : z3 <= 16 ? 16 : z3 <= 32 ? 32 : z3 <= 64 ? 64 : z3 <= 128 ? 128 : z3 <= 256 ? 256 : 512;
+    /* v1.91: Fast RAM is the most there is, or 8 MB of Zorro II and nothing else */
+    s->z2_mb = !s->z3_mb && kv_int(t, "fastmem_size", 0) > 0 ? 8 : 0;
+    if (!s->z2_mb) s->z3_mb = 128;
 }
 
 static void sys_to_text(const msys_t *s, cfg_t *c)
@@ -1070,9 +1072,10 @@ void bm_cfg_boot(void)
     bm_boot_ntsc = msys.ntsc;
     bm_boot_ecs = msys.ecs;
     /* Pi4000: the most there is, always - a 128 MB Zorro III board, and
-       Emu68 adds the Pi's spare memory on top. Not a menu setting. */
-    msys.z3_mb = msys_boot.z3_mb = 128;
-    bm_boot_z3_mb = 128;
+       Emu68 adds the Pi's spare memory on top. v1.91: or 8 MB of Zorro II
+       alone, for programs that only know 24-bit addresses. */
+    if (!msys.z2_mb) msys.z3_mb = msys_boot.z3_mb = 128;
+    bm_boot_z3_mb = (uint32_t)msys.z3_mb;             /* 0 with the Zorro II card */
     bm_boot_z2_mb = (uint32_t)msys.z2_mb;
 
     frf_boot_progress(15);
@@ -1944,7 +1947,7 @@ void bm_osd_chip_step(int dir)
     msys.chip_kb = v[i < 0 ? 0 : i > 2 ? 2 : i];
 }
 int  bm_osd_z2_mb(void) { return msys.z2_mb; }
-void bm_osd_z2_step(int dir) { (void)dir; msys.z2_mb = msys.z2_mb ? 0 : 8; }
+void bm_osd_z2_step(int dir) { (void)dir; msys.z2_mb = msys.z2_mb ? 0 : 8; msys.z3_mb = msys.z2_mb ? 0 : 128; }
 int  bm_osd_z3_mb(void) { return msys.z3_mb; }
 void bm_osd_z3_step(int dir)
 {

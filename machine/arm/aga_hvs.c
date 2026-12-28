@@ -2221,7 +2221,7 @@ static const char *const osd_label[OI_N] = {
     "Controller", "Amiga port", "Fire", "Fire 2", "Jump", "Autofire", "Autofire rate", "Keyboard autofire", "Buttons held", "Temperature", "Stereo", "Mouse speed", "Audio filter", "New hard disk", "Clock (measured)", "Sound channels", "Emu68 RAM", "CPU speed", "CD0", "Right Ctrl",
     "Bluetooth", "Search controllers", "Found 1", "Found 2", "Found 3", "Found 4", "Paired",
     "WLAN", "Network", "Status", "File page", "Share", "Share password", "Amiga in network", "CD0 automatic", "Menu button", "Chip RAM speed", "USB stick", "USB automatic", "Floppy sounds", "CD music", "Smooth scrolling", "Set to default", "My setup", "Save setup as", "Delete my setup", "Quick start",
-    "CD32 pad", "Pseudo stereo", "Stereo delay", "Zorro II RAM",
+    "CD32 pad", "Pseudo stereo", "Stereo delay", "Fast RAM",
     "Device", "Assign all", "Up", "Down", "Left", "Right", "Cross / A", "Circle / B", "Square / X", "Triangle / Y",
     "L1", "R1", "L2", "R2", "L3 (stick)", "R3 (stick)", "Select", "Start", "Home / PS", "Remove setup",
     "Save", "Defaults", "Restart", "Power off", "Help",
@@ -2239,7 +2239,7 @@ static const char *const osd_label_de[OI_N] = {
     "Controller", "Amiga-Port", "Feuer", "Feuer 2", "Springen", "Dauerfeuer", "Dauerfeuer-Rate", "Tastatur-Dauerfeuer", "Gedrueckt", "Temperatur", "Stereo", "Maus-Tempo", "Audiofilter", "Neue Festplatte", "Takt (gemessen)", "Tonkanaele", "Emu68-RAM", "CPU-Tempo", "CD0", "Rechte Strg",
     "Bluetooth", "Controller suchen", "Gefunden 1", "Gefunden 2", "Gefunden 3", "Gefunden 4", "Gekoppelt",
     "WLAN", "Netzwerk", "Status", "Dateiseite", "Freigabe", "Freigabe-Passwort", "Amiga im Netz", "CD0 automatisch", "Menue-Taste", "Chip-RAM-Tempo", "USB-Stick", "USB automatisch", "Floppy-Geraeusche", "CD-Musik", "Ruhiges Scrollen", "Standard setzen", "Mein Setup", "Setup speichern", "Mein Setup weg", "Schnellstart",
-    "CD32-Pad", "Pseudo-Stereo", "Stereo-Verzoeg.", "Zorro-II-RAM",
+    "CD32-Pad", "Pseudo-Stereo", "Stereo-Verzoeg.", "Fast-RAM",
     "Geraet", "Alle zuweisen", "Hoch", "Runter", "Links", "Rechts", "Kreuz / A", "Kreis / B", "Quadrat / X", "Dreieck / Y",
     "L1", "R1", "L2", "R2", "L3 (Stick)", "R3 (Stick)", "Select", "Start", "Home / PS", "Setup loeschen",
     "Speichern", "Standard", "Neustart", "Ausschalten", "Hilfe",
@@ -2501,7 +2501,7 @@ static int osd_amiga_fastmem(int zorro, uint32_t *fr, uint32_t *tot)
         if (!osd_peek68k(node + 12, &attr) || !osd_peek68k(node + 20, &lo) ||
             !osd_peek68k(node + 24, &hi) || !osd_peek68k(node + 28, &fre)) return 0;
         attr &= 0xFFFF;                                       /* mh_Attributes at +14 */
-        if (lo >= 0x200000u && lo < 0xA00000u) { node = succ; continue; }    /* the Zorro II card has a row of its own */
+        if (lo >= 0x200000u && lo < 0xA00000u) { node = succ; continue; }    /* the Zorro II card */
         int inz = zb && lo >= zb && lo < ze;
         if (!(attr & 2) && hi > lo && inz == !!zorro) { t += hi - lo; f += fre; n++; }   /* not MEMF_CHIP */
         node = succ;
@@ -2904,7 +2904,7 @@ static void osd_value_text(int item, char *buf)
         break;
     }
     case OI_CHIPRAM: v = bm_osd_chip_kb(); s = v == 512 ? "512 KB" : v == 1024 ? "1 MB" : "2 MB"; break;
-    case OI_Z2RAM: s = bm_osd_z2_mb() ? "8 MB" : osd_en() ? "Off" : "Aus"; break;    /* v1.91: for programs with 24-bit addresses */
+    case OI_Z2RAM: s = bm_osd_z2_mb() ? "8 MB (Zorro II)" : "Max"; break;    /* v1.91: 8 MB: for programs with 24-bit addresses */
     case OI_FASTRAM: {
         /* Pi4000: what AmigaOS has, like the Workbench title - free and
            total of every memory that is not Chip RAM, in bytes */
@@ -2918,6 +2918,7 @@ static void osd_value_text(int item, char *buf)
     case OI_EMURAM: {   /* v1.26: the Pi's RAM that Emu68 gives AmigaOS beside the board */
         uint32_t fr, tot;
         if (osd_amiga_fastmem(0, &fr, &tot) && tot) { osd_mem_text(buf, fr, tot); return; }
+        if (bm_osd_z2_mb()) { s = osd_en() ? "None" : "Keins"; break; }
         s = osd_en() ? "- (no AmigaOS)" : "- (kein AmigaOS)";
         break;
     }
