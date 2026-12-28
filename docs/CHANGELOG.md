@@ -5,6 +5,7 @@ Newest version at the top. Each section can be copied as it is into the text of 
 ## Not released yet
 
 - **Bluetooth controllers: buttons no longer go dead in the middle of a game** (all models with Bluetooth): the radio may pass a controller's report on in several pieces, and can begin with that at any moment. Pi4000 read only the first piece and threw the report away as damaged. Now the pieces are put together. Seen on a Pi 500 with a Bluetooth test kernel and a PS4-type controller (`packets come in pieces (54 of 83 bytes)` in the log), and played there since, in sessions of 65, 44 and 27 minutes. New PC test `test_bt_pieces.c`; the driver of v1.90 fails it. **Not tested on a Pi 3, Zero 2 W, 4 or 400 yet.**
+- **Paired Bluetooth controllers that connect but then only blink** (all models with Bluetooth): some PS4-type controllers wait for the other side to open the channels when they come back. Pi4000 waited too, and nothing happened. Now it opens them after 0.7 seconds. One that has no channels and sends nothing after 10 seconds is hung up, so that the menu does not say "connected" for ever. Seen and tried on a Pi 500 with a Bluetooth test kernel (`opens no channels, so we do` in the log). Its behaviour with controllers that are slow, or open their channels themselves just then, was tried on the PC only. New PC test `test_bt_waits.c`; the driver of v1.90 fails it. **Not tested on a Pi 3, Zero 2 W, 4 or 400 yet.**
 
 ## v1.91
 

@@ -158,6 +158,9 @@ typedef struct {
     uint8_t  sdp_cfg, ask;            /* ask: 1 to be asked, 2 asked, 3 known, 4 it does not say */
     uint64_t ask_t;
     struct btpad bp;
+    uint64_t in_t;                    /* it came by itself, then; 0: we called it, or its channels are open */
+    uint64_t enc_t;                   /* encrypted since */
+    uint8_t  took;                    /* it opened no channels, so we do: 1 encryption asked for, 2 channels */
     uint16_t l2_have, l2_need;        /* an L2CAP packet that comes in pieces */
     uint8_t  l2[4 + 700];
 } conn_t;
@@ -1275,6 +1278,7 @@ static void on_event(const uint8_t *e, int n)
         kprintf("[BT] %s connected\n", t);
         say(c->outgoing ? "verbunden, koppelt..." : "verbunden", c->outgoing ? "connected, pairing..." : "connected", -1);
         if (c->outgoing) auth_start(c);
+        else c->in_t = now_ms();
         c->name_ask = !c->outgoing || !name_ok(c->name);
         next_name_request();
         break;
@@ -1323,6 +1327,7 @@ static void on_event(const uint8_t *e, int n)
         k->type = p[22];
         conn_t *c = conn_by_addr(p);
         if (c && c->name[0]) memcpy(k->name, c->name, sizeof k->name);
+        if (c && c->in_t) c->in_t = now_ms();     /* just paired: its time to open the channels begins now */
         if (!k->name[0]) { k->name[0] = '?'; k->name[1] = 0; }
         if (c && !name_ok(k->name)) { c->name_ask = 1; next_name_request(); }
         keys_dirty = 1;
@@ -1351,6 +1356,7 @@ static void on_event(const uint8_t *e, int n)
                 break;
             }
             kprintf("[BT] pairing failed (%02x)\n", p[0]);
+            if (c->took && c->in_t && p[0] != 0x05 && p[0] != 0x06) break;   /* it came by itself and may be doing the same just now: back_watch goes on */
             say("Koppeln fehlgeschlagen", "pairing failed", p[0]);
             uint8_t d[3] = { (uint8_t)c->handle, (uint8_t)(c->handle >> 8), 0x13 };   /* remote user ended */
             cmd(0x0406, d, 3);
@@ -1365,6 +1371,7 @@ static void on_event(const uint8_t *e, int n)
         if (c && c->le) { le_encrypted(c, p[0], p[3]); break; }
         if (!c || p[0]) break;
         c->encrypted = p[3];
+        c->enc_t = now_ms();
         if (c->outgoing && c->encrypted && !c->ctl_l) l2_connect(c, 0x11);
         break;
     }
@@ -1401,6 +1408,36 @@ static void fail(const char *why)
 
 static void go(int s) { st = s; st_t = now_ms(); }
 static void bm_bt_menu_service(void);
+
+/* A paired controller that came back opens its two channels itself. Some
+   clones ask for our service list first (PSM 1), get none and then wait,
+   blinking: open the channels for them. When that does not help either, hang
+   up, so that the menu does not say "connected" for ever. */
+static void back_watch(uint64_t t)
+{
+    for (int i = 0; i < MAXCONN; i++) {
+        conn_t *c = &conns[i];
+        if (!c->used || !c->in_t || c->handle == 0xffff) continue;
+        if (c->hello || c->reports) { c->in_t = 0; continue; }
+        int waits = !c->ctl_l && t - c->in_t > 700 && key_find(c->addr);            /* no key yet: it is just pairing */
+        if (waits && c->encrypted && c->took < 2) {
+            if (t - c->enc_t < 300) continue;     /* only just encrypted: it may be about to open them itself */
+            c->took = 2;
+            c->outgoing = 1;
+            kprintf("[BT] %s: opens no channels, so we do (encrypted)\n", c->name[0] ? c->name : "controller");
+            l2_connect(c, 0x11);
+        } else if (waits && !c->encrypted && !c->took) {
+            c->took = 1;
+            kprintf("[BT] %s: opens no channels, so we do (not encrypted yet)\n", c->name[0] ? c->name : "controller");
+            auth_start(c);
+        } else if (t - c->in_t > 10000) {
+            uint8_t d[3] = { (uint8_t)c->handle, (uint8_t)(c->handle >> 8), 0x13 };
+            kprintf("[BT] %s: no channels after 10 s - hanging up\n", c->name[0] ? c->name : "controller");
+            c->in_t = 0;
+            cmd(0x0406, d, 3);
+        }
+    }
+}
 
 static void bt_step(void);
 /* core 2: one step, and a note in the log when one ever took long */
@@ -1589,6 +1626,7 @@ static void bt_step(void)
             kprintf("[BT] ready: %s, address %s\n", chip, a);
         }
         le_service();
+        back_watch(t);
         if (scanning && t > scan_end + 2000) { le_search_end(); scanning = 0; }
         {   static uint32_t ov_said;
             if (rx_overrun != ov_said && t % 1000 < 20) { ov_said = rx_overrun; kprintf("[BT] receive overruns so far: %u, headers dropped %u\n", ov_said, rx_resync); } }
@@ -1641,7 +1679,7 @@ static void bm_bt_menu_service(void)
             }
             conn_t *c = conn_new(found[i].addr);
             if (c && c->handle != 0xffff) {            /* v1.12: still connected - just pair (was: 0405 status 0b) */
-                c->outgoing = 1; c->auth_retried = 0;
+                c->outgoing = 1; c->auth_retried = 0; c->in_t = 0;
                 auth_start(c);
                 kprintf("[BT] pairing with \"%s\" (already connected)\n", c->name);
                 say("verbindet...", "connecting...", -1);
