@@ -26,10 +26,11 @@ static uint8_t ram[512 * 1024];
 static uint8_t q[64][256]; static int qr, qw;
 static int dead, mute, cmds_open, cmds_most, cmds, data; static uint8_t max_ = 20;
 static uint16_t open_id;
+static int fc, fc_irq, fc_ack, pushed, asleep;      /* v1.88: "no more data", data that came all the same */
 static void out(int chan, const uint8_t *p, int n)
 {
     uint8_t *f = q[qw++ % 64]; int l = 12 + n; memset(f, 0, 256);
-    put16(f, l); put16(f + 2, ~l & 0xffff); put32(f + 4, (uint32_t)chan << 8 | 12u << 24); put32(f + 8, (uint32_t)max_ << 8);
+    put16(f, l); put16(f + 2, ~l & 0xffff); put32(f + 4, (uint32_t)chan << 8 | 12u << 24); put32(f + 8, (uint32_t)max_ << 8 | (fc ? 4u : 0) | 0x80u);
     memcpy(f + 12, p, n);
 }
 static void answer(void) { uint8_t a[20] = { 0 }; put32(a, 1); put32(a + 8, (uint32_t)open_id << 16); out(0, a, 20); cmds_open = 0; }
@@ -39,11 +40,13 @@ static int cmd53(int fn, int write, uint32_t addr, int incr, uint8_t *buf, uint3
     T += 5 + len / 12;
     if (fn == 1) {
         uint32_t a = (sbwin & 0xffff8000u) + (addr & 0x7fff);
-        if (!write) { if (a + len <= sizeof ram) memcpy(buf, ram + a, len); else { memset(buf, 0, len); if (a == 0x18002000u + SD_INTSTATUS && qr != qw && !dead) put32(buf, I_HMB_FRAME); } }
+        if (!write) { if (a + len <= sizeof ram) memcpy(buf, ram + a, len); else { memset(buf, 0, len); if (a == 0x18002000u + SD_INTSTATUS && !dead) { put32(buf, (qr != qw ? I_HMB_FRAME : 0) | (fc_irq ? I_HMB_FC_STATE : 0) | (fc_ack ? I_HMB_FC_CHANGE : 0)); fc_ack = 0; } } }
         return 0;
     }
     if (write) {
         if (dead) return 0;
+        if ((buf[5] & 15) == 2 && (fc || fc_irq)) pushed++;
+        if (asleep) { if ((buf[5] & 15) == 0) { cmds_open = 1; open_id = (uint16_t)(get32(buf + 20) >> 16); max_ = (uint8_t)(buf[4] + 21); } else data++; return 0; }
         if ((buf[5] & 15) == 0) { cmds++; if (++cmds_open > cmds_most) cmds_most = cmds_open; open_id = (uint16_t)(get32(buf + 20) >> 16); }
         else if (++data % 4 == 0 && !mute) { uint8_t p[40] = { 0x20, 0, 0, 0, 2 }; max_ = (uint8_t)(buf[4] + 21); out(2, p, 40); }     /* the PC's answer */
         max_ = (uint8_t)(buf[4] + 21);
@@ -59,7 +62,7 @@ static void start(void)
     c_sdio = &sd; chip_id = 43430; ram_base = 0; ram_size = sizeof ram;
     st = S_RUN; w_state = BM_WLAN_CONNECTED; link_up = keyed = 1; events_ok = 1;
     scpy(w_cur_ssid, "Home", 33); scpy(w_join_ssid, "Home", 33); scpy(w_join_pw, "geheim12", 65); w_join_secure = 1;
-    tx_seq = 0; tx_max = 20; dead = mute = 0; qr = qw = 0; cmds_open = 0; wake_due = wake_out = wake_lost = 0; wake_ok = 1; said[0] = 0; links = down = 0; held_until = 0; w_want_on = w_want_join = 0; txq_rd = txq_wr;
+    tx_seq = 0; tx_max = 20; dead = mute = 0; qr = qw = 0; cmds_open = 0; wake_due = wake_out = wake_lost = 0; wake_ok = 1; said[0] = 0; links = down = 0; fc = fc_irq = fc_ack = pushed = asleep = 0; fc_reset(); fc_n = fc_us = fc_late = 0; held_until = 0; w_want_on = w_want_join = 0; txq_rd = txq_wr;
     /* the firmware's own notes, as in the real chip */
     put32(ram + sizeof ram - 65536 - 4, 0x4000);
     put32(ram + 0x4000, 0x403); put32(ram + 0x4004, 0x5000); put32(ram + 0x4010, 0); put32(ram + 0x4014, 0x6000);
@@ -82,6 +85,16 @@ int main(void)
 {
     start(); go_on(60, 700, 1);
     check("a minute of copying: goes on", st == S_RUN && data > 10000);
+    start(); go_on(2, 700, 1); fc = 1; { uint8_t p[40] = { 0x20, 0, 0, 0, 2 }; out(2, p, 40); } go_on(.05, 0, 1); pushed = 0; int d0 = data; go_on(1, 700, 1);
+    check("the chip wants no more data: it gets none", !pushed && data == d0 && txq_wr != txq_rd);
+    fc = 0; { uint8_t p[40] = { 0x20, 0, 0, 0, 2 }; out(2, p, 40); } go_on(1, 700, 1);
+    check("it takes it back: on it goes", data > d0 + 300 && st == S_RUN);
+    start(); go_on(2, 700, 1); fc_irq = fc_ack = 1; go_on(.01, 700, 1); pushed = 0; go_on(1, 700, 1); int p1 = pushed; fc_irq = 0; fc_ack = 1; d0 = data; go_on(1, 700, 1);
+    check("the same by interrupt", !p1 && data > d0 + 300);
+    start(); go_on(2, 700, 1); fc = 1; go_on(8, 700, 1); fc = 0; d0 = data; go_on(1, 700, 1);
+    check("never taken back, but the chip lives: not held up for ever, not started again", fc_late > 1 && data > d0 + 300 && st == S_RUN);
+    start(); go_on(2, 700, 1); asleep = 1; d0 = data; go_on(10, 700, 0);
+    check("the chip only makes room at a command: the last room is kept for one", st == S_RUN && data > d0 + 300);
     start(); cmds = cmds_most = 0; go_on(20, 5000, 1);
     check("many small answers: never two small commands at once", cmds > 20 && cmds_most == 1);
     start(); go_on(120, 0, 0);

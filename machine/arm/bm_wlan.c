@@ -717,6 +717,8 @@ static uint32_t nvram_pack(uint8_t *t, uint32_t n)
 #define SD_TOSBMAILBOX 0x40
 #define SD_TOSBMBDATA  0x48
 #define SD_TOHOSTMBDATA 0x4c
+#define I_HMB_FC_STATE (1u << 4)
+#define I_HMB_FC_CHANGE (1u << 5)
 #define I_HMB_FRAME    (1u << 6)
 #define I_HMB_HOST     (1u << 7)
 
@@ -739,6 +741,29 @@ static int f2_write(uint8_t *buf, uint32_t len)
     if (n > 512) n = (n + 511) & ~511u;                   /* whole blocks */
     for (uint32_t k = len; k < n; k++) buf[k] = 0;
     return cmd53(2, 1, 0x8000, 1, buf, n);
+}
+
+/* v1.88 (issue #61): the chip says when it wants no more data: in every frame's
+   header, one bit per priority (ours, best effort, is bit 2 - as in Linux's
+   prio2prec), and older firmware with an interrupt. Until v1.87 both were
+   passed over and it was given data as long as it had room by the count, which
+   Linux and Plan 9 never do. If it does not take it back within two seconds,
+   the word is not waited for any longer. */
+#define FC_OURS (1u << 2)
+static uint8_t fc_mask;                     /* from the last frame's header */
+static int fc_line, fc_was;                 /* from the interrupt; held up at the last look */
+static uint64_t fc_since;
+static uint32_t fc_n, fc_us, fc_late;       /* for log.txt: how often, how long, given up */
+static uint32_t tx_unheard;                 /* frames given to it since the last one from it */
+static void fc_reset(void) { fc_mask = 0; fc_line = fc_was = 0; tx_unheard = 0; }
+static int flow_off(void)
+{
+    int off = fc_line || (fc_mask & FC_OURS);
+    uint64_t t = us_now();
+    if (off && !fc_was) { fc_was = 1; fc_since = t; fc_n++; }
+    if (!off && fc_was) { fc_was = 0; fc_us += (uint32_t)(t - fc_since); }
+    if (off && t - fc_since > 2000000) { fc_late++; fc_us += (uint32_t)(t - fc_since); fc_mask = 0; fc_line = fc_was = 0; return 0; }
+    return off;
 }
 
 static int credit(void) { uint8_t d = (uint8_t)(tx_max - tx_seq); return d != 0 && !(d & 0x80); }
@@ -775,7 +800,7 @@ static int send_frame(int chan, uint8_t *buf, uint32_t len)
     int rc = f2_write(buf, len);
     tx_end = us_now();
     if (rc) kprintf("[WLAN] send on channel %d: error %d\n", chan, rc);
-    else tx_frames++;
+    else { tx_frames++; tx_unheard++; }
     return rc;
 }
 
@@ -829,6 +854,8 @@ static int read_frames(int max)
         }
         uint32_t sw2 = get32(rxb + 8);
         uint8_t mx = (uint8_t)(sw2 >> 8);
+        fc_mask = (uint8_t)sw2;
+        tx_unheard = 0;
         if ((uint8_t)(mx - tx_seq) <= 0x40) tx_max = mx;
         rx_seq = rxb[4] + 1;
         handle_frame(rxb, len);
@@ -844,7 +871,14 @@ static void poll(void)
 {
     uint32_t is = bp_rd(c_sdio->base + SD_INTSTATUS);
     if (is == 0xffffffffu) return;
-    if (is) bp_wr(c_sdio->base + SD_INTSTATUS, is);
+    if (is) {
+        bp_wr(c_sdio->base + SD_INTSTATUS, is);
+        fc_line = !!(is & I_HMB_FC_STATE);
+        if (is & I_HMB_FC_CHANGE) {                            /* it may have changed again meanwhile (as Linux) */
+            uint32_t now = bp_rd(c_sdio->base + SD_INTSTATUS);
+            fc_line = now != 0xffffffffu && (now & (I_HMB_FC_STATE | I_HMB_FC_CHANGE)) != 0;
+        }
+    }
     if (is & I_HMB_HOST) {
         uint32_t d = bp_rd(c_sdio->base + SD_TOHOSTMBDATA);
         bp_wr(c_sdio->base + SD_TOSBMAILBOX, 2u);              /* INT_ACK */
@@ -1162,7 +1196,10 @@ int bm_wlan_tx(const uint8_t *eth, uint32_t len)
 static void tx_drain(void)
 {
     int had = txq_rd != txq_wr;
-    while (txq_rd != txq_wr && credit()) {
+    while (txq_rd != txq_wr && credit() && !flow_off()) {
+        /* v1.88: the last room is wake_chip()'s for a while: all of it given to
+           data, a frame the chip had overlooked could not be brought to its notice */
+        if (wake_ok && (uint8_t)(tx_max - tx_seq) == 1 && us_now() - tx_end < 20000) break;
         uint32_t k = txq_rd % TXQ;
         uint32_t n = txq_len[k];
         uint8_t *p = txb;
@@ -1276,6 +1313,11 @@ static int proto_init(void)
        WS-Discovery (Windows "Netzwerk"), NetBIOS broadcasts */
     { uint8_t one[4]; put32(one, 1); if (iovar_set3("allmulti", one, 4)) kprintf("[WLAN] allmulti refused\n"); }
 
+    /* v1.88: no wandering between access points of one name by itself (three in
+       issue #61) - we pick one; if it is lost, we search again. Off on
+       Raspberry Pi OS and Plan 9 as well. */
+    { int ro = iovar_set_int("roam_off", 1), rb1 = iovar_set_int("bcn_timeout", 8);
+      if (ro | rb1) kprintf("[WLAN] roaming off: %d, %d\n", ro, rb1); }
     ioctl_set3(86, 0);                                          /* PM off: answers at once */
     if (ioctl_set3(2, 1)) { kprintf("[WLAN] UP refused\n"); return -1; }
     return 0;
@@ -1628,11 +1670,13 @@ static char held_ssid[33];
 static void net_let_go(void) { if (held_until) { held_until = 0; bm_net_link(0); } }
 static int chip_hung(uint64_t t)
 {
-    static uint32_t rx_was; static uint64_t alive;
-    if (rx_was != rx_frames || w_state != BM_WLAN_CONNECTED) { rx_was = rx_frames; alive = t; wake_lost = 0; return 0; }
-    if (t - alive < 3000000u || !((txq_rd != txq_wr && !credit()) || (wake_ok && wake_lost >= 4))) return 0;
+    static uint32_t rx_was, late_was; static uint64_t alive;
+    if (rx_was != rx_frames || w_state != BM_WLAN_CONNECTED) { rx_was = rx_frames; late_was = fc_late; alive = t; wake_lost = 0; return 0; }
+    if (t - alive < 3000000u || !((txq_rd != txq_wr && (!credit() || flow_off() || fc_late != late_was)) || (wake_ok && wake_lost >= 4))) return 0;
     kprintf("[WLAN] %u s: the chip has stopped (credit %u/%u, %u frames waiting, %u commands unanswered) - starting it again\n",
             (uint32_t)(t / 1000000), (unsigned)tx_seq, (unsigned)tx_max, txq_wr - txq_rd, (unsigned)wake_lost);
+    kprintf("[WLAN] chip: %u frames given to it since its last one, flow %02x/%d, held up %u times, %u ms, given up %u\n",
+            tx_unheard, fc_mask, fc_line, fc_n, fc_us / 1000, fc_late);
     kprintf("[WLAN] chip: interrupts %08x, message %08x, clock %02x\n", bp_rd(c_sdio->base + SD_INTSTATUS),
             bp_rd(c_sdio->base + SD_TOHOSTMBDATA), rb(1, SB_CHIPCLKCSR));
     chip_says();
@@ -2011,6 +2055,7 @@ void bm_wlan_service(void)
         kprintf("[WLAN] function 2 on, firmware running (save/restore %s)\n", sr ? "on" : "off");
         tx_seq = 255; tx_max = 0; rx_seq = 0;
         wake_due = wake_out = wake_lost = wake_ok = 0;
+        fc_reset();
         go(S_PROTO);
         return;
     }
@@ -2080,9 +2125,9 @@ void bm_wlan_service(void)
         static uint64_t st_at;
         if (w_state == BM_WLAN_CONNECTED && t - st_at > 30000000) {
             st_at = t;
-            kprintf("[WLAN] %u s: frames in %u (data %u: broadcast %u, multicast %u), out %u, dropped %u/%u, credit %u/%u, SDIO errors %u\n",
+            kprintf("[WLAN] %u s: frames in %u (data %u: broadcast %u, multicast %u), out %u, dropped %u/%u, credit %u/%u, SDIO errors %u, held up %u times, %u ms\n",
                     (uint32_t)(t / 1000000), rx_frames, rx_data, rx_bcast, rx_mcast, tx_frames, rx_drops, tx_drops,
-                    (unsigned)tx_seq, (unsigned)tx_max, sd_errs);
+                    (unsigned)tx_seq, (unsigned)tx_max, sd_errs, fc_n, fc_us / 1000);
         }
     }
     if (w_state == BM_WLAN_JOINING) {
@@ -2148,9 +2193,12 @@ void bm_wlan_service(void)
             int pw_wrong = w_join_secure && !no_m1 && (join_done || join_fail == 215 || join_fail == 202 || join_fail == 223 || join_fail == 214) && !keyed;
             if ((!pw_wrong || join_saved) && w_join_ssid[0]) {
                 uint32_t wait = no_m1 && !join_retries ? 1000000u : join_retries < 3 ? 5000000u << join_retries : 30000000u;
+                /* v1.88: a connection is being kept for us: the first join after the chip
+                   was started again fails, the access point still knows the old one */
+                if (held_until) wait = 1500000u;
                 join_retries++;
                 join_retry_at = us_now() + wait;
-                kprintf("[WLAN] trying again in %u s\n", wait / 1000000);
+                kprintf("[WLAN] trying again in %u ms\n", wait / 1000);
             }
         }
     } else if (w_state == BM_WLAN_CONNECTED && !link_up) {

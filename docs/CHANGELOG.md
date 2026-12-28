@@ -2,6 +2,15 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.89
+
+- **WLAN: the chip stopped again and again while a lot was copied from the share** (issue #61, thanks to VelocityNL for the second log; all models with the Pi's own WLAN): v1.87 did start it again, five times in two minutes, until the PC gave up. The chip's firmware had not crashed, it just took and gave nothing any more. Pi4000 did not listen to the chip in one point: it says in every frame when it wants no more data, and Pi4000 passed over that and went on sending. Now it waits, as Linux does.
+- The last free place for a frame is kept for the small command that brings a frame the chip has overlooked to its notice. Before, data could take that one too, and then nothing could go on.
+- The chip no longer changes between several access points of the same name by itself (there are three in that report). Pi4000 picks the strongest one, and searches again if it is lost.
+- Should the chip stop all the same, the network is back sooner: the first join after it was started again always failed there, and the next try came 5 seconds later. Now it comes after 1.5 seconds.
+- log.txt says how often and how long the chip held the data up.
+- Checked on the PC with a made-up chip: the test fails without the first two changes. **That the chip stopped because of this is likely, but not proven, and it has not been tested on a real Pi yet.**
+
 ## v1.88
 
 - **Installing software to a folder drive: "Please replace volume Data in any drive", then everything stands still** (issue #62, thanks to VelocityNL for the log; seen on a Pi 3): two faults of ours met there. When the SD card failed at a write, Pi4000 told the Amiga error 218, which AmigaDOS reads as "the disk is not there" - hence the question for a volume that was there all along. Now it is 296, a read/write error, and "Retry" makes sense.
