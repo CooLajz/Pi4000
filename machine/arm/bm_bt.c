@@ -158,11 +158,12 @@ typedef struct {
     uint8_t  sdp_cfg, ask;            /* ask: 1 to be asked, 2 asked, 3 known, 4 it does not say */
     uint64_t ask_t;
     struct btpad bp;
+    uint16_t l2_have, l2_need;        /* an L2CAP packet that comes in pieces */
+    uint8_t  l2[4 + 700];
 } conn_t;
 /* one is asked at a time; what was learned stays until the Pi is off */
 static struct btp_sdp sdp;
 static conn_t *sdp_who;
-static uint8_t sdp_pkt[700]; static int sdp_have, sdp_need;
 static struct { uint8_t addr[6]; struct btpad bp; } known[MAXCONN];
 static unsigned known_n;
 static conn_t conns[MAXCONN];
@@ -622,7 +623,7 @@ static void sdp_service(void)
     for (int i = 0; i < MAXCONN; i++) {
         conn_t *c = &conns[i];
         if (!c->used || c->ask != 1 || t - c->ask_t < 100) continue;
-        memset(&sdp, 0, sizeof sdp); sdp_need = 0;
+        memset(&sdp, 0, sizeof sdp);
         sdp_who = c; c->ask = 2; c->ask_t = t; c->sdp_cfg = 0; c->sdp_r = 0;
         l2_connect(c, 0x01);
         return;
@@ -1017,6 +1018,21 @@ static void on_hid(conn_t *c, const uint8_t *p, int n)
 static void next_name_request(void);
 #include "bm_btle.h"
 
+/* one whole L2CAP packet: length, channel, data */
+static void on_l2cap(conn_t *c, const uint8_t *q)
+{
+    int len = q[0] | q[1] << 8;
+    uint16_t cid = (uint16_t)(q[2] | q[3] << 8);
+    const uint8_t *p = q + 4;
+    if (cid && cid == c->sdp_l) sdp_data(c, p, len);
+    else if (cid == 0x0001) on_signal(c, p, len);
+    else if (cid == c->int_l) on_hid(c, p, len);
+    else if (cid == c->ctl_l) { /* control answers (DS4 feature report): nothing to do */ }
+}
+
+/* The radio may pass on an L2CAP packet in pieces, as they came over the air:
+   a first one, then continuations. Whether it does can change while a
+   controller is connected. */
 static void on_acl(const uint8_t *a, int n)
 {
     if (n < 4) return;
@@ -1024,26 +1040,23 @@ static void on_acl(const uint8_t *a, int n)
     int pb = (a[1] >> 4) & 3;
     conn_t *c = conn_by_handle(h);
     if (c && c->le) { le_acl(c, a, n); return; }
-    if (c && pb == 1 && c == sdp_who && sdp_need) {   /* v1.80: an SDP answer may come in several pieces */
-        int k = n - 4;
-        if (k > sdp_need - sdp_have) k = sdp_need - sdp_have;
-        memcpy(sdp_pkt + sdp_have, a + 4, (size_t)k); sdp_have += k;
-        if (sdp_have == sdp_need) { sdp_need = 0; sdp_data(c, sdp_pkt, sdp_have); }
-        return;
-    }
-    if (!c || pb == 1 || n < 8) return;           /* continuation fragments: not needed for pads */
-    int len = a[4] | a[5] << 8;
-    uint16_t cid = (uint16_t)(a[6] | a[7] << 8);
-    const uint8_t *p = a + 8;
-    if (cid && cid == c->sdp_l) {
-        if (len <= n - 8) sdp_data(c, p, len);
-        else if (len <= (int)sizeof sdp_pkt) { memcpy(sdp_pkt, p, (size_t)(n - 8)); sdp_have = n - 8; sdp_need = len; }
-        return;
-    }
-    if (len > n - 8) len = n - 8;
-    if (cid == 0x0001) on_signal(c, p, len);
-    else if (cid == c->int_l) on_hid(c, p, len);
-    else if (cid == c->ctl_l) { /* control answers (DS4 feature report): nothing to do */ }
+    if (!c) return;
+    const uint8_t *p = a + 4;
+    int len = n - 4;
+    if (pb != 1) {                                /* a new packet; an unfinished one is lost */
+        c->l2_have = c->l2_need = 0;
+        if (len < 4) return;
+        int need = 4 + (p[0] | p[1] << 8);
+        if (len >= need) { on_l2cap(c, p); return; }
+        if (need > (int)sizeof c->l2) return;
+        c->l2_need = (uint16_t)need;
+        static int said;
+        if (!said) { said = 1; kprintf("[BT] %s: packets come in pieces (%d of %d bytes)\n", c->name[0] ? c->name : "controller", len, need); }
+    } else if (!c->l2_need) return;               /* a piece without a beginning */
+    if (c->l2_have + len > c->l2_need) { c->l2_have = c->l2_need = 0; return; }
+    memcpy(c->l2 + c->l2_have, p, (size_t)len);
+    c->l2_have = (uint16_t)(c->l2_have + len);
+    if (c->l2_have == c->l2_need) { c->l2_have = c->l2_need = 0; on_l2cap(c, c->l2); }
 }
 
 /* ---- events ------------------------------------------------------------------ */

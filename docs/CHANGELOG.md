@@ -2,6 +2,10 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## Not released yet
+
+- **Bluetooth controllers: buttons no longer go dead in the middle of a game** (all models with Bluetooth): the radio may pass a controller's report on in several pieces, and can begin with that at any moment. Pi4000 read only the first piece and threw the report away as damaged. Now the pieces are put together. Seen on a Pi 500 with a Bluetooth test kernel and a PS4-type controller (`packets come in pieces (54 of 83 bytes)` in the log), and played there since, in sessions of 65, 44 and 27 minutes. New PC test `test_bt_pieces.c`; the driver of v1.90 fails it. **Not tested on a Pi 3, Zero 2 W, 4 or 400 yet.**
+
 ## v1.91
 
 - **New: Zorro II RAM** (F11 → Memory, all models; asked for by alynna in issue #63): a Fast RAM card with 8 MB below 16 MB, as many a real A4000 had one, for old programs that need memory with 24-bit addresses. **Off by default**, and nothing changes while it is off. It needs a restart; the setting is `fastmem_size` in the `.uae` file, as in WinUAE (`8` = on). A `.uae` file of your own that already has a `fastmem_size` above 0 switches it on.
