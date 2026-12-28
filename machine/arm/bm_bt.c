@@ -149,7 +149,7 @@ typedef struct {
     uint8_t  ds4_set;                 /* DS4: report rate and lamp sent */
     uint8_t  sw_full;                 /* Switch: times full mode (0x30) asked for */
     uint64_t sw_t;
-    uint16_t crc_ok, crc_bad;         /* DS4 0x11: reports whose CRC-32 matched / did not */
+    uint32_t crc_ok, crc_bad;         /* DS4 0x11: reports whose CRC-32 matched / did not (16 bits were full after 17 minutes) */
     uint32_t want;                    /* buttons (bit 0-12) and directions (bit 16-19) it holds now */
     char     name[32];
     int      name_ask;                /* v1.83: 1 its name is to be asked for */

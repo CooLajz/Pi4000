@@ -2,6 +2,11 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## Not released yet
+
+- **PS4 controllers over Bluetooth: a damaged report is dropped however long you play** (all models with Bluetooth). The count of good reports had 16 bits. After 65,536 of them, about every 17 minutes, it was back at 0, and a damaged report that came next was let through: it could press buttons nobody pressed. Now the count has 32 bits. Found in a log from a Pi 500 with a Bluetooth test kernel; no wrong button press was seen there.
+- New PC test `test_bt_crc_wrap.c`: the real Bluetooth driver with a made-up radio; the driver of v1.88 fails it. Tested on a Pi 500 with a test kernel (v1.83 with Bluetooth and this change): 44 minutes with one controller, the check stayed on. **Not tested on a Pi 3, Zero 2 W, 4 or 400 yet.**
+
 ## v1.89
 
 - **WLAN: the chip stopped again and again while a lot was copied from the share** (issue #61, thanks to VelocityNL for the second log; all models with the Pi's own WLAN): v1.87 did start it again, five times in two minutes, until the PC gave up. The chip's firmware had not crashed, it just took and gave nothing any more. Pi4000 did not listen to the chip in one point: it says in every frame when it wants no more data, and Pi4000 passed over that and went on sending. Now it waits, as Linux does.
