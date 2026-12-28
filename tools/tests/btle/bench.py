@@ -92,6 +92,7 @@ class Radio:
                     self.chip.on_packet(p)
 
 class Pad:
+    pi = 'DC:A6:32:11:22:33'
     def __init__(self, link, addr, name, sc, hides=False, irk=None):
         self.hides, self.irk = hides, irk
         self.name, self.addr = name, addr
@@ -135,7 +136,8 @@ class Pad:
         self.awake = True
         return bytes(16)
     def on_conn(self, c):
-        self.conn = c; self.awake = False                 # as a real Xbox controller: no report by itself before one was read
+        if getattr(self, 'quits', False): asyncio.get_running_loop().create_task(c.disconnect())
+        self.conn = c; self.whole = None; self.said = 0; self.awake = False                 # as a real Xbox controller: no report by itself before one was read
         c.on('disconnection', lambda *_: setattr(self, 'conn', None))
     async def here(self, app=0x3c4):
         ad = [(AdvertisingData.FLAGS, bytes([6])), (AdvertisingData.INCOMPLETE_LIST_OF_16_BIT_SERVICE_CLASS_UUIDS, bytes([0x12, 0x18]))]
@@ -152,7 +154,9 @@ class Pad:
         r = bytearray(16)
         for i, v in enumerate((k.get('x', 32768), k.get('y', 32768), 32768, 32768)): r[2*i:2*i+2] = v.to_bytes(2, 'little')
         r[8:10] = k.get('lt', 0).to_bytes(2, 'little'); r[12] = k.get('hat', 0); r[13:15] = k.get('b', 0).to_bytes(2, 'little'); r[15] = k.get('share', 0)
-        if self.awake: await self.dev.notify_subscriber(self.conn, self.rep, bytes(r))
+        if self.whole is None: self.whole = any(k.irk and self.pi in n for n, k in await self.keep.get_all())       # a pairing without our identity is half done
+        if not self.whole and not self.said: self.said = 1; print('     the pad does not know who we are')
+        if self.awake and self.whole: await self.dev.notify_subscriber(self.conn, self.rep, bytes(r))
 
 class Pi:
     def __init__(self, exe, link, card):
@@ -210,6 +214,17 @@ async def round_(exe, sc, addr, hides=False):
     await pi.start(); await pad.here()
     check(await pi.wait('is back', 5) and await pi.wait(': ready', 5), 'the Pi off and on: it comes back, with the key from the card')
     await tour(pi, pad)
+    # it has lost the key and hangs up as soon as it is connected: after the second time the menu says so
+    for i in range(2):
+        n = len(pi.log); await pad.conn.disconnect() if pad.conn else None; await asyncio.sleep(.4)
+        pad.quits = True; await pad.here(); await pi.wait('disconnected', 5, n + 1); await asyncio.sleep(.4)
+    pad.quits = False
+    for i in range(2):
+        if pi.last('STATUS').startswith('STATUS pair it again'): break
+        pad.quits = True; n = len(pi.log); await pad.here(); await pi.wait('disconnected', 5, n); await asyncio.sleep(.4); pad.quits = False
+    check(pi.last('STATUS').startswith('STATUS pair it again'), 'it hangs up each time: "pair it again"')
+    n = len(pi.log); await pad.here(); pi.do('s'); await pi.wait('STATUS search done', 9, n); pi.do('0'); check(await pi.wait(': ready', 8, n), 'paired again')
+    await asyncio.sleep(.3); await tour(pi, pad)
     # removed in the menu
     n = len(pi.log); pi.do('f'); ok = await pi.wait('disconnected', 4, n); await asyncio.sleep(.3); await pad.here(); await asyncio.sleep(3)
     pi.do('l'); await asyncio.sleep(.2)

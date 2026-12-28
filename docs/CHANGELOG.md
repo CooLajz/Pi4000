@@ -2,6 +2,14 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.87
+
+- **Xbox controllers over Bluetooth: connected, but blinking and dead** (issue #60, thanks to Munjetta for the log; Pi 3, Zero 2 W, 4 and 400): when pairing, Pi4000 now also tells a Bluetooth LE controller who it is. Without that an Xbox controller takes the pairing for half done: its light goes on blinking, it sends nothing, hangs up after about 150 seconds and forgets the Pi. The same is known from Linux on the Raspberry Pi. **A controller paired with v1.85 or v1.86 has to be paired once more:** F11 → Bluetooth → forget all, controller into pairing mode, search, pick it.
+- A Bluetooth LE controller picked in the search is always paired anew. One that hangs up twice in a row as soon as it is connected has lost its pairing: the Bluetooth row then says "pair it again: search first" instead of trying for ever.
+- LE controllers report every 7.5 to 11.25 ms (up to 15 ms before).
+- log.txt has a part of its own for Bluetooth, with the time of every line. Before, the messages of the hard disks washed them out within seconds.
+- Checked on the PC against Bumble, whose made-up controller now stays silent like the real one until it knows who we are: with v1.86 every button test fails, now all pass. **Not tested with a real Xbox controller yet.**
+
 ## v1.86
 
 - **Bluetooth LE controllers: connected in the menu, but dead in games** (issue #60, thanks to Munjetta; Pi 3, Zero 2 W, 4 and 400): Pi4000 asked the controller to send its buttons by itself, but never read them once before that. Real Xbox controllers say yes to this and then stay silent. Now every report is read first, then switched on, for all Bluetooth LE controllers and each time one comes back. Classic Bluetooth controllers work another way and are not touched.

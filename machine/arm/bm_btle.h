@@ -178,7 +178,7 @@ static void le_page(conn_t *c)                         /* LE create connection *
     le_scan_set(0);                                    /* not both at once */
     memcpy(p + 6, c->addr, 6);
     p[12] = 0;                                         /* our own address: the radio's */
-    p[13] = 6; p[15] = 12;                             /* 7.5 to 15 ms from report to report */
+    p[13] = 6; p[15] = 9;                              /* 7.5 to 11.25 ms from report to report: what Xbox controllers get on (v1.87) */
     p[17] = 0; p[19] = 0x90; p[20] = 1;                /* 4 s without a word: gone */
     cmd(0x200d, p, 25);
     l->t0 = l->step_t = now_ms(); l->cancelled = 0;
@@ -232,8 +232,11 @@ static void sm_begin(conn_t *c)
     le_t *l = le_of(c);
     if (le_pooln < 90) { l->sm = SM_RANDOM; l->step_t = now_ms(); return; }       /* le_service() comes back to it */
     le_random(l->na, 16); le_random(l->priv, 32);
-    /* no keys, no screen; bonding and Secure Connections; its key and its identity, ours the older way */
-    static const uint8_t rq[7] = { 0x01, 0x03, 0x00, 0x09, 16, 0x01, 0x03 };
+    /* no keys, no screen; bonding and Secure Connections; keys and identity of
+       both sides. v1.87 (issue #60): ours too - without it an Xbox controller
+       takes the pairing for half done: it is connected, but blinks on, sends
+       nothing, and after 150 seconds hangs up and forgets us. */
+    static const uint8_t rq[7] = { 0x01, 0x03, 0x00, 0x09, 16, 0x03, 0x03 };
     memcpy(l->preq, rq, 7);
     l->sm = SM_RSP; l->stale = 0;
     kprintf("[BT] LE: pairing with \"%s\"\n", c->name);
@@ -257,12 +260,18 @@ static void le_ready(conn_t *c);
 static void sm_keys_done(conn_t *c)
 {
     le_t *l = le_of(c);
-    if (l->give) {                                       /* ours: nobody will ever ask for it, but it was promised */
+    if (l->give & 1) {                                   /* ours: nobody will ever ask for it, but it was promised */
         uint8_t k[16], e[10];
         le_random(k, 16); le_random(e, 10);
         sm_send(c, 0x06, k, 16); sm_send(c, 0x07, e, 10);
-        l->give = 0;
     }
+    if (l->give & 2) {                                   /* who we are: the radio's own address, which never changes */
+        uint8_t k[16], a[7];
+        le_random(k, 16); a[0] = 0; memcpy(a + 1, bdaddr, 6);
+        sm_send(c, 0x08, k, 16); sm_send(c, 0x09, a, 7);
+        kprintf("[BT] LE: our identity sent\n");
+    }
+    l->give = 0;
     l->sm = SM_DONE;
     if (l->sc || (l->got & 1)) le_keep(c);
     else { kprintf("[BT] LE: the controller gave no key - it has to be paired again next time\n"); say("gekoppelt", "paired", -1); }
@@ -287,7 +296,7 @@ static void sm_in(conn_t *c, const uint8_t *p, int n)
         l->sc = (p[3] & 0x08) != 0;
         l->keysize = p[4] < 16 ? p[4] : 16;
         if (l->keysize < 7) { sm_refuse(c, 0x06); return; }
-        l->give = l->sc ? 0 : p[5] & 1;
+        l->give = p[5] & (l->sc ? 0x02 : 0x03);
         l->want = p[6] & (l->sc ? 0x02 : 0x03);
         kprintf("[BT] LE: %s, keys %02x/%02x\n", l->sc ? "Secure Connections" : "the older way of pairing", p[5], p[6]);
         if (l->sc) {
@@ -366,7 +375,8 @@ static void le_secure(conn_t *c)                          /* just connected */
     le_t *l = le_of(c);
     lkey_t *k = le_key(c->addr, l->atype);
     l->mtu = 23; l->t0 = l->step_t = now_ms();
-    if (k) {
+    if (k && c->outgoing) sm_begin(c);                    /* v1.87: picked in the search: its button has wiped the key we have */
+    else if (k) {
         if (name_ok(k->name) && !name_ok(c->name)) memcpy(c->name, k->name, sizeof c->name);
         l->stale = 1;                                     /* until it has proved to be good */
         le_encrypt(c, k->rnd, k->ediv, k->key);
@@ -475,6 +485,10 @@ static void g_switch(conn_t *c)
         return;
     }
     l->g = G_RUN; c->ask = 3; c->hello = 1; l->run_t = now_ms();
+    uint8_t t;
+    lkey_t *key = le_key(c->addr, l->atype);
+    if (!key) { const uint8_t *a = le_who(c, &t); key = le_key(a, t); }
+    if (key) key->hung = 0;
     kprintf("[BT] LE: %s: ready\n", c->name);
     say("Controller bereit", "controller ready", -1);
 }
@@ -768,6 +782,14 @@ static int le_gone(conn_t *c, uint8_t why)
         lkey_t *k = le_key(c->addr, l->atype);
         if (k) le_unkey(k);
         say("nicht gekoppelt: erst suchen", "not paired: search first", -1);
+    } else if (!c->outgoing && l->g != G_RUN && l->g != G_DEAD && c->handle != 0xffff && (why == 0x05 || why == 0x06 || why == 0x13)) {
+        /* v1.87: it calls, and hangs up before it is ready. Twice in a row: it does not know the key any more */
+        lkey_t *k = le_key(c->addr, l->atype);
+        if (k && ++k->hung >= 2) {
+            kprintf("[BT] LE: %s hangs up each time: has to be paired again\n", c->name);
+            le_unkey(k);
+            say("neu koppeln: erst suchen", "pair it again: search first", -1);
+        }
     }
     return 0;
 }

@@ -125,7 +125,7 @@ static uint64_t pick_t;
 
 #define MAXKEY 8
 typedef struct { uint8_t addr[6]; uint8_t key[16]; uint8_t type; char name[32];
-                 uint8_t le, atype, ediv[2], rnd[8], irk[16]; } lkey_t;      /* v1.85: for Bluetooth LE */
+                 uint8_t le, atype, ediv[2], rnd[8], irk[16], hung; } lkey_t;      /* v1.85: for Bluetooth LE */
 static lkey_t keys[MAXKEY];
 static int nkeys, keys_loaded, keys_dirty;
 

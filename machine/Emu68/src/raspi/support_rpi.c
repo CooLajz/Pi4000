@@ -139,8 +139,35 @@ volatile unsigned char print_lock = 0;
    the first 64 KB since boot, then the last 64 KB. Under print_lock. */
 char bm_klog_head[65536], bm_klog_tail[65536];
 volatile uint32_t bm_klog_head_n, bm_klog_tail_n;
+/* v1.87: Bluetooth's lines once more by themselves, with the time: the disk
+   lines wash them out of the two above within a second (issue #60) */
+char bm_klog_bt[16384];
+volatile uint32_t bm_klog_bt_n;
+static void bt_note(char chr)
+{
+    static int col, on;
+    static char t[12];
+    if (col < 3) {
+        on = (col == 0 || on) && chr == "[BT"[col];
+        if (on && col == 2) {
+            uint64_t c, f;
+            __asm__ volatile("mrs %0, cntpct_el0; mrs %1, cntfrq_el0" : "=r"(c), "=r"(f));
+            uint32_t s = f ? (uint32_t)(c * 10u / f) : 0;
+            for (int i = 8; i >= 0; i--) {
+                t[i] = i == 7 ? '.' : (i > 5 || s) ? (char)('0' + s % 10u) : ' ';
+                if (i != 7) s /= 10u;
+            }
+            for (int i = 0; i < 9; i++) bm_klog_bt[bm_klog_bt_n++ & 16383u] = t[i];
+            bm_klog_bt[bm_klog_bt_n++ & 16383u] = ' ';
+            bm_klog_bt[bm_klog_bt_n++ & 16383u] = '['; bm_klog_bt[bm_klog_bt_n++ & 16383u] = 'B'; bm_klog_bt[bm_klog_bt_n++ & 16383u] = 'T';
+        }
+        col++;
+    } else if (on) bm_klog_bt[bm_klog_bt_n++ & 16383u] = chr;
+    if (chr == '\n') { col = 0; on = 0; }
+}
 static void putByteLog(void *io_base, char chr)
 {
+    bt_note(chr);
     if (bm_klog_head_n < sizeof bm_klog_head) bm_klog_head[bm_klog_head_n++] = chr;
     else { bm_klog_tail[bm_klog_tail_n & 65535u] = chr; bm_klog_tail_n++; }
 #ifdef AGA_PI5     /* no serial text: the pins are on the RP1 chip */

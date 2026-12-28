@@ -479,7 +479,7 @@ extern volatile uint32_t bm_klog_head_n, bm_klog_tail_n;
 static char *out;
 static uint32_t with_kernel(void)
 {
-    if (!out) out = tlsf_malloc(tlsf, TXT_CAP + 2u * 65536u + 16384u + 512u);
+    if (!out) out = tlsf_malloc(tlsf, TXT_CAP + 2u * 65536u + 2u * 16384u + 512u);
     if (!out) return 0;
     uint32_t n = txt_len;
     memcpy(out, txt, n);
@@ -492,6 +492,14 @@ static uint32_t with_kernel(void)
         memcpy(out + n, h2, sizeof h2 - 1); n += sizeof h2 - 1;
         uint32_t k = tn > 65536u ? 65536u : tn;
         for (uint32_t i = tn - k; i != tn; i++) out[n++] = bm_klog_tail[i & 65535u];
+    }
+    {   /* v1.87: Bluetooth's own lines, with the time in seconds */
+        extern char bm_klog_bt[16384];
+        extern volatile uint32_t bm_klog_bt_n;
+        uint32_t bn = bm_klog_bt_n, k = bn > 16384u ? 16384u : bn;
+        static const char h4[] = "\r\n--- Bluetooth ---\r\n";
+        if (k) { memcpy(out + n, h4, sizeof h4 - 1); n += sizeof h4 - 1; }
+        for (uint32_t i = bn - k; i != bn; i++) out[n++] = bm_klog_bt[i & 16383u];
     }
     {   /* the video side's own notes: RTG handover, HVS lists */
         extern uint32_t aga_diag_copy(char *out, uint32_t max);
@@ -515,7 +523,7 @@ static char *prev;
 static uint32_t prev_len;
 static int log_write(bm_file_t *f, const char *data, uint32_t len)
 {
-    if (!prev) prev = tlsf_malloc(tlsf, TXT_CAP + 2u * 65536u + 16384u + 512u);
+    if (!prev) prev = tlsf_malloc(tlsf, TXT_CAP + 2u * 65536u + 2u * 16384u + 512u);
     if (!prev) return bm_fat_rewrite(f, data, len);
     uint32_t m = len < prev_len ? len : prev_len, d = 0;
     while (d < m && data[d] == prev[d]) d++;
