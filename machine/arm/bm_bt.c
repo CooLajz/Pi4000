@@ -116,7 +116,11 @@ static found_t found[MAXDEV];
 static int nfound;
 static int scanning;                  /* inquiry running */
 static uint64_t scan_end;
-static int name_req = -1;             /* found[] index whose name is being asked */
+static int name_busy;                 /* v1.83: a name is being asked for: whose, since when */
+static uint8_t name_addr[6];
+static uint64_t name_t;
+static uint8_t pick_addr[6];          /* the controller picked in the menu, and when: it may call us first */
+static uint64_t pick_t;
 
 #define MAXKEY 8
 typedef struct { uint8_t addr[6]; uint8_t key[16]; uint8_t type; char name[32]; } lkey_t;
@@ -145,6 +149,7 @@ typedef struct {
     uint16_t crc_ok, crc_bad;         /* DS4 0x11: reports whose CRC-32 matched / did not */
     uint32_t want;                    /* buttons (bit 0-12) and directions (bit 16-19) it holds now */
     char     name[32];
+    int      name_ask;                /* v1.83: 1 its name is to be asked for */
     /* v1.80: any other controller is asked for its report descriptor (bm_btpad.h) */
     uint16_t sdp_l, sdp_r;
     uint8_t  sdp_cfg, ask;            /* ask: 1 to be asked, 2 asked, 3 known, 4 it does not say */
@@ -474,6 +479,9 @@ static conn_t *conn_by_addr(const uint8_t *a)
     for (int i = 0; i < MAXCONN; i++) if (conns[i].used && !memcmp(conns[i].addr, a, 6)) return &conns[i];
     return NULL;
 }
+/* v1.83 (issue #56): a name is known if it is one - "?" stood for "did not say" */
+static int name_ok(const char *n) { return n[0] && !(n[0] == '?' && !n[1]); }
+
 static conn_t *conn_new(const uint8_t *a)
 {
     conn_t *c = conn_by_addr(a);
@@ -485,7 +493,7 @@ static conn_t *conn_new(const uint8_t *a)
         conns[i].handle = 0xffff;
         lkey_t *k = key_find(a);
         if (k) memcpy(conns[i].name, k->name, sizeof conns[i].name);
-        for (int j = 0; j < nfound; j++) if (!memcmp(found[j].addr, a, 6) && found[j].name[0])
+        for (int j = 0; j < nfound; j++) if (!memcmp(found[j].addr, a, 6) && name_ok(found[j].name))
             memcpy(conns[i].name, found[j].name, sizeof conns[i].name);
         return &conns[i];
     }
@@ -1047,17 +1055,68 @@ static void found_add(const uint8_t *a, uint8_t psrm, uint32_t cod, uint16_t clk
     kprintf("[BT] found %s class %06x \"%s\"\n", t, cod, f->name);
 }
 
+/* names are asked for one at a time: those found first, then connected
+   controllers. One that came back by itself was never asked: it showed as "?",
+   and one switched to another mode (8BitDo) kept its old name. */
 static void next_name_request(void)
 {
-    for (int i = 0; i < nfound; i++) if (!found[i].name[0]) {
-        name_req = i;
-        uint8_t p[10];
+    if (name_busy || scanning) return;                 /* the radio does one of these at a time */
+    for (int i = 0; i < MAXCONN; i++) if (conns[i].used && conns[i].outgoing && conns[i].handle == 0xffff) return;
+    uint8_t p[10] = { 0 };
+    int have = 0;
+    for (int i = 0; i < nfound && !have; i++) if (!found[i].name[0]) {
         memcpy(p, found[i].addr, 6);
-        p[6] = found[i].psrm; p[7] = 0; p[8] = (uint8_t)found[i].clkoff; p[9] = (uint8_t)(found[i].clkoff >> 8);
-        cmd(0x0419, p, 10);
-        return;
+        p[6] = found[i].psrm; p[8] = (uint8_t)found[i].clkoff; p[9] = (uint8_t)(found[i].clkoff >> 8);
+        have = 1;
     }
-    name_req = -1;
+    for (int i = 0; i < MAXCONN && !have; i++) if (conns[i].used && conns[i].handle != 0xffff && conns[i].name_ask) {
+        conns[i].name_ask = 0;
+        memcpy(p, conns[i].addr, 6);
+        p[6] = 1;
+        have = 1;
+    }
+    if (!have) return;
+    memcpy(name_addr, p, 6);
+    name_busy = 1; name_t = now_ms();
+    cmd(0x0419, p, 10);
+}
+
+static int bt_unknown(const conn_t *c);
+static void pad_hello(conn_t *c);
+
+/* a connected controller's name has come: for the menu, the list, and for how
+   it is read */
+static void conn_named(conn_t *c, const char *n)
+{
+    if (!strcmp(c->name, n)) return;
+    int was = c->name[0] ? bt_unknown(c) : -1;
+    memcpy(c->name, n, sizeof c->name);
+    lkey_t *k = key_find(c->addr);
+    if (k && strcmp(k->name, n)) { memcpy(k->name, n, sizeof k->name); keys_dirty = 1; }
+    if (!c->hello || was == bt_unknown(c)) return;
+    if (bt_unknown(c)) {                               /* taken for a PS4's or a Switch one: ask it */
+        c->pad = PAD_UNKNOWN; c->want = 0;
+        c->ask = 1; c->ask_t = now_ms();
+    } else if (c->ask != 2) { c->ask = 0; c->bp.ok = 0; c->want = 0; }
+    pad_hello(c);
+}
+
+static void name_done(const uint8_t *addr, const char *raw)      /* raw: 0 = no answer */
+{
+    if (!name_busy || memcmp(addr, name_addr, 6)) return;
+    name_busy = 0;
+    char n[32];
+    int k = 0;
+    while (raw && k < 31 && raw[k]) { n[k] = (uint8_t)raw[k] < 32 ? ' ' : raw[k]; k++; }
+    memset(n + k, 0, sizeof n - (size_t)k);
+    kprintf("[BT] name: \"%s\"\n", k ? n : "?");
+    for (int i = 0; i < nfound; i++) if (!memcmp(found[i].addr, addr, 6)) {
+        if (k) memcpy(found[i].name, n, sizeof n);
+        else if (!found[i].name[0]) { found[i].name[0] = '?'; found[i].name[1] = 0; }
+    }
+    conn_t *c = conn_by_addr(addr);
+    if (c && k) conn_named(c, n);
+    next_name_request();
 }
 
 static void auth_start(conn_t *c)
@@ -1097,6 +1156,7 @@ static void on_event(const uint8_t *e, int n)
             if (op == cmd_wait) { cmd_status = p[0]; cmd_wait = 0; cmd_done = 1; }
             if (p[0]) kprintf("[BT] command %04x: status %02x\n", op, p[0]);
             if (op == 0x0401 && p[0]) scanning = 0;
+            if (op == 0x0419 && p[0]) name_done(name_addr, NULL);
             if (op == 0x0405 && p[0]) {
                 say("Verbinden abgelehnt", "connect refused", p[0]);
                 for (int i = 0; i < MAXCONN; i++) if (conns[i].used && conns[i].outgoing && conns[i].handle == 0xffff) conns[i].used = 0;
@@ -1138,19 +1198,23 @@ static void on_event(const uint8_t *e, int n)
                   (int8_t)p[14], p + 15, len - 15);
         break;
     case 0x07:                                    /* remote name */
-        if (name_req >= 0 && name_req < nfound) {
-            found_t *f = &found[name_req];
-            if (p[0] == 0) { int k = 0; while (k < 31 && p[7 + k]) { f->name[k] = (char)p[7 + k]; k++; } f->name[k] = 0; }
-            if (!f->name[0]) { f->name[0] = '?'; f->name[1] = 0; }
-            kprintf("[BT] name: \"%s\"\n", f->name);
-        }
-        next_name_request();
+        name_done(p + 1, p[0] ? NULL : (const char *)p + 7);
         break;
     case 0x04: {                                  /* connection request: a pad coming back */
         const uint8_t *a = p;
         uint8_t r[7];
         memcpy(r, a, 6); r[6] = 0x00;            /* we become master */
         char t[20]; addr_text(t, a);
+        /* v1.83 (issue #56): only one we know - paired, or picked in the menu
+           just now. Any other was let in too and paired itself anew, so a
+           removed controller was back at the press of a button. */
+        int known_one = key_find(a) || conn_by_addr(a) || (pick_t && now_ms() - pick_t < 60000u && !memcmp(pick_addr, a, 6));
+        if (!known_one) {
+            uint8_t rj[7]; memcpy(rj, a, 6); rj[6] = 0x0f; cmd(0x040a, rj, 7);
+            kprintf("[BT] %s wants to connect: not paired - refused\n", t);
+            say("nicht gekoppelt: erst suchen", "not paired: search first", -1);
+            break;
+        }
         if (p[9] == 0x01 && conn_new(a)) { cmd(0x0409, r, 7); kprintf("[BT] %s wants to connect\n", t); }
         else { uint8_t rj[7]; memcpy(rj, a, 6); rj[6] = 0x0d; cmd(0x040a, rj, 7); }
         break;
@@ -1164,6 +1228,8 @@ static void on_event(const uint8_t *e, int n)
         kprintf("[BT] %s connected\n", t);
         say(c->outgoing ? "verbunden, koppelt..." : "verbunden", c->outgoing ? "connected, pairing..." : "connected", -1);
         if (c->outgoing) auth_start(c);
+        c->name_ask = !c->outgoing || !name_ok(c->name);
+        next_name_request();
         break;
     }
     case 0x05: {                                  /* disconnection complete */
@@ -1210,6 +1276,7 @@ static void on_event(const uint8_t *e, int n)
         conn_t *c = conn_by_addr(p);
         if (c && c->name[0]) memcpy(k->name, c->name, sizeof k->name);
         if (!k->name[0]) { k->name[0] = '?'; k->name[1] = 0; }
+        if (c && !name_ok(k->name)) { c->name_ask = 1; next_name_request(); }
         keys_dirty = 1;
         kprintf("[BT] paired: \"%s\"\n", k->name);
         say("gekoppelt", "paired", -1);
@@ -1473,6 +1540,8 @@ static void bt_step(void)
         if (scanning && t > scan_end + 2000) scanning = 0;
         {   static uint32_t ov_said;
             if (rx_overrun != ov_said && t % 1000 < 20) { ov_said = rx_overrun; kprintf("[BT] receive overruns so far: %u, headers dropped %u\n", ov_said, rx_resync); } }
+        if (name_busy && t - name_t > 12000u) name_done(name_addr, NULL);     /* never for ever */
+        next_name_request();
         if (keys_dirty && !cmd_wait) { keys_dirty = 0; keys_save(); }
         bm_bt_menu_service();
         break;
@@ -1490,7 +1559,7 @@ static void bm_bt_menu_service(void)
     if (st != ST_READY) return;
     if (req_scan) {
         req_scan = 0;
-        nfound = 0; name_req = -1;
+        nfound = 0;
         uint8_t p[5] = { 0x33, 0x8b, 0x9e, 8, 0 };   /* GIAC, 8 x 1.28 s */
         cmd(0x0401, p, 5);
         scanning = 1; scan_end = now_ms() + 10240;
@@ -1506,6 +1575,7 @@ static void bm_bt_menu_service(void)
         else if (busy) for (int k = 0; k < MAXCONN; k++) if (conns[k].used && conns[k].outgoing && conns[k].handle == 0xffff) conns[k].used = 0;
         pair_t = now_ms();
         if (i < nfound) {
+            memcpy(pick_addr, found[i].addr, 6); pick_t = now_ms();
             if (scanning) { cmd0(0x0402); scanning = 0; }     /* inquiry cancel */
             conn_t *c = conn_new(found[i].addr);
             if (c && c->handle != 0xffff) {            /* v1.12: still connected - just pair (was: 0405 status 0b) */
@@ -1533,6 +1603,14 @@ static void bm_bt_menu_service(void)
         nkeys = 0; keys_dirty = 1;
         uint8_t p[7] = { 0, 0, 0, 0, 0, 0, 1 };      /* delete every stored key in the radio too */
         cmd(0x0c12, p, 7);
+        /* v1.83 (issue #56): and those connected are let go */
+        known_n = 0; pick_t = 0;
+        for (int i = 0; i < MAXCONN; i++) if (conns[i].used && conns[i].handle != 0xffff) {
+            uint8_t d[3] = { (uint8_t)conns[i].handle, (uint8_t)(conns[i].handle >> 8), 0x13 };
+            cmd(0x0406, d, 3);
+        }
+        kprintf("[BT] every pairing removed\n");
+        say("Kopplungen entfernt", "pairings removed", -1);
     }
 }
 

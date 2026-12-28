@@ -2,6 +2,13 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.83
+
+- **A removed Bluetooth controller stays removed** (issue #56, thanks to snummelruff; Pi 3, Zero 2 W, 4 and 400): F11 → Bluetooth → Paired → "forget all" emptied the list, but a connected controller stayed connected, and any controller that called was let in and paired itself anew at the press of a button. Now the connected ones are let go, and only controllers that are paired, or were picked in the menu within the last minute, get in. To use a removed one again: put it into pairing mode, search, pick it. When a controller that is not paired calls, the status row says "not paired: search first".
+- **The controller's name instead of "connected: ?"** (issue #56): a controller that connected by itself was never asked for its name. Now it is, each time. The name is kept with the pairing, and a "?" saved by an older version is replaced. A controller switched to another mode (8BitDo) shows its new name and is read accordingly.
+- A controller that has a separate Bluetooth address for each of its modes has to be paired once in each mode.
+- New PC test `test_v183_btpair.c`, with a made-up radio. Not tested with a real controller yet.
+
 ## v1.82
 
 - **No more wrong colours at the bottom of the picture when a game scrolls** (issue #57, Toki, thanks to vanfanel; every Pi): Toki starts to draw its next picture into the screen memory still being shown, as soon as the beam is near the bottom. A real blitter is too slow to catch the beam up, so nobody sees it. Pi4000 has the result of a blit in memory at once, and the lowest lines came with parts of the next picture in them. Now the display sees the old contents until a real blitter would have got there; programs see no difference. Other games that draw close behind the beam gain from it as well.
