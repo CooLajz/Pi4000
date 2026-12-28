@@ -6,9 +6,12 @@ Newest version at the top. Each section can be copied as it is into the text of 
 
 - **Xbox controllers over Bluetooth: connected, but blinking and dead** (issue #60, thanks to Munjetta for the log; Pi 3, Zero 2 W, 4 and 400): when pairing, Pi4000 now also tells a Bluetooth LE controller who it is. Without that an Xbox controller takes the pairing for half done: its light goes on blinking, it sends nothing, hangs up after about 150 seconds and forgets the Pi. The same is known from Linux on the Raspberry Pi. **A controller paired with v1.85 or v1.86 has to be paired once more:** F11 → Bluetooth → forget all, controller into pairing mode, search, pick it.
 - A Bluetooth LE controller picked in the search is always paired anew. One that hangs up twice in a row as soon as it is connected has lost its pairing: the Bluetooth row then says "pair it again: search first" instead of trying for ever.
+- **Copying from the share no longer ends the network** (issue #61, thanks to VelocityNL for the log; seen on a Pi 3, all models with the Pi's own WLAN): after 50 seconds of copying at 2 MB/s the WLAN chip's firmware stopped - no frame in, no room for one out - and Pi4000 waited for it for ever. Now it notices within a few seconds, starts the chip again and joins the same network; address and connections are kept meanwhile, so that a copy can go on. If the chip is not back within a minute, the network is given up as before.
+- What may have stopped it: while many small files were copied, Pi4000 sent the chip a small command after each pause without waiting for the answer to the last one. Now there is never more than one of them on the way, as with Linux. Whether that was the cause is not proven: log.txt now has the last words of the chip's firmware, should it happen again.
 - LE controllers report every 7.5 to 11.25 ms (up to 15 ms before).
 - log.txt has a part of its own for Bluetooth, with the time of every line. Before, the messages of the hard disks washed them out within seconds.
 - Checked on the PC against Bumble, whose made-up controller now stays silent like the real one until it knows who we are: with v1.86 every button test fails, now all pass. **Not tested with a real Xbox controller yet.**
+- WLAN: new PC test `test_v187_wlanhang.c`, the real driver with a made-up chip. **Not tested on a real Pi 3 yet.**
 
 ## v1.86
 

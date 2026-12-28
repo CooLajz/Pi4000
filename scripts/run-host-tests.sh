@@ -52,6 +52,9 @@ for src in tests/*.c; do
         test_v180_btpad|test_v183_btpair|test_v185_btle)                                                        # the real bm_bt.c, its radio and its clock made up
             sed 's/__asm__ volatile(/ASMSTUB(/g; s/^static uint64_t now_ms(void)$/static uint64_t now_ms_real(void)/; s/^static int tx(const uint8_t \*b, int n)$/static int tx_real(const uint8_t *b, int n)/' machine/arm/bm_bt.c > "$T/bm_bt_host.c"
             extra="-DASMSTUB(...)=((void)0) -DBM_FAT_HOST_TEST -Itools/tests/stub -Imachine/arm -I$T -ffunction-sections -fdata-sections -Wl,--gc-sections machine/arm/bm_crypto.c" ;;
+        test_v187_wlanhang)                                                     # the real bm_wlan.c, its bus and its clock made up
+            sed 's/__asm__ volatile(/ASMSTUB(/g; /^#include <support.h>/d; s/^static uint64_t us_now(void)$/static uint64_t us_now_real(void)/; s/^static int cmd53(int fn, int write, uint32_t addr, int incr, uint8_t \*buf, uint32_t len)$/static int cmd53_real(int fn, int write, uint32_t addr, int incr, uint8_t *buf, uint32_t len)/; s/^static int cmd52(int fn, int write, uint32_t addr, uint8_t in, uint8_t \*out)$/static int cmd52_real(int fn, int write, uint32_t addr, uint8_t in, uint8_t *out)/' machine/arm/bm_wlan.c > "$T/bm_wlan_host.c"
+            extra="-DASMSTUB(...)=((void)0) -DBM_FAT_HOST_TEST -Itools/tests/stub -Imachine/arm -I$T -ffunction-sections -fdata-sections -Wl,--gc-sections machine/arm/bm_crypto.c" ;;
         test_v185_lecrypt) extra="-Imachine/arm machine/arm/bm_crypto.c" ;;
         test_v184_waitnet)                                                      # the real bm_anet.c
             sed 's/__asm__ volatile(/ASMSTUB(/' machine/arm/bm_anet.c > "$T/bm_anet_host.c"

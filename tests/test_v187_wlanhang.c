@@ -1,0 +1,112 @@
+/* Pi4000 v1.87 (issue #61): the real bm_wlan.c against a made-up chip. While
+ * the share is copied the firmware stops: no frame in, no room for one out.
+ * The driver has to notice, print the firmware's last words and start the chip
+ * again, with the network above kept; and never do so while all is well.
+ */
+#include <stdint.h>
+#include <stdio.h>
+static uint64_t T = 1000000;
+static uint64_t us_now(void) { return T += 2; }
+static int cmd53(int fn, int write, uint32_t addr, int incr, uint8_t *buf, uint32_t len);
+static int cmd52(int fn, int write, uint32_t addr, uint8_t in, uint8_t *out) { if (out) *out = 0; return 0; }
+#include "bm_wlan_host.c"
+#include <stdarg.h>
+#include <stdlib.h>
+static int bad, links, down; static char said[20000];
+void kprintf(const char *f, ...) { va_list v; va_start(v, f); vsnprintf(said + strlen(said), sizeof said - strlen(said), f, v); va_end(v); }
+int aga_fw_gpio_set(uint32_t g, uint32_t v) { return 0; }
+int aga_fw_gpio_out(uint32_t g, uint32_t v) { return 0; }
+uint32_t get_clock_rate(uint32_t c) { return 200000000; }
+int bm_osd_lang_en(void) { return 1; }
+int bm_fat_find(const char *p, bm_file_t *f) { return -1; }
+int bm_fat_read(const bm_file_t *f, void *d, uint32_t n) { return -1; }
+void bm_net_link(int up) { links++; if (!up) down++; }
+
+static uint8_t ram[512 * 1024];
+static uint8_t q[64][256]; static int qr, qw;
+static int dead, mute, cmds_open, cmds_most, cmds, data; static uint8_t max_ = 20;
+static uint16_t open_id;
+static void out(int chan, const uint8_t *p, int n)
+{
+    uint8_t *f = q[qw++ % 64]; int l = 12 + n; memset(f, 0, 256);
+    put16(f, l); put16(f + 2, ~l & 0xffff); put32(f + 4, (uint32_t)chan << 8 | 12u << 24); put32(f + 8, (uint32_t)max_ << 8);
+    memcpy(f + 12, p, n);
+}
+static void answer(void) { uint8_t a[20] = { 0 }; put32(a, 1); put32(a + 8, (uint32_t)open_id << 16); out(0, a, 20); cmds_open = 0; }
+static int cmd53(int fn, int write, uint32_t addr, int incr, uint8_t *buf, uint32_t len)
+{
+    static uint8_t *cur; static int at;
+    T += 5 + len / 12;
+    if (fn == 1) {
+        uint32_t a = (sbwin & 0xffff8000u) + (addr & 0x7fff);
+        if (!write) { if (a + len <= sizeof ram) memcpy(buf, ram + a, len); else { memset(buf, 0, len); if (a == 0x18002000u + SD_INTSTATUS && qr != qw && !dead) put32(buf, I_HMB_FRAME); } }
+        return 0;
+    }
+    if (write) {
+        if (dead) return 0;
+        if ((buf[5] & 15) == 0) { cmds++; if (++cmds_open > cmds_most) cmds_most = cmds_open; open_id = (uint16_t)(get32(buf + 20) >> 16); }
+        else if (++data % 4 == 0 && !mute) { uint8_t p[40] = { 0x20, 0, 0, 0, 2 }; max_ = (uint8_t)(buf[4] + 21); out(2, p, 40); }     /* the PC's answer */
+        max_ = (uint8_t)(buf[4] + 21);
+        return 0;
+    }
+    if (len == 64) { if (dead || qr == qw) { memset(buf, 0, 64); return 0; } cur = q[qr++ % 64]; memcpy(buf, cur, 64); return 0; }
+    memset(buf, 0, len); memcpy(buf, cur + 64, len < 192 ? len : 192);
+    return 0;
+}
+static void start(void)
+{
+    static core_t sd = { 0x829, 0, 0x18002000u, 0 };
+    c_sdio = &sd; chip_id = 43430; ram_base = 0; ram_size = sizeof ram;
+    st = S_RUN; w_state = BM_WLAN_CONNECTED; link_up = keyed = 1; events_ok = 1;
+    scpy(w_cur_ssid, "Home", 33); scpy(w_join_ssid, "Home", 33); scpy(w_join_pw, "geheim12", 65); w_join_secure = 1;
+    tx_seq = 0; tx_max = 20; dead = mute = 0; qr = qw = 0; cmds_open = 0; wake_due = wake_out = wake_lost = 0; wake_ok = 1; said[0] = 0; links = down = 0; held_until = 0; w_want_on = w_want_join = 0; txq_rd = txq_wr;
+    /* the firmware's own notes, as in the real chip */
+    put32(ram + sizeof ram - 65536 - 4, 0x4000);
+    put32(ram + 0x4000, 0x403); put32(ram + 0x4004, 0x5000); put32(ram + 0x4010, 0); put32(ram + 0x4014, 0x6000);
+    put32(ram + 0x5000, 4); put32(ram + 0x5004, 0x1234); put32(ram + 0x5000 + 76, 0x1234); put32(ram + 0x5000 + 72, 0x4321);
+    put32(ram + 0x6008, 0x7000); put32(ram + 0x600c, 1024); const char *c = "000123.4 wl0: hello\r\nTRAP here\r\n"; put32(ram + 0x6010, strlen(c)); memset(ram + 0x7000, 0, 1024); memcpy(ram + 0x7000, c, strlen(c));
+}
+static void go_on(double s, int copy, int hears)
+{
+    static uint8_t e[1514] = { 2, 0, 0, 0, 0, 1 }; uint64_t end = T + (uint64_t)(s * 1e6), nx = T, an = T;
+    while (T < end && st == S_RUN) {
+        if (copy && txq_wr - txq_rd < 8 && T >= nx) { bm_wlan_tx(e, sizeof e); nx = T + (uint64_t)copy; }
+        if (cmds_open && !mute && !dead && T - an > 20000) { answer(); an = T; }
+        if (!cmds_open) an = T;
+        static uint64_t h; if (hears && !dead && T - h > 200000) { uint8_t p[40] = { 0x20, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff }; h = T; out(2, p, 40); }
+        bm_wlan_service(); T += 50;
+    }
+}
+static void check(const char *what, int ok) { printf("  %s %s\n", ok ? "ok    " : "FAILED", what); bad += !ok; }
+int main(void)
+{
+    start(); go_on(60, 700, 1);
+    check("a minute of copying: goes on", st == S_RUN && data > 10000);
+    start(); cmds = cmds_most = 0; go_on(20, 5000, 1);
+    check("many small answers: never two small commands at once", cmds > 20 && cmds_most == 1);
+    start(); go_on(120, 0, 0);
+    check("two quiet minutes, nothing heard: nothing happens", st == S_RUN && !strstr(said, "stopped"));
+    start(); mute = 1; go_on(60, 400000, 1);
+    check("the small commands go unanswered, but frames come: nothing happens", st == S_RUN);
+    start(); mute = 1; dead = 0; go_on(40, 0, 0); for (int i = 0; i < 8; i++) { static uint8_t e[60]; bm_wlan_tx(e, 60); go_on(.7, 0, 0); if (st != S_RUN) break; }
+    check("room left, but no command answered and nothing heard: started again", st == S_IDLE);
+    start(); mute = 1; wake_ok = 0; for (int i = 0; i < 12; i++) { static uint8_t e[60]; bm_wlan_tx(e, 60); go_on(.7, 0, 0); }
+    check("a chip that never answers these commands is left alone", st == S_RUN);
+    start(); go_on(5, 700, 1); dead = 1; uint64_t t = T; go_on(30, 700, 1);
+    printf("     stopped after %.1f s\n%s", (T - t) / 1e6, said);
+    check("the firmware stops while copying: started again within 5 s", st == S_IDLE && T - t < 5000000 && w_want_on && w_want_join);
+    check("the network above is kept", links == 0 && held_until);
+    check("the firmware's last words are in the log", strstr(said, "TRAP here") && strstr(said, "pc 00001234 lr 00004321"));
+    /* it comes back: here the start itself is skipped */
+    st = S_RUN; w_state = BM_WLAN_JOINING; link_up = keyed = 1; dead = 0; tx_seq = 0; tx_max = 20; max_ = 20; w_want_join = w_want_on = 0; joining = 1; join_t = T; mute = 0; ioc_limit_us = 30000;
+    go_on(3, 0, 1);
+    check("back in the network: the hold ends, never let go", w_state == BM_WLAN_CONNECTED && !held_until && !down);
+    ioc_limit_us = 2000000;
+    start(); dead = 1; go_on(30, 700, 0); w_want_on = 0;
+    for (int i = 0; i < 700; i++) { T += 100000; w_want_on = 0; bm_wlan_service(); }
+    check("not back within a minute: the network is let go, once", down == 1 && !held_until);
+    start(); dead = 1; go_on(30, 700, 0); bm_wlan_request_on(0); bm_wlan_service();
+    check("switched off meanwhile: off, and let go", down == 1 && w_state == BM_WLAN_OFF && !held_until);
+    printf("%s\n", bad ? "FAILED" : "PASSED");
+    return bad != 0;
+}
