@@ -127,7 +127,10 @@ EndIf
 `WaitNet 60` waits up to 60 seconds. It returns 0 when the network is there,
 5 (WARN) when it did not come in time or the Pi's WLAN is off. With **Own
 address in the home network** the Amiga asks the router for its address only
-once the WLAN is up, which can take a few seconds more.
+once the WLAN is up, which can take a few seconds more. Since v1.84 `WaitNet`
+waits for that address too (15 seconds at most after the WLAN is up), so an
+extra `Wait` after it should not be needed any more. The network block has to
+stand before `WaitNet` for that.
 
 ## By hand
 

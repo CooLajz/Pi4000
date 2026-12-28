@@ -52,6 +52,9 @@ for src in tests/*.c; do
         test_v180_btpad|test_v183_btpair)                                                        # the real bm_bt.c, its radio and its clock made up
             sed 's/__asm__ volatile(/ASMSTUB(/g; s/^static uint64_t now_ms(void)$/static uint64_t now_ms_real(void)/; s/^static int tx(const uint8_t \*b, int n)$/static int tx_real(const uint8_t *b, int n)/' machine/arm/bm_bt.c > "$T/bm_bt_host.c"
             extra="-DASMSTUB(...)=((void)0) -DBM_FAT_HOST_TEST -Itools/tests/stub -Imachine/arm -I$T -ffunction-sections -fdata-sections -Wl,--gc-sections" ;;
+        test_v184_waitnet)                                                      # the real bm_anet.c
+            sed 's/__asm__ volatile(/ASMSTUB(/' machine/arm/bm_anet.c > "$T/bm_anet_host.c"
+            extra="-DBM_ANET_HOST_TEST -DASMSTUB(...)=((void)0) -Itools/tests/net -Imachine/arm -I$T" ;;
         test_rc13_drive_id) extra="-DFRF_VIRTUAL_AGA=1 machine/core/src/disk.c" ;;
     esac
     # shellcheck disable=SC2086

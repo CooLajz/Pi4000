@@ -955,7 +955,7 @@ static void net_service(volatile struct bmhd_shared *s)
     char ip[16];
     uint32_t a = 0, st = BMHD_NET_WAIT;
     if (w == 0) st = BMHD_NET_OFF;                       /* BM_WLAN_OFF */
-    else if (w == 4 && bm_net_ip(ip)) {                  /* BM_WLAN_CONNECTED, with an address */
+    else if (w == 4 && bm_net_ip(ip) && bm_anet_ready()) {   /* BM_WLAN_CONNECTED, with an address - and the Amiga too (v1.84) */
         st = BMHD_NET_READY;
         uint32_t part = 0; int dots = 0;
         for (const char *p = ip; ; p++) {

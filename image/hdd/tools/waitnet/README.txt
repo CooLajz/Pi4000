@@ -5,6 +5,8 @@ The Amiga is at the Workbench after a few seconds; the Pi's WLAN needs 5
 to 15 seconds to connect. Whatever needs the network right at the start -
 an SMB share mounted in S:User-Startup, a time server - can come too
 early and fail. WaitNet waits until the WLAN is connected.
+With "Own address in the home network" it also waits until the Amiga has
+its address from the router (Pi4000 v1.84 or newer).
 
   WaitNet        waits up to 30 seconds (not at all if it is already there)
   WaitNet 60     waits up to 60 seconds

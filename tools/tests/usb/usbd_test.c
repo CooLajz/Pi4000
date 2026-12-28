@@ -14,6 +14,7 @@ extern FILE *sd_img;
 void *tlsf;
 uintptr_t vid_base; uint32_t vid_memory;
 void bm_anet_attach(volatile struct bmhd_net *n) { (void)n; }
+int bm_anet_ready(void) { return 1; }
 int bm_cpu_speed_get(int *pending) { if (pending) *pending = 0; return 0; }
 unsigned bm_chip_state;
 void frf_speed_kick(void) { }

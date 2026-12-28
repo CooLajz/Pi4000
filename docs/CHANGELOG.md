@@ -2,6 +2,11 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.84
+
+- **WaitNet also waits for the Amiga's own address** (issue #59, thanks to Munjetta; all models): with F11 → WLAN → Amiga in network → **Own address**, the Amiga asks the router for its address only once the Pi's WLAN is up. `WaitNet` looked at the Pi alone, so a NAS mounted in `S:User-Startup` could still come a few seconds too early, and people had to find out a fitting extra `Wait`. Now `WaitNet` goes on one second after the Amiga has its address, or after 15 seconds at the latest. The command itself is the same, nothing has to be copied again. Nothing changes behind the Pi, with a fixed address, or when no TCP/IP stack has been started yet.
+- New PC test `test_v184_waitnet.c` with the real network code. Not tested with a real NAS yet; that this was the reason in issue #59 is likely, but not confirmed.
+
 ## v1.83
 
 - **A removed Bluetooth controller stays removed** (issue #56, thanks to snummelruff; Pi 3, Zero 2 W, 4 and 400): F11 → Bluetooth → Paired → "forget all" emptied the list, but a connected controller stayed connected, and any controller that called was let in and paired itself anew at the press of a button. Now the connected ones are let go, and only controllers that are paired, or were picked in the menu within the last minute, get in. To use a removed one again: put it into pairing mode, search, pick it. When a controller that is not paired calls, the status row says "not paired: search first".

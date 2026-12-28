@@ -253,6 +253,7 @@ int bm_cd_in_use(const char *path);
 /* v1.43, the Amiga's network (bm_anet.c) */
 void bm_anet_attach(volatile struct bmhd_net *n);   /* bm_hd_map */
 void bm_anet_poll(void);                            /* core 2, every round: frames from the Amiga */
+int  bm_anet_ready(void);                           /* v1.84, C:WaitNet: the Amiga has its own address too */
 int  bm_anet_from_wlan(const uint8_t *eth, uint32_t n);   /* core 2: 1 = it was the Amiga's */
 
 /* for the menu: the image of unit u ("" = none) */

@@ -61,6 +61,37 @@ uint32_t bm_anet_lan_ip(void) { return lan_mode ? lan_ip : 0; }
 uint32_t bm_wlan_ms(void);
 struct netif *bm_net_nif(void);       /* bm_net.c: the WLAN, when it has an address */
 
+/* v1.84 (issue #59), for C:WaitNet: "own address in the home network" means that
+   the Amiga asks the router for its address after the Pi's WLAN is up. WaitNet
+   looked at the Pi alone, and an SMB share mounted right after it could come
+   before the Amiga had its address. */
+static int guest_talks;               /* a frame came from the Amiga since it was switched on or reset */
+static uint32_t own_ms;               /* when its address was first seen (| 1), 0 = not yet */
+static uint32_t own_wait, own_asked;  /* WaitNet is waiting since; it last asked (both | 1) */
+#define OWN_SETTLE 1000u              /* the stack sets route and name server after the router's answer */
+#define OWN_MAX    15000u             /* not for ever: then as before v1.84 */
+static void own_seen(uint32_t ip)
+{
+    if (!ip || (ip >> 16) == 0xA9FEu || own_ms) return;   /* 169.254: the stack's own invention, no router */
+    own_ms = bm_wlan_ms() | 1u;
+}
+/* the Pi's WLAN is up: can the Amiga use it too? */
+int bm_anet_ready(void)
+{
+    if (!lan_mode || !guest_talks) return 1;              /* behind the Pi; or no TCP/IP stack started yet */
+    uint32_t t = bm_wlan_ms();
+    if (!own_wait || t - own_asked > 3000u) {
+        own_wait = t | 1u;
+        if (!own_ms) kprintf("[ANET] WaitNet: the Pi is in the network, the Amiga has no address yet\n");
+    }
+    own_asked = t;
+    int have = own_ms && (int32_t)(t - own_ms) >= (int32_t)OWN_SETTLE, late = (int32_t)(t - own_wait) >= (int32_t)OWN_MAX;
+    if (!have && !late) return 0;
+    kprintf("[ANET] WaitNet: %s after %u ms\n", have ? "the Amiga has its address, on" : "still no address for the Amiga, on all the same", t - own_wait);
+    own_wait = 0;
+    return 1;
+}
+
 /* ---- small helpers ---------------------------------------------------- */
 
 static uint32_t rd32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
@@ -364,9 +395,11 @@ static int lan_from_wlan(const uint8_t *e, uint32_t n)
         }
         if (t == 5 && rd32(d + 16) != lan_ip) {
             lan_ip = rd32(d + 16);
+            own_ms = 0;
             kprintf("[ANET] home network: the Amiga is %u.%u.%u.%u\n", d[16], d[17], d[18], d[19]);
         }
-        if (t == 6) lan_ip = 0;                           /* NAK */
+        if (t == 5) own_seen(rd32(d + 16));
+        if (t == 6) lan_ip = 0, own_ms = 0;               /* NAK */
         memcpy(b, e, n);
         if (!many) memcpy(b, guest_mac, 6);
         to_guest(b, n);
@@ -380,6 +413,14 @@ static int lan_from_wlan(const uint8_t *e, uint32_t n)
     }
     if (many && src != lan_ip) to_guest(e, n);            /* discovery, games: the Pi gets it too */
     return 0;
+}
+
+/* before the WLAN is looked at: a fixed address may be told only once, early */
+static void own_look(const uint8_t *e, uint32_t n)
+{
+    guest_talks = 1;
+    if (rd16(e + 12) == 0x0806 && n >= 42) own_seen(rd32(e + 28));
+    else if (rd16(e + 12) == 0x0800 && n >= 34) own_seen(rd32(e + 26));
 }
 
 /* a frame of the Amiga into the home network, with the Pi's Ethernet address */
@@ -480,7 +521,7 @@ static void arp(const uint8_t *e, uint32_t n)
 
 static void from_guest(uint8_t *e, uint32_t n)
 {
-    if (lan_mode) { lan_from_guest(e, n); return; }
+    if (lan_mode) { own_look(e, n); lan_from_guest(e, n); return; }
     uint16_t et = rd16(e + 12);
     if (et == 0x0806) { arp(e, n); return; }
     if (et != 0x0800 || n < 34) return;
@@ -531,6 +572,7 @@ void bm_anet_attach(volatile struct bmhd_net *r)
     r->link = 0;
     r->rx_irq = 0;
     pick_on = 0;
+    guest_talks = 0; own_ms = own_wait = 0;               /* the Amiga starts: its stack is not there yet */
     __asm__ volatile("dmb ish" ::: "memory");
     r->magic = BMHD_NET_MAGIC;
     ring = r;
@@ -544,7 +586,7 @@ void bm_anet_poll(void)
     pick_look(r);
     if (lan_mode != (bm_anet_lan != 0)) {                 /* the F11 setting changed: start afresh */
         lan_mode = bm_anet_lan != 0;
-        lan_ip = 0;
+        lan_ip = 0; own_ms = own_wait = 0;
         guest_ip = GUEST_IP;
         memset(nat, 0, sizeof nat);
         kprintf("[ANET] the Amiga's network: %s\n", lan_mode ? "own address in the home network" : "behind the Pi (10.0.2.15)");
