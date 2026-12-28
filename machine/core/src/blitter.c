@@ -425,7 +425,9 @@ static void blt_shadow_take(aga_t *a, int hsize, int vsize, int queued)
         blt_shadows--;
     }
     shadow_t *s = &shadow[shadow_at[blt_shadows]];
-    memcpy(s->old, a->chip + lo, (size_t)(hi - lo));
+    /* by hand: gcc would check memcpy here with __memcpy_chk, which the bare metal kernel has not */
+    const uint8_t *was = a->chip + lo;
+    for (int64_t i = 0; i < hi - lo; i++) s->old[i] = was[i];
     s->lo = (uint32_t)lo; s->hi = (uint32_t)hi; s->step = (uint32_t)size; s->width = (uint32_t)width;
     s->down = down; s->back = back; s->hsize = (uint32_t)hsize;
     s->total = b->dur_cck; s->words = (uint32_t)hsize * (uint32_t)vsize;
