@@ -63,7 +63,8 @@ void bm_fat_invalidate(void);
 #define BM_FAT_E_TYPE      (-212)   /* ERROR_OBJECT_WRONG_TYPE      */
 #define BM_FAT_E_NOTEMPTY  (-216)   /* ERROR_DIRECTORY_NOT_EMPTY    */
 #define BM_FAT_E_FULL      (-221)   /* ERROR_DISK_FULL              */
-#define BM_FAT_E_IO        (-218)   /* ERROR_NOT_A_DOS_DISK (I/O)   */
+#define BM_FAT_E_IO        (-296)   /* ABORT_DISK_ERROR: "read/write error". Was 218 until v1.87, which is
+                                      ERROR_DEVICE_NOT_MOUNTED: "please replace volume" (issue #62) */
 
 /* A new empty file or directory `name` in directory `dir` (path). */
 int bm_fat_create(const char *dir, const char *name, int is_dir, bm_file_t *out);

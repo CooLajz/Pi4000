@@ -2,6 +2,14 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.88
+
+- **Installing software to a folder drive: "Please replace volume Data in any drive", then everything stands still** (issue #62, thanks to VelocityNL for the log; seen on a Pi 3): two faults of ours met there. When the SD card failed at a write, Pi4000 told the Amiga error 218, which AmigaDOS reads as "the disk is not there" - hence the question for a volume that was there all along. Now it is 296, a read/write error, and "Retry" makes sense.
+- **The SD card gets a second chance** (all models): a transfer that failed three times used to leave the card's controller stuck, so that every later access failed too, even the one to log.txt. Now controller and card are started again, as at power-on, and the transfer is done once more. If the card stays away, it is asked again every three seconds; another card put in its place is never written to.
+- A card may now be busy with itself for five seconds instead of one, as cards can be after many small writes.
+- What made the card fail in the first place is not proven: the log ends where the card stopped taking data. From now on log.txt says so when a card is started again.
+- New PC test `test_v188_sd_again.c`: the real Pi 3 driver with a made-up controller and card; the driver of v1.87 fails it. The Pi 4 driver passes its test in QEMU as before. **Not tested on a real Pi yet.**
+
 ## v1.87
 
 - **Xbox controllers over Bluetooth: connected, but blinking and dead** (issue #60, thanks to Munjetta for the log; Pi 3, Zero 2 W, 4 and 400): when pairing, Pi4000 now also tells a Bluetooth LE controller who it is. Without that an Xbox controller takes the pairing for half done: its light goes on blinking, it sends nothing, hangs up after about 150 seconds and forgets the Pi. The same is known from Linux on the Raspberry Pi. **A controller paired with v1.85 or v1.86 has to be paired once more:** F11 → Bluetooth → forget all, controller into pairing mode, search, pick it.

@@ -138,9 +138,13 @@ static int cmd(uint32_t idx, uint32_t arg, uint32_t flags, int data)
 static int wait_tran(void)
 {
     uint64_t t0 = now_us();
+    uint64_t heard = t0;
     for (;;) {
-        if (cmd(13, s_rca << 16, R_48 | F_CRC | F_INDEX, 0) == 0 && ((erd(E_RESP0) >> 9) & 0xf) == 4) return 0;
-        if (now_us() - t0 > 1000000) return -1;
+        if (cmd(13, s_rca << 16, R_48 | F_CRC | F_INDEX, 0) == 0) {
+            if (((erd(E_RESP0) >> 9) & 0xf) == 4) return 0;
+            heard = now_us();
+        }
+        if (now_us() - t0 > SD_BUSY_US || now_us() - heard > 1000000) return -1;    /* busy for too long, or silent */
         delay_us(100);
     }
 }
@@ -186,6 +190,7 @@ static int sd_init(void)
     }
     s_hc = (ocr >> 30) & 1;
     if (cmd(2, 0, R_136 | F_CRC, 0)) return -13;
+    for (int i = 0; i < 4; i++) s_cid[i] = erd(E_RESP0 + 4 * i);
     if (cmd(3, 0, R_48 | F_CRC | F_INDEX, 0)) return -14;
     s_rca = erd(E_RESP0) >> 16;
 
@@ -350,7 +355,7 @@ static int xfer(uint32_t lba, uint32_t count, uint8_t *buf, int is_read)
             int rc = -1;
             for (int tries = 0; tries < 3 && rc; tries++) {
                 rc = xfer_block(lba + i, aligned ? b : (uint8_t *)tmp, is_read);
-                if (rc) wait_tran();
+                if (rc && wait_tran()) break;        /* it does not answer: no use asking twice more */
             }
             if (rc) {
                 kprintf("[BM-SD] %s LBA %u failed (%d)\n", is_read ? "read" : "write", lba + i, rc);

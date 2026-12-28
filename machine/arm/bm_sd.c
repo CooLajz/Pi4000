@@ -18,6 +18,8 @@ static int      s_ready;
 static int      s_shared;       /* see bm_sd_set_shared() */
 static int      s_hc;           /* 1 = SDHC/SDXC (block addressing) */
 static uint32_t s_rca;
+static uint32_t s_cid[4];                   /* which card it is */
+#define SD_BUSY_US 5000000u                 /* v1.88: a card may be busy with itself for longer than the second it had (Linux: 10 s) */
 static uint32_t s_sectors;                  /* the card's size (CSD), 0 = unknown */
 uint32_t bm_sd_sectors(void) { return s_sectors; }
 
@@ -85,6 +87,9 @@ static inline void wr(uint32_t off, uint32_t v)
     *(volatile uint32_t *)(SDHOST + off) = v;
     __asm__ volatile("dsb sy" ::: "memory");
 }
+
+static inline uint32_t data_in(void) { return *(volatile uint32_t *)(SDHOST + SDDATA); }
+static inline void data_out(uint32_t v) { *(volatile uint32_t *)(SDHOST + SDDATA) = v; }
 
 static uint64_t now_us(void)
 {
@@ -197,11 +202,14 @@ static int card_status(uint32_t *st)
 static int wait_tran(void)
 {
     uint64_t t0 = now_us();
+    uint64_t heard = t0;
     for (;;) {
         uint32_t st;
-        if (card_status(&st) == 0 && ((st >> 9) & 0xf) == 4 && (st & (1u << 8)))
-            return 0;
-        if (now_us() - t0 > 1000000) return -1;
+        if (card_status(&st) == 0) {
+            if (((st >> 9) & 0xf) == 4 && (st & (1u << 8))) return 0;
+            heard = now_us();
+        }
+        if (now_us() - t0 > SD_BUSY_US || now_us() - heard > 1000000) return -1;    /* busy for too long, or silent */
         delay_us(50);
     }
 }
@@ -272,6 +280,7 @@ static int sd_init(void)
     s_hc = (ocr >> 30) & 1;
 
     if (cmd(2, 0, CMD_LONG_RESP, 0)) return -13;
+    for (int i = 0; i < 4; i++) s_cid[i] = rd(SDRSP0 + 4 * i);
     if (cmd(3, 0, 0, 0)) return -14;
     s_rca = rd(SDRSP0) >> 16;
 
@@ -328,8 +337,8 @@ static int xfer_block(uint32_t lba, uint8_t *buf, int is_read)
         if (n > left) n = left;
         left -= n;
         while (n--) {
-            if (is_read) *p++ = *(volatile uint32_t *)(SDHOST + SDDATA);
-            else         *(volatile uint32_t *)(SDHOST + SDDATA) = *p++;
+            if (is_read) *p++ = data_in();
+            else         data_out(*p++);
         }
     }
     __asm__ volatile("dsb sy" ::: "memory");
@@ -338,6 +347,15 @@ static int xfer_block(uint32_t lba, uint8_t *buf, int is_read)
     if (h & HSTS_ERR_MASK) { wr(SDHSTS, h); return -5; }
     if (!is_read && !s_shared && wait_tran()) return -6;
     return 0;
+}
+
+/* v1.88: after a transfer that failed the controller may still wait for its
+   data and take no other command - as in Linux's bcm2835_sdhost_finish_command */
+static void unhook(void)
+{
+    uint32_t e = rd(SDEDM), f = EDM_FSM(e);
+    if (f == FSM_READWAIT || f == FSM_WRITESTART1) wr(SDEDM, e | EDM_FORCE_DATA);
+    wr(SDHSTS, 0x7f8);
 }
 
 static int xfer(uint32_t lba, uint32_t count, uint8_t *buf, int is_read)
@@ -351,7 +369,8 @@ static int xfer(uint32_t lba, uint32_t count, uint8_t *buf, int is_read)
         int rc = -1;
         for (int tries = 0; tries < 3 && rc; tries++) {
             rc = xfer_block(lba + i, aligned ? b : (uint8_t *)tmp, is_read);
-            if (rc && !s_shared) wait_tran();
+            if (rc) unhook();
+            if (rc && !s_shared && wait_tran()) break;       /* it does not answer: no use asking twice more */
         }
         if (rc) {
             kprintf("[BM-SD] %s LBA %u failed (%d)\n", is_read ? "read" : "write", lba + i, rc);
@@ -395,11 +414,12 @@ static void sd_count(int w, uint32_t count, uint64_t t0)
 
 /* v1.62: small consecutive accesses in one command (bm_sd_cache.h). Not on the
    Pi 3, whose controller here takes one block per command anyway. */
+#include "bm_sd_again.h"
 static int sdc_raw(uint32_t lba, uint32_t n, uint8_t *buf, int is_read)
 {
     uint64_t t0;
     __asm__ volatile("mrs %0, cntvct_el0" : "=r"(t0));
-    int rc = xfer(lba, n, buf, is_read);
+    int rc = sda_xfer(lba, n, buf, is_read);
     sd_count(!is_read, n, t0);
     return rc;
 }
@@ -415,6 +435,7 @@ int bm_sd_init(void)
     sd_lock();
     sdc_flush();
     int rc = sd_init();
+    sda_down = 0; sda_bad = 0;
     sdc_reset();
     sd_unlock();
     return rc;
