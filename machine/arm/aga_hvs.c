@@ -2204,7 +2204,7 @@ enum { OI_SCAN, OI_SHAPE, OI_MASK, OI_LOOK, OI_SIZE, OI_SCALE, OI_BRIGHT, OI_GAM
        OI_PAD_INFO, OI_PAD_PORT, OI_PAD_FIRE, OI_PAD_FIRE2, OI_PAD_UP, OI_PAD_AUTO, OI_PAD_RATE, OI_KB_AUTO, OI_PAD_HELD, OI_PI_TEMP, OI_STEREO, OI_MOUSE_SPEED, OI_AFILTER, OI_HDFNEW, OI_PI_MHZ, OI_AUDCH, OI_EMURAM, OI_CPUSPEED, OI_CD0, OI_RCTRL,
        OI_BT_STATE, OI_BT_SCAN, OI_BT_DEV0, OI_BT_DEV1, OI_BT_DEV2, OI_BT_DEV3, OI_BT_PAIRED,
        OI_WLAN_ON, OI_WLAN_NET, OI_WLAN_STATE, OI_WLAN_ADDR, OI_WLAN_SMB, OI_WLAN_SMBPW, OI_WLAN_AMIGA, OI_CD0AUTO, OI_PAD_MENU, OI_CHIPSPEED, OI_USB, OI_USBAUTO, OI_FLSOUND, OI_CDMUSIC, OI_FOLLOW, OI_PAD_DEF, OI_PP_SET, OI_PP_SAVE, OI_PP_DEL, OI_QUICK,
-       OI_PAD_CD32, OI_PSEUDO, OI_PSDELAY,
+       OI_PAD_CD32, OI_PSEUDO, OI_PSDELAY, OI_Z2RAM,
        OI_PS_DEV, OI_PS_ALL, OI_PS_UP, OI_PS_DOWN, OI_PS_LEFT, OI_PS_RIGHT, OI_PS_S, OI_PS_E, OI_PS_W, OI_PS_N,
        OI_PS_L1, OI_PS_R1, OI_PS_L2, OI_PS_R2, OI_PS_L3, OI_PS_R3, OI_PS_SELECT, OI_PS_START, OI_PS_HOME, OI_PS_RESET,
        OI_ACT_SAVE, OI_ACT_DEFAULT, OI_ACT_RESTART, OI_ACT_OFF, OI_HELP,
@@ -2215,13 +2215,13 @@ static const char *const osd_label[OI_N] = {
     "Load state", "Volume", "Display detail", "Disk",
     "DF0 insert", "DF0 eject", "DF1 insert", "DF1 eject",
     "Amiga reset", "Soft H", "Soft V", "Close",
-    "Amiga model", "Kickstart", "CPU", "Chipset", "Video standard", "Chip RAM", "Fast RAM", "Language", "Pause Amiga",
+    "Amiga model", "Kickstart", "CPU", "Chipset", "Video standard", "Chip RAM", "Zorro III RAM", "Language", "Pause Amiga",
     "Sound output", "Keyboard joystick",
     "Floppy drives", "DH0", "DH1", "DH2", "DH3", "Driver", "Keyboard info", "Times (ms)", "Pi clock", "Floppy turbo", "HDMI output",
     "Controller", "Amiga port", "Fire", "Fire 2", "Jump", "Autofire", "Autofire rate", "Keyboard autofire", "Buttons held", "Temperature", "Stereo", "Mouse speed", "Audio filter", "New hard disk", "Clock (measured)", "Sound channels", "Emu68 RAM", "CPU speed", "CD0", "Right Ctrl",
     "Bluetooth", "Search controllers", "Found 1", "Found 2", "Found 3", "Found 4", "Paired",
     "WLAN", "Network", "Status", "File page", "Share", "Share password", "Amiga in network", "CD0 automatic", "Menu button", "Chip RAM speed", "USB stick", "USB automatic", "Floppy sounds", "CD music", "Smooth scrolling", "Set to default", "My setup", "Save setup as", "Delete my setup", "Quick start",
-    "CD32 pad", "Pseudo stereo", "Stereo delay",
+    "CD32 pad", "Pseudo stereo", "Stereo delay", "Zorro II RAM",
     "Device", "Assign all", "Up", "Down", "Left", "Right", "Cross / A", "Circle / B", "Square / X", "Triangle / Y",
     "L1", "R1", "L2", "R2", "L3 (stick)", "R3 (stick)", "Select", "Start", "Home / PS", "Remove setup",
     "Save", "Defaults", "Restart", "Power off", "Help",
@@ -2233,13 +2233,13 @@ static const char *const osd_label_de[OI_N] = {
     "Load State", "Lautstaerke", "Detail", "Diskette",
     "DF0 einlegen", "DF0 auswerfen", "DF1 einlegen", "DF1 auswerfen",
     "Amiga-Reset", "Soft H", "Soft V", "Schliessen",
-    "Amiga-Modell", "Kickstart", "CPU", "Chipsatz", "Videonorm", "Chip-RAM", "Fast-RAM", "Sprache", "Amiga anhalten",
+    "Amiga-Modell", "Kickstart", "CPU", "Chipsatz", "Videonorm", "Chip-RAM", "Zorro-III-RAM", "Sprache", "Amiga anhalten",
     "Ton-Ausgang", "Tastatur-Joystick",
     "Diskettenlaufwerke", "DH0", "DH1", "DH2", "DH3", "Treiber", "Tastatur-Info", "Zeiten (ms)", "Pi-Takt", "Disketten-Turbo", "HDMI-Ausgabe",
     "Controller", "Amiga-Port", "Feuer", "Feuer 2", "Springen", "Dauerfeuer", "Dauerfeuer-Rate", "Tastatur-Dauerfeuer", "Gedrueckt", "Temperatur", "Stereo", "Maus-Tempo", "Audiofilter", "Neue Festplatte", "Takt (gemessen)", "Tonkanaele", "Emu68-RAM", "CPU-Tempo", "CD0", "Rechte Strg",
     "Bluetooth", "Controller suchen", "Gefunden 1", "Gefunden 2", "Gefunden 3", "Gefunden 4", "Gekoppelt",
     "WLAN", "Netzwerk", "Status", "Dateiseite", "Freigabe", "Freigabe-Passwort", "Amiga im Netz", "CD0 automatisch", "Menue-Taste", "Chip-RAM-Tempo", "USB-Stick", "USB automatisch", "Floppy-Geraeusche", "CD-Musik", "Ruhiges Scrollen", "Standard setzen", "Mein Setup", "Setup speichern", "Mein Setup weg", "Schnellstart",
-    "CD32-Pad", "Pseudo-Stereo", "Stereo-Verzoeg.",
+    "CD32-Pad", "Pseudo-Stereo", "Stereo-Verzoeg.", "Zorro-II-RAM",
     "Geraet", "Alle zuweisen", "Hoch", "Runter", "Links", "Rechts", "Kreuz / A", "Kreis / B", "Quadrat / X", "Dreieck / Y",
     "L1", "R1", "L2", "R2", "L3 (Stick)", "R3 (Stick)", "Select", "Start", "Home / PS", "Setup loeschen",
     "Speichern", "Standard", "Neustart", "Ausschalten", "Hilfe",
@@ -2348,7 +2348,7 @@ static void ps_tick(void)
         ps_next();
     }
 }
-static const uint8_t osd_list_mem[] = { OI_CHIPRAM, OI_FASTRAM, OI_EMURAM };
+static const uint8_t osd_list_mem[] = { OI_CHIPRAM, OI_Z2RAM, OI_FASTRAM, OI_EMURAM };
 static const uint8_t osd_list_wlan[] = { OI_WLAN_ON, OI_WLAN_NET, OI_WLAN_STATE, OI_WLAN_ADDR, OI_WLAN_SMB, OI_WLAN_SMBPW, OI_WLAN_AMIGA };   /* v1.28 */   /* Fast RAM: always the most (bm_cfg.c) - shown, not changeable */
 static const uint8_t osd_list_display[] = { OI_SCAN, OI_SHAPE, OI_MASK, OI_LOOK, OI_SIZE, OI_SCALE,
                                             OI_BRIGHT, OI_GAMMA, OI_FLICKER, OI_DISPLAY_DETAIL,
@@ -2501,6 +2501,7 @@ static int osd_amiga_fastmem(int zorro, uint32_t *fr, uint32_t *tot)
         if (!osd_peek68k(node + 12, &attr) || !osd_peek68k(node + 20, &lo) ||
             !osd_peek68k(node + 24, &hi) || !osd_peek68k(node + 28, &fre)) return 0;
         attr &= 0xFFFF;                                       /* mh_Attributes at +14 */
+        if (lo >= 0x200000u && lo < 0xA00000u) { node = succ; continue; }    /* the Zorro II card has a row of its own */
         int inz = zb && lo >= zb && lo < ze;
         if (!(attr & 2) && hi > lo && inz == !!zorro) { t += hi - lo; f += fre; n++; }   /* not MEMF_CHIP */
         node = succ;
@@ -2903,6 +2904,7 @@ static void osd_value_text(int item, char *buf)
         break;
     }
     case OI_CHIPRAM: v = bm_osd_chip_kb(); s = v == 512 ? "512 KB" : v == 1024 ? "1 MB" : "2 MB"; break;
+    case OI_Z2RAM: s = bm_osd_z2_mb() ? "8 MB" : osd_en() ? "Off" : "Aus"; break;    /* v1.91: for programs with 24-bit addresses */
     case OI_FASTRAM: {
         /* Pi4000: what AmigaOS has, like the Workbench title - free and
            total of every memory that is not Chip RAM, in bytes */
@@ -3413,6 +3415,7 @@ static void osd_change(int item, int dir)
     case OI_CHIPSET: bm_osd_ecs_set(!bm_osd_ecs()); return;
     case OI_VIDEO:   bm_osd_ntsc_set(!bm_osd_ntsc()); return;
     case OI_CHIPRAM: bm_osd_chip_step(dir); return;
+    case OI_Z2RAM:   bm_osd_z2_step(dir); return;
     case OI_FASTRAM: case OI_EMURAM: return;    /* Pi4000: only shown - always the most */
     case OI_LANG:    bm_osd_lang_set(!bm_osd_lang_en()); return;
     case OI_AUDIO_OUT: {   /* v1.22: HDMI, Klinke, USB - USB only with a USB sound device there */

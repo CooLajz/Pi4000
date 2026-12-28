@@ -236,7 +236,7 @@ menu), **F11**/**F12** close at once. Held arrow keys repeat.
 | Area | Contents |
 |---|---|
 | System | Kickstart, CPU (always 68040 JIT), CPU speed (full or like a real 68000 to 68060; also from the Shell with `CPUSpeed`), Chip RAM speed (real 7 MHz like an A4000, or fast like Amiberry/WinUAE), Pi clock, measured clock and temperature, chipset AGA/ECS, video standard PAL/NTSC, Quick start, Amiga reset |
-| Memory | Chip RAM, Fast RAM (Zorro III card, 128 MB), Emu68 RAM (the Pi's RAM, about 880 MB) – each free / total |
+| Memory | Chip RAM, Zorro II RAM (off or 8 MB, for old programs with 24-bit addresses), Zorro III RAM (128 MB), Emu68 RAM (the Pi's RAM, about 880 MB) – each free / total |
 | Display | Scanlines, shape, CRT mask, look, size, scale, brightness, gamma, flicker fixer, softening (Soft H/V), HDMI output, Smooth scrolling (no picture shown twice; the Amiga follows the display, or HDMI lockstep), Monitor (the Pi's temperature and frames per second in the top right corner: green, yellow at the temperature limit, red while the Pi throttles or gets too little voltage) |
 | Drives | Number of floppy drives, floppy turbo, hard disks DH0–DH3, the CD drive CD0 (the disc changes at once), the USB stick (mount / eject, automatic), make a new hard disk (an .hdf or a folder) |
 | Controller | Amiga port, fire, fire 2, jump, autofire, setups under your own names, keyboard joystick, mouse speed |
@@ -279,7 +279,8 @@ these entries:
 | `ntsc` | `false` = PAL (50 Hz), `true` = NTSC (60 Hz) |
 | `chipmem_size` | `1` = 512 KB, `2` = 1 MB, `4` = 2 MB |
 | `bogomem_size` | Slow RAM is added to the Chip RAM |
-| `z3mem_size` | Zorro III Fast RAM in MB (0, 16, 32, 64, 128); `fastmem_size` is mapped onto it |
+| `z3mem_size` | Zorro III Fast RAM in MB (0, 16, 32, 64, 128) |
+| `fastmem_size` | `8` = an 8 MB Zorro II Fast RAM card as well, `0` = none (default) |
 | `floppy0`, `floppy1` | Floppy inserted at the start |
 | `cdimage0` | The disc in the CD drive (a file in `amiga/iso`; WinUAE paths work: the name is looked up in `amiga/iso`) |
 | `bm_*` | Display settings (written when saving) |

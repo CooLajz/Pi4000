@@ -10,6 +10,7 @@
 ;   ntsc                false = PAL (50 Hz), true = NTSC (60 Hz)
 ;   chipmem_size        1 = 512 KB, 2 = 1 MB, 4 = 2 MB
 ;   bogomem_size        Slow RAM is added to the Chip RAM
+;   fastmem_size        8 = 8 MB Zorro II Fast RAM as well (24-bit addresses)
 ;   z3mem_size          Zorro III Fast RAM in MB (0, 16, 32, 64, 128)
 ;   floppy0..floppy3    ADF from amiga/adf inserted at the start
 ;   bm_*                display settings (F11 -> Save)

@@ -222,8 +222,9 @@ The ones most people need:
   - in Windows Explorer at `\\PI4000\amiga`, any user name, password `amiga`
 - **Graphics card (RTG):** install Picasso96, choose the card **uaegfx**, then
   a `Pi4000:` mode in Prefs/ScreenMode. Needs a real Kickstart 3.x, not AROS.
-- **RAM:** Chip RAM is set in F11 → Memory. Fast RAM is always the maximum,
-  whatever the `.uae` file says.
+- **RAM:** Chip RAM is set in F11 → Memory. Zorro III RAM is always the maximum,
+  whatever the `.uae` file says. **Zorro II RAM** adds a card with 8 MB below
+  16 MB: only for old programs that need 24-bit addresses, off by default.
 
 ### Bluetooth controllers
 

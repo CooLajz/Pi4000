@@ -1666,6 +1666,15 @@ void boot(void *dtree)
         int block_count = p->op_length / block_size;
         int block_top = 0;
 
+#ifdef FRF_VIRTUAL_AGA
+        {   /* Pi4000: the Zorro II card's memory, if it is in (frf_z2ram.c) */
+            extern uint32_t bm_boot_z2_mb;
+            extern uintptr_t bm_z2ram_take(uintptr_t base, uintptr_t size);
+            if (bm_boot_z2_mb && block_count > 0)
+                sys_memory[0].mb_Size = bm_z2ram_take(sys_memory[0].mb_Base, sys_memory[0].mb_Size);
+        }
+#endif
+
         top_of_ram = 0;
 
         for (int block=0; block < block_count; block++)

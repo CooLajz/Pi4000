@@ -45,6 +45,7 @@ extern void frf_boot_progress(unsigned pct);   /* splash progress bar */
 uint32_t    bm_boot_chip_bytes = 2u << 20;
 int         bm_boot_ntsc;
 int         bm_boot_ecs;
+uint32_t    bm_boot_z2_mb = 0;
 uint32_t    bm_boot_z3_mb = 128;
 const void *bm_boot_rom;
 uint32_t    bm_boot_rom_size;
@@ -68,7 +69,7 @@ typedef struct {
 /* system values as the menu edits them */
 typedef struct {
     int kick;             /* -1 auto, -2 AROS, -3 built-in, >= 0 rom index */
-    int ecs, ntsc, chip_kb, z3_mb;
+    int ecs, ntsc, chip_kb, z2_mb, z3_mb;
 } msys_t;
 
 static cfg_t  cfgs[CFG_MAX];
@@ -505,9 +506,10 @@ static void sys_from_text(msys_t *s, const char *t)
     int slow = kv_int(t, "bogomem_size", 0);        /* units of 256 KB */
     int kb = chip * 512 + slow * 256;
     s->chip_kb = kb <= 512 ? 512 : kb <= 1024 ? 1024 : 2048;
+    s->z2_mb = kv_int(t, "fastmem_size", 0) > 0 ? 8 : 0;    /* v1.91: the Zorro II card, as in WinUAE */
     int z3 = kv_int(t, "z3mem_size", 0);
-    int fast = kv_int(t, "fastmem_size", 0) + kv_int(t, "a3000mem_size", 0) + kv_int(t, "mbresmem_size", 0);
-    if (!z3 && fast) z3 = fast;                      /* Z2/Mainboard RAM -> Z3 */
+    int fast = kv_int(t, "a3000mem_size", 0) + kv_int(t, "mbresmem_size", 0);
+    if (!z3 && fast) z3 = fast;                      /* mainboard RAM -> Z3 */
     s->z3_mb = z3 <= 0 ? 0 : z3 <= 16 ? 16 : z3 <= 32 ? 32 : z3 <= 64 ? 64 : z3 <= 128 ? 128 : z3 <= 256 ? 256 : 512;
 }
 
@@ -529,7 +531,7 @@ static void sys_to_text(const msys_t *s, cfg_t *c)
     kv_set(c->text, &c->len, CFG_CAP, "bogomem_size", "0");
     itoa_s(b, s->z3_mb);
     kv_set(c->text, &c->len, CFG_CAP, "z3mem_size", b);
-    if (kv_int(c->text, "fastmem_size", 0)) kv_set(c->text, &c->len, CFG_CAP, "fastmem_size", "0");
+    if (kv_int(c->text, "fastmem_size", 0) != s->z2_mb) kv_set(c->text, &c->len, CFG_CAP, "fastmem_size", s->z2_mb ? "8" : "0");
     if (kv_int(c->text, "a3000mem_size", 0)) kv_set(c->text, &c->len, CFG_CAP, "a3000mem_size", "0");
 }
 
@@ -1071,6 +1073,7 @@ void bm_cfg_boot(void)
        Emu68 adds the Pi's spare memory on top. Not a menu setting. */
     msys.z3_mb = msys_boot.z3_mb = 128;
     bm_boot_z3_mb = 128;
+    bm_boot_z2_mb = (uint32_t)msys.z2_mb;
 
     frf_boot_progress(15);
     int eff = kick_effective(msys.kick, cfgs[cur_cfg].text);
@@ -1086,9 +1089,9 @@ void bm_cfg_boot(void)
     if (!bm_boot_rom) scopy(boot_rom_desc, "built-in", sizeof boot_rom_desc);
     frf_boot_progress(20);
 
-    kprintf("[BM-CFG] %s: Kickstart %s, %s, %s, chip %d KB, Z3 %d MB\n",
+    kprintf("[BM-CFG] %s: Kickstart %s, %s, %s, chip %d KB, Z2 %d MB, Z3 %d MB\n",
             cfgs[cur_cfg].file, boot_rom_desc, msys.ecs ? "ECS" : "AGA",
-            msys.ntsc ? "NTSC" : "PAL", msys.chip_kb, msys.z3_mb);
+            msys.ntsc ? "NTSC" : "PAL", msys.chip_kb, msys.z2_mb, msys.z3_mb);
 }
 
 /* ---- floppies --------------------------------------------------------- */
@@ -1868,7 +1871,7 @@ int  bm_osd_needs_restart(void)
 {
     return sel_cfg != cur_cfg || hd_changed || nfloppy != nfloppy_boot || hdmi_native != hdmi_native_boot ||
            msys.kick != msys_boot.kick || msys.ecs != msys_boot.ecs ||
-           msys.ntsc != msys_boot.ntsc || msys.chip_kb != msys_boot.chip_kb || msys.z3_mb != msys_boot.z3_mb;
+           msys.ntsc != msys_boot.ntsc || msys.chip_kb != msys_boot.chip_kb || msys.z2_mb != msys_boot.z2_mb || msys.z3_mb != msys_boot.z3_mb;
 }
 void bm_osd_model_set(int i)
 {
@@ -1940,6 +1943,8 @@ void bm_osd_chip_step(int dir)
     i += dir;
     msys.chip_kb = v[i < 0 ? 0 : i > 2 ? 2 : i];
 }
+int  bm_osd_z2_mb(void) { return msys.z2_mb; }
+void bm_osd_z2_step(int dir) { (void)dir; msys.z2_mb = msys.z2_mb ? 0 : 8; }
 int  bm_osd_z3_mb(void) { return msys.z3_mb; }
 void bm_osd_z3_step(int dir)
 {

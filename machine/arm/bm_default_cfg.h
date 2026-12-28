@@ -13,6 +13,7 @@ static const struct { const char *name; const char *text; } bm_default_cfgs[] = 
 ";   ntsc                false = PAL (50 Hz), true = NTSC (60 Hz)\n"
 ";   chipmem_size        1 = 512 KB, 2 = 1 MB, 4 = 2 MB\n"
 ";   bogomem_size        Slow RAM is added to the Chip RAM\n"
+";   fastmem_size        8 = 8 MB Zorro II Fast RAM as well (24-bit addresses)\n"
 ";   z3mem_size          Zorro III Fast RAM in MB (0, 16, 32, 64, 128)\n"
 ";   floppy0..floppy3    ADF from amiga/adf inserted at the start\n"
 ";   bm_*                display settings (F11 -> Save)\n"

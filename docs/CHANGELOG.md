@@ -2,6 +2,13 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.91
+
+- **New: Zorro II RAM** (F11 → Memory, all models; asked for by alynna in issue #63): a Fast RAM card with 8 MB below 16 MB, as many a real A4000 had one, for old programs that need memory with 24-bit addresses. **Off by default**, and nothing changes while it is off. It needs a restart; the setting is `fastmem_size` in the `.uae` file, as in WinUAE (`8` = on). A `.uae` file of your own that already has a `fastmem_size` above 0 switches it on.
+- The card is there beside the Zorro III RAM and the Emu68 RAM, not instead of them. AmigaOS hands it out last, except to programs that ask for 24-bit memory. AROS leaves out the 128 MB of the Zorro III card while it is on; a real Kickstart 3.1 has them all.
+- The menu row "Fast RAM" is now called **Zorro III RAM**, which is what it always was.
+- Checked in QEMU with AROS and with Kickstart 3.1 (40.68): the card is found and in the system's memory list. New PC test `test_v191_z2ram.c`: changed code in the card is seen at once. **Not tested on a real Pi yet.**
+
 ## v1.90
 
 - **PS4 controllers over Bluetooth: a damaged report is dropped however long you play** (all models with Bluetooth). The count of good reports had 16 bits and was back at 0 after 65,536 of them, about every 17 minutes; a damaged report that came right after could press buttons nobody pressed. The count now has 32 bits. New PC test `test_bt_crc_wrap.c`; tested on a Pi 500 for 44 minutes. Not tested on a Pi 3, Zero 2 W, 4 or 400 yet.
