@@ -49,9 +49,10 @@ for src in tests/*.c; do
             sed 's/__asm__ volatile(/ASMSTUB(/g' machine/arm/bm_cfg.c > "$T/bm_cfg_host.c"
             extra="-DBM_CFG_HOST_TEST -DBM_FAT_HOST_TEST -DASMSTUB(...)=((void)0) -Itools/tests/stub -Imachine/arm -I$T -ffunction-sections -fdata-sections -Wl,--gc-sections -DROOT=\"$PWD\"" ;;
         test_v181_copskip|test_v181_copblit|test_v182_blitbeam) extra="-DFRF_VIRTUAL_AGA=1 $CORE" ;;
-        test_v180_btpad|test_v183_btpair)                                                        # the real bm_bt.c, its radio and its clock made up
+        test_v180_btpad|test_v183_btpair|test_v185_btle)                                                        # the real bm_bt.c, its radio and its clock made up
             sed 's/__asm__ volatile(/ASMSTUB(/g; s/^static uint64_t now_ms(void)$/static uint64_t now_ms_real(void)/; s/^static int tx(const uint8_t \*b, int n)$/static int tx_real(const uint8_t *b, int n)/' machine/arm/bm_bt.c > "$T/bm_bt_host.c"
-            extra="-DASMSTUB(...)=((void)0) -DBM_FAT_HOST_TEST -Itools/tests/stub -Imachine/arm -I$T -ffunction-sections -fdata-sections -Wl,--gc-sections" ;;
+            extra="-DASMSTUB(...)=((void)0) -DBM_FAT_HOST_TEST -Itools/tests/stub -Imachine/arm -I$T -ffunction-sections -fdata-sections -Wl,--gc-sections machine/arm/bm_crypto.c" ;;
+        test_v185_lecrypt) extra="-Imachine/arm machine/arm/bm_crypto.c" ;;
         test_v184_waitnet)                                                      # the real bm_anet.c
             sed 's/__asm__ volatile(/ASMSTUB(/' machine/arm/bm_anet.c > "$T/bm_anet_host.c"
             sed -n '/^static int net_booted;/,/^}/p' machine/arm/bm_net.c > "$T/undecided.h"
@@ -73,6 +74,9 @@ bash tools/tests/run_led_test.sh > "$T/out" 2>&1; result "led_test" $? "$T/out" 
 sh tools/tests/keeppage/run.sh > "$T/out" 2>&1; result "keeppage" $? "$T/out"   # v1.56: NTSC on 50 Hz HDMI (#27)
 sh tools/tests/usb/run.sh > "$T/out" 2>&1; result "usb" $? "$T/out"   # v1.57: USB sticks, USB0: (#34)
 sh tools/tests/xhci/run.sh > "$T/out" 2>&1; result "xhci pads" $? "$T/out"   # v1.72: the USB driver with made-up controllers
+if python3 -c 'import bumble' 2> /dev/null; then      # v1.85: Bluetooth LE against Google's Bluetooth (pip install bumble), two minutes
+    sh tools/tests/btle/run.sh > "$T/out" 2>&1; result "btle" $? "$T/out"
+fi
 
 echo "$pass passed, $known known failure(s), $fail failed"
 [[ $fail == 0 ]]

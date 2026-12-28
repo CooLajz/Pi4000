@@ -2,6 +2,14 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.85
+
+- **Controllers with Bluetooth LE** (issue #60, asked for by Munjetta; Pi 3, Zero 2 W, 4 and 400): the Xbox Series X and S controllers, Xbox One controllers with newer firmware and many recent ones of other makers only speak Bluetooth LE, and the search never saw them. Now F11 → Bluetooth finds them, pairs them (Secure Connections, or the older way when a controller knows no other) and reads them as they say themselves, like the classic ones since v1.80: stick, D-pad, all buttons, triggers and the Xbox button. They come back by themselves when they are switched on; "forget all" removes them too.
+- The search takes 4 seconds longer: first the classic controllers as before, then those with Bluetooth LE. While a paired LE controller is away, the radio listens for it a small part of the time; without one paired nothing runs in the background. Classic controllers go their way as before.
+- If a controller has been paired with another device since, it is not taken from that one: it has to be searched and picked again.
+- An older Pi4000 on the same card shows LE controllers in its list, but cannot use them.
+- Checked on the PC against Google's Bluetooth stack Bumble in the part of an Xbox controller (`tools/tests/btle`: found, paired both ways, every button, off and on, removed, with a fixed and with a changing address), the sums against the examples of the Bluetooth specification (`test_v185_lecrypt.c`), and with nonsense from the air (`test_v185_btle.c`). **Not tested with a real controller or a real Pi yet.**
+
 ## v1.84
 
 - **WaitNet no longer gives up when the Amiga is quick** (issue #59, thanks to Munjetta; all models, since v1.54): Pi4000 switches the WLAN on about 9 seconds after the start. A `WaitNet` in `S:User-Startup` that ran before that was told "the WLAN is off" and ended at once, so whatever followed `If NOT WARN` - mounting a NAS - was skipped on the first start and worked after an Amiga reset. How soon the Amiga gets there depends on its Workbench; the Quick start of v1.77 makes it likelier, but it also happened without it. Now `WaitNet` waits until the WLAN is really on or off.

@@ -111,6 +111,7 @@ typedef struct {
     uint32_t cod;
     char     name[32];
     int8_t   rssi;
+    uint8_t  le, atype;               /* v1.85: found over Bluetooth LE; the kind of its address */
 } found_t;
 static found_t found[MAXDEV];
 static int nfound;
@@ -123,7 +124,8 @@ static uint8_t pick_addr[6];          /* the controller picked in the menu, and 
 static uint64_t pick_t;
 
 #define MAXKEY 8
-typedef struct { uint8_t addr[6]; uint8_t key[16]; uint8_t type; char name[32]; } lkey_t;
+typedef struct { uint8_t addr[6]; uint8_t key[16]; uint8_t type; char name[32];
+                 uint8_t le, atype, ediv[2], rnd[8], irk[16]; } lkey_t;      /* v1.85: for Bluetooth LE */
 static lkey_t keys[MAXKEY];
 static int nkeys, keys_loaded, keys_dirty;
 
@@ -132,6 +134,7 @@ static int nkeys, keys_loaded, keys_dirty;
 enum { PAD_UNKNOWN, PAD_DS4, PAD_SWITCH };
 typedef struct {
     int      used;
+    int      le;                      /* v1.85: over Bluetooth LE, the rest of it in les[] (bm_btle.h) */
     uint16_t handle;
     uint8_t  addr[6];
     int      outgoing;                /* we paged it (pairing from the menu) */
@@ -428,6 +431,18 @@ static void keys_load(void)
         k->type = (uint8_t)hexv(s[33]);
         char *nm = s + 34;
         while (*nm == ' ') nm++;
+        if (k->type == 14 || k->type == 15) {          /* v1.85, LE: E or F, then <4 hex> <16 hex> <32 hex> <name> */
+            uint8_t *o[3] = { k->ediv, k->rnd, k->irk }; static const int w[3] = { 2, 8, 16 };
+            for (int v = 0; v < 3 && ok; v++) {
+                for (int i = 0; i < w[v] && ok; i++) {
+                    int h = hexv(nm[0]), g = h < 0 ? -1 : hexv(nm[1]);
+                    if (g < 0) ok = 0; else { o[v][i] = (uint8_t)(h << 4 | g); nm += 2; }
+                }
+                if (ok && *nm++ != ' ') ok = 0;
+            }
+            if (!ok) continue;
+            k->le = 1; k->atype = k->type & 1;
+        } else k->le = 0;
         int j = 0;
         while (nm[j] && nm[j] != '\r' && j < 31) { k->name[j] = nm[j]; j++; }
         k->name[j] = 0;
@@ -450,6 +465,10 @@ static void keys_save(void)
         t[n++] = ' ';
         t[n++] = hexd[k->type & 15];
         t[n++] = ' ';
+        if (k->le) {
+            const uint8_t *o[3] = { k->ediv, k->rnd, k->irk }; static const int w[3] = { 2, 8, 16 };
+            for (int v = 0; v < 3; v++) { for (int j = 0; j < w[v]; j++) { t[n++] = hexd[o[v][j] >> 4]; t[n++] = hexd[o[v][j] & 15]; } t[n++] = ' '; }
+        }
         for (int j = 0; k->name[j]; j++) t[n++] = k->name[j];
         t[n++] = '\r'; t[n++] = '\n';
     }
@@ -463,7 +482,7 @@ static void keys_save(void)
 
 static lkey_t *key_find(const uint8_t *a)
 {
-    for (int i = 0; i < nkeys; i++) if (!memcmp(keys[i].addr, a, 6)) return &keys[i];
+    for (int i = 0; i < nkeys; i++) if (!keys[i].le && !memcmp(keys[i].addr, a, 6)) return &keys[i];
     return NULL;
 }
 
@@ -995,12 +1014,16 @@ static void on_hid(conn_t *c, const uint8_t *p, int n)
     }
 }
 
+static void next_name_request(void);
+#include "bm_btle.h"
+
 static void on_acl(const uint8_t *a, int n)
 {
     if (n < 4) return;
     uint16_t h = (uint16_t)((a[0] | a[1] << 8) & 0x0fff);
     int pb = (a[1] >> 4) & 3;
     conn_t *c = conn_by_handle(h);
+    if (c && c->le) { le_acl(c, a, n); return; }
     if (c && pb == 1 && c == sdp_who && sdp_need) {   /* v1.80: an SDP answer may come in several pieces */
         int k = n - 4;
         if (k > sdp_need - sdp_have) k = sdp_need - sdp_have;
@@ -1064,7 +1087,7 @@ static void next_name_request(void)
     for (int i = 0; i < MAXCONN; i++) if (conns[i].used && conns[i].outgoing && conns[i].handle == 0xffff) return;
     uint8_t p[10] = { 0 };
     int have = 0;
-    for (int i = 0; i < nfound && !have; i++) if (!found[i].name[0]) {
+    for (int i = 0; i < nfound && !have; i++) if (!found[i].name[0] && !found[i].le) {
         memcpy(p, found[i].addr, 6);
         p[6] = found[i].psrm; p[8] = (uint8_t)found[i].clkoff; p[9] = (uint8_t)(found[i].clkoff >> 8);
         have = 1;
@@ -1146,6 +1169,12 @@ static void on_event(const uint8_t *e, int n)
                     acl_credits = cmd_ret[3] | cmd_ret[4] << 8;
                     if (acl_mtu > 300) acl_mtu = 300;
                 }
+                if (op == 0x2002 && !cmd_status && cmd_retn >= 3) {      /* v1.85: LE */
+                    le_ok = 1;
+                    le_mtu = cmd_ret[0] | cmd_ret[1] << 8; le_credits = cmd_ret[2];
+                    if (!le_credits) le_mtu = 0;
+                }
+                if (op == 0x2018 && !cmd_status && cmd_retn >= 8 && le_pooln + 8 <= (int)sizeof le_pool) { memcpy(le_pool + le_pooln, cmd_ret, 8); le_pooln += 8; }
                 if (cmd_status && st == ST_READY) kprintf("[BT] command %04x: error %02x\n", op, cmd_status);
             }
         }
@@ -1157,18 +1186,23 @@ static void on_event(const uint8_t *e, int n)
             if (p[0]) kprintf("[BT] command %04x: status %02x\n", op, p[0]);
             if (op == 0x0401 && p[0]) scanning = 0;
             if (op == 0x0419 && p[0]) name_done(name_addr, NULL);
+            if (op == 0x200d && p[0]) { conn_t *c = le_pending(); if (c) { if (c->outgoing) say("Verbinden abgelehnt", "connect refused", p[0]); c->used = 0; } }
             if (op == 0x0405 && p[0]) {
                 say("Verbinden abgelehnt", "connect refused", p[0]);
-                for (int i = 0; i < MAXCONN; i++) if (conns[i].used && conns[i].outgoing && conns[i].handle == 0xffff) conns[i].used = 0;
+                for (int i = 0; i < MAXCONN; i++) if (conns[i].used && !conns[i].le && conns[i].outgoing && conns[i].handle == 0xffff) conns[i].used = 0;
             }
         }
         break;
     case 0x13: {                                  /* number of completed packets */
         int k = p[0];
-        for (int i = 0; i < k; i++) acl_credits += p[1 + 4 * i + 2] | p[1 + 4 * i + 3] << 8;
+        for (int i = 0; i < k; i++) {
+            conn_t *c = conn_by_handle((uint16_t)((p[1 + 4 * i] | p[1 + 4 * i + 1] << 8) & 0x0fff));
+            *(c && c->le && le_mtu ? &le_credits : &acl_credits) += p[1 + 4 * i + 2] | p[1 + 4 * i + 3] << 8;
+        }
         break;
     }
     case 0x01:                                    /* inquiry complete */
+        if (le_ok && scanning && !le_phase) { le_search(); break; }     /* v1.85: now those with Bluetooth LE */
         scanning = 0;
         kprintf("[BT] search done: %d device(s)\n", nfound);
         say(nfound ? "Suche fertig" : "nichts gefunden", nfound ? "search done" : "nothing found", -1);
@@ -1236,6 +1270,7 @@ static void on_event(const uint8_t *e, int n)
         conn_t *c = conn_by_handle((uint16_t)((p[1] | p[2] << 8) & 0x0fff));
         if (c) {
             kprintf("[BT] %s: disconnected (%02x)\n", c->name[0] ? c->name : "controller", p[3]);
+            if (c->le && le_gone(c, p[3])) break;
             c->used = 0;
             c->want = 0;
             if (pad_cur == c) pad_cur = 0;
@@ -1314,11 +1349,13 @@ static void on_event(const uint8_t *e, int n)
     }
     case 0x08: {                                  /* encryption change */
         conn_t *c = conn_by_handle((uint16_t)((p[1] | p[2] << 8) & 0x0fff));
+        if (c && c->le) { le_encrypted(c, p[0], p[3]); break; }
         if (!c || p[0]) break;
         c->encrypted = p[3];
         if (c->outgoing && c->encrypted && !c->ctl_l) l2_connect(c, 0x11);
         break;
     }
+    case 0x3e: le_meta(p, len); break;            /* v1.85: LE */
     default: break;
     }
 }
@@ -1527,6 +1564,7 @@ static void bt_step(void)
         uint8_t lp[2] = { 0x05, 0x00 };            /* role switch + sniff */
         cmd(0x080f, lp, 2);
         uint8_t se = 0x02; cmd(0x0c1a, &se, 1);    /* page scan: paired pads may come back */
+        le_start();                                /* v1.85: Bluetooth LE besides */
         go(ST_READY);
         break;
     }
@@ -1537,7 +1575,8 @@ static void bt_step(void)
             char a[20]; addr_text(a, bdaddr);
             kprintf("[BT] ready: %s, address %s\n", chip, a);
         }
-        if (scanning && t > scan_end + 2000) scanning = 0;
+        le_service();
+        if (scanning && t > scan_end + 2000) { le_search_end(); scanning = 0; }
         {   static uint32_t ov_said;
             if (rx_overrun != ov_said && t % 1000 < 20) { ov_said = rx_overrun; kprintf("[BT] receive overruns so far: %u, headers dropped %u\n", ov_said, rx_resync); } }
         if (name_busy && t - name_t > 12000u) name_done(name_addr, NULL);     /* never for ever */
@@ -1560,6 +1599,7 @@ static void bm_bt_menu_service(void)
     if (req_scan) {
         req_scan = 0;
         nfound = 0;
+        le_search_end(); le_scan_set(0);
         uint8_t p[5] = { 0x33, 0x8b, 0x9e, 8, 0 };   /* GIAC, 8 x 1.28 s */
         cmd(0x0401, p, 5);
         scanning = 1; scan_end = now_ms() + 10240;
@@ -1576,7 +1616,16 @@ static void bm_bt_menu_service(void)
         pair_t = now_ms();
         if (i < nfound) {
             memcpy(pick_addr, found[i].addr, 6); pick_t = now_ms();
-            if (scanning) { cmd0(0x0402); scanning = 0; }     /* inquiry cancel */
+            if (scanning && le_phase) { le_search_end(); scanning = 0; }
+            else if (scanning) { cmd0(0x0402); scanning = 0; }     /* inquiry cancel */
+            if (found[i].le) {                        /* v1.85 */
+                conn_t *o = NULL;
+                for (int k = 0; k < MAXCONN; k++) if (conns[k].used && conns[k].le && !memcmp(conns[k].addr, found[i].addr, 6)) o = &conns[k];
+                if (o && o->handle != 0xffff) say("schon verbunden", "already connected", -1);
+                else if (le_connect(found[i].addr, found[i].atype, found[i].name, 1)) say("verbindet...", "connecting...", -1);
+                else say("jetzt nicht: noch einmal", "not now: try again", -1);
+                return;
+            }
             conn_t *c = conn_new(found[i].addr);
             if (c && c->handle != 0xffff) {            /* v1.12: still connected - just pair (was: 0405 status 0b) */
                 c->outgoing = 1; c->auth_retried = 0;
@@ -1605,6 +1654,7 @@ static void bm_bt_menu_service(void)
         cmd(0x0c12, p, 7);
         /* v1.83 (issue #56): and those connected are let go */
         known_n = 0; pick_t = 0;
+        if (le_pending()) cmd0(0x200e);
         for (int i = 0; i < MAXCONN; i++) if (conns[i].used && conns[i].handle != 0xffff) {
             uint8_t d[3] = { (uint8_t)conns[i].handle, (uint8_t)(conns[i].handle >> 8), 0x13 };
             cmd(0x0406, d, 3);
@@ -1652,6 +1702,7 @@ const char *bm_bt_found_name(int i)
 {
     static char a[4][20];
     if (i < 0 || i >= nfound) return "";
+    if (found[i].le && !name_ok(found[i].name)) return "Bluetooth LE";
     if (found[i].name[0]) return found[i].name;
     if (i < 4) { addr_text(a[i], found[i].addr); return a[i]; }   /* the name is still being asked */
     return "?";

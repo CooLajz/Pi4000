@@ -225,6 +225,24 @@ The ones most people need:
 - **RAM:** Chip RAM is set in F11 → Memory. Fast RAM is always the maximum,
   whatever the `.uae` file says.
 
+### Bluetooth controllers
+
+All models with Bluetooth except the Pi 500 (Pi 3, Zero 2 W, 4, 400):
+
+1. Put the controller into pairing mode. Xbox: hold the small button at the top
+   until the Xbox button blinks fast. PlayStation 4: Share + PS. Switch Pro: the
+   small button at the top.
+2. **F11 → Bluetooth → Search controllers**, about 15 seconds.
+3. Choose the controller, Enter. From then on it connects by itself when it is
+   switched on.
+
+| Controller (Bluetooth) | State |
+| --- | --- |
+| PlayStation 4, Switch Pro | Work |
+| 8BitDo SN30 Pro, in every mode | Works since v1.80, confirmed on a Pi 400 |
+| Xbox Series X and S, Xbox One with newer firmware, others with Bluetooth LE | New in v1.85, not confirmed yet |
+| Xbox One before 2016 (the plastic around the Xbox button is a separate piece) | No Bluetooth in it: use a cable |
+
 ### USB controllers on Pi 4 and Pi 400
 
 Plug in the controller or receiver before starting Pi4000 or while it is

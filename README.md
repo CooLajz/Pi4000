@@ -96,7 +96,8 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   scanlines, CRT mask, flicker fixer, brightness, gamma
 - USB keyboard, wheel mouse and controllers on Pi 3 and Pi 4/400
   ([supported Pi 4/400 controllers](docs/SETUP.md#usb-controllers-on-pi-4-and-pi-400))
-- Pair Bluetooth controllers (F11 → Bluetooth); paired ones connect by
+- Pair Bluetooth controllers (F11 → Bluetooth), also those with Bluetooth LE
+  such as the Xbox Series ones (new in v1.85); paired ones connect by
   themselves on the next start
 - **WLAN** (F11 → WLAN): pick a network from the list, enter the password
   (WPA2), done. Then files can be uploaded from a PC, Mac, tablet or phone in the
