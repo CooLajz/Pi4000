@@ -660,6 +660,7 @@ static inline __attribute__((always_inline)) void fetch_plane(aga_t *a, int plan
     case 1:  data = chip_rd32(a, addr); p->bplpt[plane] += 4; break;
     default: data = chip_rd64(a, addr); p->bplpt[plane] += 8; break;
     }
+    if (__builtin_expect(blt_shadows, 0)) data = blt_shadow_fetch(a, addr, 2 << p->line_fm, hpos);
     if (data) a->pf_data_nonzero = 1;   /* diagnostika: je li ikad išta napunilo bitplanee */
     if (block < AGA_MAX_BLOCKS) {
         p->blockdata[block][plane] = data;

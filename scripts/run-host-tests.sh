@@ -48,7 +48,7 @@ for src in tests/*.c; do
         test_v171_padrows|test_v176_padprof|test_v177_quick|test_v179_kbjoy)                                                      # its bm-amiga.ini side too
             sed 's/__asm__ volatile(/ASMSTUB(/g' machine/arm/bm_cfg.c > "$T/bm_cfg_host.c"
             extra="-DBM_CFG_HOST_TEST -DBM_FAT_HOST_TEST -DASMSTUB(...)=((void)0) -Itools/tests/stub -Imachine/arm -I$T -ffunction-sections -fdata-sections -Wl,--gc-sections -DROOT=\"$PWD\"" ;;
-        test_v181_copskip|test_v181_copblit) extra="-DFRF_VIRTUAL_AGA=1 $CORE" ;;
+        test_v181_copskip|test_v181_copblit|test_v182_blitbeam) extra="-DFRF_VIRTUAL_AGA=1 $CORE" ;;
         test_v180_btpad)                                                        # the real bm_bt.c, its radio and its clock made up
             sed 's/__asm__ volatile(/ASMSTUB(/g; s/^static uint64_t now_ms(void)$/static uint64_t now_ms_real(void)/; s/^static int tx(const uint8_t \*b, int n)$/static int tx_real(const uint8_t *b, int n)/' machine/arm/bm_bt.c > "$T/bm_bt_host.c"
             extra="-DASMSTUB(...)=((void)0) -DBM_FAT_HOST_TEST -Itools/tests/stub -Imachine/arm -I$T -ffunction-sections -fdata-sections -Wl,--gc-sections" ;;

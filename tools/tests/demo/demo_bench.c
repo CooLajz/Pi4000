@@ -24,6 +24,9 @@
  *   DEMO_CPU=68020|68030|68040  that CPU, with a 32-bit address bus
  *   DEMO_EXEC=1         a made-up exec.library: every call returns 0, AllocMem
  *                       gives $100000 (TEK - Rampage asks for memory)
+ *   DEMO_SLAVE=file     a WHDLoad slave, the first argument is its disk image
+ *   DEMO_FIRE=f0,f1..   fire button of port 2, ten frames from each of these
+ *   DEMO_RIGHT=f0,f1    joystick in port 2 to the right in these frames
  *   DEMO_OPS=f0,f1      disassembly of all code run in frames f0..f1
  * First use (v1.44): Spaceballs - State of the Art (issue #6). Its pictures
  * come out right at every CPU speed and on every CPU type here. On the Pi
@@ -51,8 +54,47 @@ static unsigned smc_count; static int frame_no;
 static unsigned div_over, div_zero, div_all;
 static unsigned char ops_seen[CHIP_SIZE / 2];   /* DEMO_OPS=f0,f1: code run in those frames */
 static int ops_f0 = -1, ops_f1 = -1;
+/* DEMO_SLAVE=file (issue #57): a WHDLoad slave in place of a bootblock, with
+   its disk image as the first argument. Only the calls simple slaves use. */
+#define RES 0x1F8000u            /* the jump table: every entry an RTS */
+#define SLV 0x1E0000u
+static uint8_t whd_disk[4u << 20]; static unsigned whd_len;
+static unsigned r32(unsigned a) { return (unsigned)chip[a] << 24 | chip[a + 1] << 16 | chip[a + 2] << 8 | chip[a + 3]; }
+static unsigned r16(unsigned a) { return chip[a] << 8 | chip[a + 1]; }
+static void whd_call(unsigned o)
+{
+    unsigned d0 = m68k_get_reg(NULL, M68K_REG_D0), d1 = m68k_get_reg(NULL, M68K_REG_D1);
+    unsigned a0 = m68k_get_reg(NULL, M68K_REG_A0), a1 = m68k_get_reg(NULL, M68K_REG_A1);
+    if (o == 0x28) {                                  /* DiskLoad: offset, length, disk, to */
+        fprintf(stderr, "resload DiskLoad f%d %06x +%x -> %06x\n", frame_no, d0, d1, a0);
+        for (unsigned i = 0; i < d1 && a0 + i < CHIP_SIZE; i++) chip[a0 + i] = d0 + i < whd_len ? whd_disk[d0 + i] : 0;
+        m68k_set_reg(M68K_REG_D0, ~0u);
+    } else if (o == 0x30) {                           /* CRC16: length, from */
+        unsigned c = 0;
+        for (unsigned i = 0; i < d0; i++) { c ^= chip[a0 + i]; for (int k = 0; k < 8; k++) c = c >> 1 ^ (c & 1 ? 0xA001 : 0); }
+        m68k_set_reg(M68K_REG_D0, c);
+    } else if (o == 0x64) {                           /* Patch: list, to */
+        unsigned p = a0;
+        for (;;) {
+            unsigned c = r16(p), t; p += 2;
+            if (!(c & 0x3FFF)) break;
+            if (c & 0x8000) { t = a1 + r16(p); p += 2; } else { t = a1 + r32(p); p += 4; }
+            unsigned v = r16(p); p += 2;
+            switch (c & 0x3FFF) {
+            case 1: p -= 2; chip[t] = 0x4E; chip[t + 1] = 0x75; break;
+            case 2: case 3: { unsigned j = a0 + (int16_t)v; chip[t] = 0x4E; chip[t + 1] = (c & 0x3FFF) == 2 ? 0xF9 : 0xB9;
+                              chip[t + 2] = j >> 24; chip[t + 3] = j >> 16; chip[t + 4] = j >> 8; chip[t + 5] = j; break; }
+            case 6: chip[t] = v; break;
+            case 7: chip[t] = v >> 8; chip[t + 1] = v; break;
+            case 8: chip[t] = v >> 8; chip[t + 1] = v; chip[t + 2] = chip[p]; chip[t + 3] = chip[p + 1]; p += 2; break;
+            default: fprintf(stderr, "resload Patch: command %x not known\n", c); return;
+            }
+        }
+    } else if (o != 0x20 && o != 0x34) fprintf(stderr, "resload +%02x f%d d0 %x\n", o, frame_no, d0);
+}
 void demo_instr_hook(unsigned pc)
 {
+    if (whd_len && pc >= RES && pc < RES + 0x100) whd_call(pc - RES);
     if (pc < CHIP_SIZE) executed[pc >> 1] = 1;
     if (pc < CHIP_SIZE && getenv("DEMO_SMC")) {     /* every word of the instruction, operands too */
         char buf[100]; unsigned n = m68k_disassemble(buf, pc, M68K_CPU_TYPE_68000);
@@ -171,6 +213,13 @@ static void cia_tod(cia_t *c)
     c->tod = (c->tod + 1) & 0xFFFFFF;
     if (c->tod == c->tod_alarm) cia_irq(c, 4);
 }
+/* DEMO_FIRE=f0,f1,..: the fire button of port 2 held for ten frames from each */
+static int fire_now(void)
+{
+    const char *e = getenv("DEMO_FIRE");
+    while (e && *e) { int f = atoi(e); if (frame_no >= f && frame_no < f + 10) return 1; e = strchr(e, ','); if (e) e++; }
+    return 0;
+}
 static uint8_t cia_read(cia_t *c, int r)
 {
     switch (r) {
@@ -178,7 +227,7 @@ static uint8_t cia_read(cia_t *c, int r)
         uint8_t v = c->pra | ~c->ddra;
         if (c == &ciaa) {
             uint8_t b;
-            v = (v & ~0xFC) | 0xC0;                        /* no fire buttons */
+            v = (v & ~0xFC) | (fire_now() ? 0x40 : 0xC0);  /* port 2's: DEMO_FIRE */
             if (aga_disk_cia_pra(aga, &b)) v = (v & ~0x3C) | (b & 0x3C); else v |= 0x3C;
             v |= 0;
         }
@@ -315,6 +364,14 @@ static void hk_frame(void *u)
         }
     }
 }
+/* DEMO_RIGHT=f0,f1: the joystick in port 2 pushed right in these frames */
+static int right_f0 = -1, right_f1;
+static uint16_t hk_read(void *u, uint32_t reg)
+{
+    (void)u;
+    if (reg == 0x00C && right_f0 >= 0 && frame_no >= right_f0 && frame_no < right_f1) return 0x0003;
+    return reg == 0x016 ? 0xFF00 : reg == 0x018 ? 0x3000 : 0;
+}
 static void hk_log(void *u, const char *m) { (void)u; if (getenv("DEMO_CORELOG")) fprintf(stderr, "[core] %s\n", m); }
 
 int main(int argc, char **argv)
@@ -326,13 +383,15 @@ int main(int argc, char **argv)
     if (argc > 5) first = atoi(argv[5]);
     static uint8_t adf[901120];
     FILE *f = fopen(argv[1], "rb");
-    if (!f || fread(adf, 1, sizeof adf, f) != sizeof adf) { fprintf(stderr, "no ADF\n"); return 1; }
+    if (f && getenv("DEMO_SLAVE")) { whd_len = (unsigned)fread(whd_disk, 1, sizeof whd_disk, f); rewind(f); }
+    if (!f || (fread(adf, 1, sizeof adf, f) != sizeof adf && !whd_len)) { fprintf(stderr, "no ADF\n"); return 1; }
     fclose(f);
 
     aga_config_t cfg = { .ntsc = 0, .blit_immediate = 0, .collisions = 0, .render = 1 };
     aga = aga_create(chip, CHIP_SIZE, &cfg);
     aga_hooks_t h; memset(&h, 0, sizeof h);
     h.ipl_changed = hk_ipl; h.frame_done = hk_frame; h.disk_index = hk_index;
+    if (getenv("DEMO_RIGHT") && sscanf(getenv("DEMO_RIGHT"), "%d,%d", &right_f0, &right_f1) == 2) h.ext_read = hk_read;
     aga_set_hooks(aga, &h);
     aga_set_log(aga, hk_log, NULL);
     aga_set_ecs(aga, 1);                       /* an OCS demo: ECS Denise, as Pi4000's menu offers */
@@ -350,6 +409,14 @@ int main(int argc, char **argv)
     chip[0] = ssp >> 24; chip[1] = ssp >> 16; chip[2] = ssp >> 8; chip[3] = ssp;
     uint32_t pc = bb + 12;
     chip[4] = pc >> 24; chip[5] = pc >> 16; chip[6] = pc >> 8; chip[7] = pc;
+    if (whd_len) {
+        FILE *g = fopen(getenv("DEMO_SLAVE"), "rb");
+        if (!g || fseek(g, 32, SEEK_SET) || !fread(chip + SLV, 1, 0x8000, g)) { fprintf(stderr, "no slave\n"); return 1; }
+        fclose(g);
+        for (unsigned i = 0; i < 0x100; i += 2) { chip[RES + i] = 0x4E; chip[RES + i + 1] = 0x75; }
+        pc = SLV + r16(SLV + 0x18);
+        chip[4] = pc >> 24; chip[5] = pc >> 16; chip[6] = pc >> 8; chip[7] = pc;
+    }
     m68k_init();
     if (getenv("DEMO_OPS")) sscanf(getenv("DEMO_OPS"), "%d,%d", &ops_f0, &ops_f1);
     m68k_set_cpu_type(M68K_CPU_TYPE_68000);
@@ -373,6 +440,7 @@ int main(int argc, char **argv)
     m68k_set_reg(M68K_REG_SR, 0x0000);
     m68k_set_reg(M68K_REG_ISP, 0x1EFFF0);      /* setting SR does not keep it */
     m68k_set_reg(M68K_REG_USP, 0x7AFF0);
+    if (whd_len) { m68k_set_reg(M68K_REG_SR, 0x2700); m68k_set_reg(M68K_REG_SP, 0x7FF00); m68k_set_reg(M68K_REG_A0, RES); }
     /* DMA on as Kickstart leaves it: master, disk, copper, bitplanes, blitter */
     aga_write(aga, 0x96, 0x83F0 | 0x0010, 2);
 

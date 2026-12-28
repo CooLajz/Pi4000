@@ -488,6 +488,13 @@ void cop_blitter_done(aga_t *a);
 void blt_reset(aga_t *a);
 void blt_write(aga_t *a, uint32_t reg, uint16_t v);
 void blt_beam_done(aga_t *a);
+
+/* Pi4000 (issue #57): what the display still sees of memory a running blit
+   writes to - blitter.c, blt_shadow_take. Not part of the machine's state: it
+   lives for less than a picture or two. */
+void blt_line_start(aga_t *a);
+extern int blt_shadows;           /* how many there are: the fetch asks only then */
+uint64_t blt_shadow_fetch(aga_t *a, uint32_t addr, int bytes, int hpos);
 int  aga_blit_pending(aga_t *a);
 void aga_blit_complete(aga_t *a);
 uint16_t blt_dmaconr_bits(const aga_t *a);

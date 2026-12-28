@@ -735,6 +735,7 @@ static void start_of_line(aga_t *a)
         pf_vsync(a);
     }
     pf_start_line(a);
+    blt_line_start(a);
     cop_start_line(a);
     spr_start_line(a);
     a->sprline_valid = 0;

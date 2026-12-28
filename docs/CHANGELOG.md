@@ -2,6 +2,12 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.82
+
+- **No more wrong colours at the bottom of the picture when a game scrolls** (issue #57, Toki, thanks to vanfanel; every Pi): Toki starts to draw its next picture into the screen memory still being shown, as soon as the beam is near the bottom. A real blitter is too slow to catch the beam up, so nobody sees it. Pi4000 has the result of a blit in memory at once, and the lowest lines came with parts of the next picture in them. Now the display sees the old contents until a real blitter would have got there; programs see no difference. Other games that draw close behind the beam gain from it as well.
+- **No more black vertical lines in the zoom of Absolute Inebriation** (issue #58): the demo clears a column of pixels with one blit and fills it again with the next, both without waiting. The display now gets to see only what both have made of it.
+- New PC test `test_v182_blitbeam.c`, and the test bench can run simple WHDLoad slaves (`DEMO_SLAVE`). Checked on the PC with Toki as ECS with a 68000 and as AGA with a 68020; hundreds of pictures of the demos Rampage and Absolute Inebriation compared before and after: only the faulty ones changed. Not tested on real hardware yet.
+
 ## v1.81
 
 - **Smooth scrolling: HDMI lockstep as a second way** (issue #51, asked for by vanfanel; Pi 3, Zero 2 W, 4 and 400; not on the Pi 500): F11 → Display → Smooth scrolling now has **Off**, **On** (since v1.75: the Amiga follows the display and runs 0.16 % faster) and **HDMI lockstep**: the Amiga keeps its exact speed and pitch, and each HDMI frame is made a few invisible lines longer instead. Some monitors go black for a moment when that number changes, about every 20 to 40 seconds with 1080p and 720p - for those **On** is the better choice. With a picture HDMI cannot follow (PAL on 60 Hz, NTSC on 50 Hz, the rare games with 312 lines) nothing is changed, and the menu says "inactive".

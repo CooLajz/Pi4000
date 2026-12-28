@@ -53,6 +53,7 @@ static void build_fill_table(void)
 void blt_reset(aga_t *a)
 {
     memset(&a->blt, 0, sizeof a->blt);
+    blt_shadows = 0;
     if (!fill_table_ready) build_fill_table();
 }
 
@@ -312,6 +313,151 @@ static uint32_t blit_duration(const blitter_t *b, int hsize, int vsize)
     return n * (uint32_t)hsize * (uint32_t)vsize + 4;
 }
 
+/* ---- what the display sees of a blit that is still running ---------------
+ *
+ * Pi4000 (issue #57, Toki): a blit's data is all in memory at once, long
+ * before a real blitter would have written it. A program must not notice (it
+ * waits for BBUSY), but the display does when it is showing that memory: Toki
+ * starts to draw its next picture into the buffer on the screen as soon as the
+ * beam is near the bottom, a plane at a time. A real blitter starts at the
+ * top and never catches the beam up. Here the lowest lines came with one plane
+ * of the next picture in them - in the wrong colours, whenever it scrolled.
+ *
+ * So the bitplane fetch gets the old words until the beam has given a real
+ * blitter the time to reach them. Only for blits longer than a line, into
+ * memory this picture is still going to fetch.
+ *
+ * A program may start the next blit without waiting: with BLTPRI on, a real
+ * 68000 gets no bus until the last one is done. Then the next begins where
+ * that one ends. Absolute Inebriation (issue #58) zooms like this: a blit
+ * moves half of every line on by a pixel and leaves a hole, the next one fills
+ * it. The hole showed as a black line. */
+#define SHADOWS 4
+typedef struct {
+    uint32_t lo, hi;              /* the bytes the blit covers: [lo, hi) */
+    uint32_t step, width;         /* from row to row (either way), and written in each */
+    int      down, back;          /* rows towards lower addresses; words within a row too */
+    uint32_t words, hsize;        /* in all, and in a row */
+    uint32_t total;               /* colour clocks it takes */
+    int64_t  from;                /* when it begins, on blit_clock */
+    uint8_t  old[0xC000];
+} shadow_t;
+static shadow_t shadow[SHADOWS];  /* the oldest first */
+static uint8_t  shadow_at[SHADOWS] = { 0, 1, 2, 3 };
+int blt_shadows;
+
+/* The colour clocks a blitter could have had since the machine was switched on:
+   in the picture the bitplanes (and the refresh) take theirs first. That is
+   left out of blit_duration, but here it decides who comes by first. */
+static int64_t clock_line;        /* ... up to the start of this line */
+static int     clock_free;        /* of this line's colour clocks, those free */
+
+void blt_line_start(aga_t *a)
+{
+    const playfield_t *p = &a->pf;
+    clock_line += clock_free;
+    int all = a->maxhpos;
+    clock_free = all - 4;
+    if (p->vdiw && aga_dma_enabled(a, DMAF_BPLEN)) {
+        clock_free -= p->planes * (p->fetch_total >> p->fetchstart_shift);
+        if (clock_free < all / 4) clock_free = all / 4;
+    }
+}
+static int64_t blit_clock(const aga_t *a, int hpos)
+{
+    return clock_line + (int64_t)hpos * clock_free / (a->maxhpos > 0 ? a->maxhpos : 227);
+}
+
+/* those whose time is over go; the order of the others stays */
+static void shadow_expire(const aga_t *a, int hpos)
+{
+    int n = 0;
+    int64_t now = blit_clock(a, hpos);
+    for (int i = 0; i < blt_shadows; i++) {
+        uint8_t k = shadow_at[i];
+        if (now - shadow[k].from < (int64_t)shadow[k].total) { shadow_at[i] = shadow_at[n]; shadow_at[n++] = k; }
+    }
+    blt_shadows = n;
+}
+
+static int64_t last_end;          /* when the blit before this one is over */
+
+static void blt_shadow_take(aga_t *a, int hsize, int vsize, int queued)
+{
+    const blitter_t *b = &a->blt;
+    const playfield_t *p = &a->pf;
+    if (blt_shadows) shadow_expire(a, a->hpos);
+    /* its beginning: now, or - not waited for - when the last one ends */
+    int64_t from = blit_clock(a, a->hpos);
+    if (queued && last_end > from && last_end < from + 313 * 227) from = last_end;
+    last_end = from + b->dur_cck;
+
+    if (!(b->con0 & BLTCON0_USED) || (b->con1 & BLTCON1_LINE)) return;
+    if (b->dur_cck <= (uint32_t)a->maxhpos || a->cfg.blit_immediate) return;
+    if (!p->vdiw || a->vpos >= p->diw_vstop || !aga_dma_enabled(a, DMAF_BPLEN)) return;
+    int back = (b->con1 & BLTCON1_DESC) != 0;
+    int64_t width = (int64_t)hsize * 2, step = width + b->dmod;
+    if (back) step = -step;
+    int down = step < 0;
+    int64_t dpt = b->dpt & a->chipmask, size = down ? -step : step;
+    if (size < width) return;                              /* rows on top of each other */
+    int64_t lo = back ? dpt - (width - 2) : dpt, hi = lo + width;
+    if (down) lo += step * (vsize - 1); else hi += step * (vsize - 1);
+    if (lo < 0 || hi > (int64_t)a->chipmask + 1 || hi - lo > (int64_t)sizeof shadow[0].old) return;
+    int seen = 0, lines = p->diw_vstop - a->vpos;
+    for (int i = 0; i < p->planes && i < AGA_MAX_PLANES; i++) {
+        int per = ((p->fetch_total >> p->fetchstart_shift) << (1 + p->line_fm)) + ((i & 1) ? p->bpl2mod : p->bpl1mod);
+        int64_t f = p->bplpt[i] & a->chipmask, t = f + (int64_t)per * lines;
+        if (t < f) { int64_t x = t; t = f; f = x; }
+        if (f - 256 < hi && t + 256 > lo) { seen = 1; break; }
+    }
+    if (!seen) return;
+    /* over the very rows of one that is still on its way: what both made of
+       them shows when that one comes by - not the state in between */
+    for (int k = 0; k < blt_shadows; k++) {
+        const shadow_t *o = &shadow[shadow_at[k]];
+        if (lo >= o->lo && hi <= o->hi && (uint32_t)size == o->step) return;
+    }
+    if (blt_shadows == SHADOWS) {                          /* the oldest makes room */
+        uint8_t k = shadow_at[0];
+        for (int i = 1; i < SHADOWS; i++) shadow_at[i - 1] = shadow_at[i];
+        shadow_at[SHADOWS - 1] = k;
+        blt_shadows--;
+    }
+    shadow_t *s = &shadow[shadow_at[blt_shadows]];
+    memcpy(s->old, a->chip + lo, (size_t)(hi - lo));
+    s->lo = (uint32_t)lo; s->hi = (uint32_t)hi; s->step = (uint32_t)size; s->width = (uint32_t)width;
+    s->down = down; s->back = back; s->hsize = (uint32_t)hsize;
+    s->total = b->dur_cck; s->words = (uint32_t)hsize * (uint32_t)vsize;
+    s->from = from;
+    blt_shadows++;
+}
+
+uint64_t blt_shadow_fetch(aga_t *a, uint32_t addr, int bytes, int hpos)
+{
+    shadow_expire(a, hpos);
+    int64_t now = blit_clock(a, hpos);
+    uint64_t data = 0;
+    for (int i = 0; i < bytes; i += 2) {
+        uint32_t w = (addr + (uint32_t)i) & a->chipmask & ~1u;
+        uint16_t v = chip_rd16(a, w);
+        for (int k = 0; k < blt_shadows; k++) {            /* the first that has not come by yet: what was there before it */
+            const shadow_t *s = &shadow[shadow_at[k]];
+            if (w < s->lo || w >= s->hi) continue;
+            uint32_t at = s->down ? s->hi - 2 - w : w - s->lo;
+            uint32_t row = at / s->step, col = at % s->step;
+            if (col >= s->width) continue;                 /* between its rows */
+            uint32_t x = (s->down != s->back ? s->width - 2 - col : col) >> 1;
+            if ((int64_t)((uint64_t)(row * s->hsize + x + 1) * s->total) > (now - s->from) * (int64_t)s->words) {
+                v = (uint16_t)(s->old[w - s->lo] << 8 | s->old[w - s->lo + 1]);
+                break;
+            }
+        }
+        data = data << 16 | v;
+    }
+    return data;
+}
+
 static void blit_start(aga_t *a, int hsize, int vsize)
 {
     blitter_t *b = &a->blt;
@@ -321,6 +467,7 @@ static void blit_start(aga_t *a, int hsize, int vsize)
            omogući. Radi jednostavnosti ipak ga izvrši - igre ga uvijek
            omoguće, koji kurac, valjda. */
     }
+    int queued = b->busy;              /* not waited for */
     if (b->busy) blit_finish(a);       /* novi blit dok je prethodni na čekanju */
     b->busy = 1;
     /* Prethodne riječi shiftera počinju od 0 (WinUAE, početak blita: bltaold =
@@ -332,6 +479,7 @@ static void blit_start(aga_t *a, int hsize, int vsize)
     a->blit_count++;
     a->perf[7]++;
     a->perf[0] += (b->con1 & BLTCON1_LINE) ? (uint32_t)vsize : (uint32_t)hsize * (uint32_t)vsize;
+    blt_shadow_take(a, hsize, vsize, queued);
     if (b->con1 & BLTCON1_LINE) blit_line(a, vsize);
     else                        blit_normal(a, hsize, vsize);
 
