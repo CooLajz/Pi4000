@@ -5259,6 +5259,29 @@ uint32_t EMIT_lineF(struct TranslatorContext *ctx)
     uint16_t opcode = cache_read_16(ICACHE, (uintptr_t)&ctx->tc_M68kCodePtr[0]);
     uint16_t opcode2 = cache_read_16(ICACHE, (uintptr_t)&ctx->tc_M68kCodePtr[1]);
 
+#ifdef FRF_VIRTUAL_AGA
+    /* Pi4000: signed modules (bm_native.c). D0 and nothing else changes */
+    if (opcode == 0xffd4)
+    {
+        extern void bm_native_tramp(void);
+        union { uint64_t u64; uint16_t u16[4]; } fn;
+        fn.u64 = (uintptr_t)bm_native_tramp;
+        ctx->tc_M68kCodePtr++;
+        EMIT_AdvancePC(ctx, 2);
+        EMIT_FlushPC(ctx);
+        EMIT(ctx,
+            str64_offset_preindex(31, 30, -16),
+            mov64_immed_u16(30, fn.u16[3], 0),
+            movk64_immed_u16(30, fn.u16[2], 1),
+            movk64_immed_u16(30, fn.u16[1], 2),
+            movk64_immed_u16(30, fn.u16[0], 3),
+            blr(30),
+            ldr64_offset_postindex(31, 30, 16));
+        RA_SetDirtyM68kRegister(ctx, 0);
+        EMIT(ctx, INSN_TO_LE(0xffffffff));          /* the block ends: interrupts that waited come now */
+        return 1;
+    }
+#endif
     /* Check destination coprocessor - if it is FPU go to separate function */
     if (DisableFPU == 0 && (opcode & 0x0e00) == 0x0200)
     {

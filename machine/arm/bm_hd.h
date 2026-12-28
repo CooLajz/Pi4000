@@ -206,7 +206,8 @@ struct bmhd_shared {
     uint32_t net_state;     /* BMHD_NET_*: the Pi's WLAN */
     uint32_t net_ip;        /* the Pi's own address in the network, when ready */
     struct bmhd_usb usb;    /* v1.57: the USB stick drive USB0: (0x1a4 .. 0x1f0) */
-    uint8_t  pad[0x200 - 0x1f0];
+    uint32_t native;        /* BM_NAT_ABI (bm_native.h) */
+    uint8_t  pad[0x200 - 0x1f4];
     uint8_t  data[BMHD_BUF];                         /* 0x200 */
     uint32_t clut[256];                              /* RTG 8 bit: 0x00RRGGBB (68k SetColorArray) */
     struct bmhd_cursor cursor;                       /* RTG: the hardware mouse sprite (v1.21) */

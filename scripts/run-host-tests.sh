@@ -59,6 +59,7 @@ for src in tests/*.c; do
             sed '/^#include <support.h>/d; s/\*(volatile uint32_t \*)(SDHOST + SDDATA) = v;/fake_out(v);/; s/return \*(volatile uint32_t \*)(SDHOST + SDDATA);/return fake_in();/; s/= \*(volatile uint32_t \*)(SDHOST + off);/= fake_rd(off);/; s/^    \*(volatile uint32_t \*)(SDHOST + off) = v;/    fake_wr(off, v);/; s/= \*(volatile uint32_t \*)(GPIO_BASE + off);/= 0;/; s/^    \*(volatile uint32_t \*)(GPIO_BASE + off) = v;/    (void)off;/; s/^    uint64_t c, f;$/    uint64_t c = fake_now(), f = 1000000;/; s/^    uint64_t t0;$/    uint64_t t0 = 0;/; s/^    uint64_t t1, fq;/    uint64_t t1 = 0, fq = 1;/; s/__asm__ volatile(/ASMSTUB(/g' machine/arm/bm_sd.c > "$T/bm_sd_host.c"
             extra="-DASMSTUB(...)=((void)0) -DAGA_PI3 -Imachine/arm -I$T" ;;
         test_v185_lecrypt) extra="-Imachine/arm machine/arm/bm_crypto.c" ;;
+        test_p256sig) extra="-Imachine/arm machine/arm/bm_crypto.c" ;;
         test_v184_waitnet)                                                      # the real bm_anet.c
             sed 's/__asm__ volatile(/ASMSTUB(/' machine/arm/bm_anet.c > "$T/bm_anet_host.c"
             sed -n '/^static int net_booted;/,/^}/p' machine/arm/bm_net.c > "$T/undecided.h"
