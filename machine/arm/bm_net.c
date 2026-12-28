@@ -919,17 +919,27 @@ static void http_start(void)
 
 /* ---- core 2, every round ---- */
 
+/* v1.84 (issue #59): the WLAN is switched on a while after the start. Until
+   then its state says "off", and C:WaitNet gave up at once ("the WLAN is off")
+   when the Amiga was quicker. 1 = not decided yet: wait. */
+static int net_booted;
+static uint32_t net_t0;
+#define NET_START_MS 9000u
+int bm_net_undecided(void)
+{
+    if (net_booted) return bm_wlan_state() == BM_WLAN_OFF && bm_wlan_turning_on();
+    return bm_osd_sd_ok() || !net_t0 || bm_wlan_ms() - net_t0 < NET_START_MS;     /* no card: no WLAN either */
+}
+
 void bm_net_service(void)
 {
-    static int booted;
-    static uint32_t t0;
     uint32_t t = bm_wlan_ms();
     { extern void bm_anet_poll(void); bm_anet_poll(); }   /* v1.43: the Amiga's frames - from the start,
                                                             so its DHCP is answered at once (no WLAN needed) */
-    if (!booted) {
-        if (!t0) t0 = t ? t : 1;
-        if (t - t0 < 9000 || !bm_osd_sd_ok()) return;           /* after the start's own card work */
-        booted = 1;
+    if (!net_booted) {
+        if (!net_t0) net_t0 = t ? t : 1;
+        if (t - net_t0 < NET_START_MS || !bm_osd_sd_ok()) return;           /* after the start's own card work */
+        net_booted = 1;
         cfg_load();
         if (cfg_on > 0) {
             kprintf("[NET] WLAN on (amiga/dat/wlan.txt)%s%s\n", cfg_ssid[0] ? ", network " : "", cfg_ssid);

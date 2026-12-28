@@ -1,6 +1,12 @@
 /* v1.84 (issue #59): C:WaitNet waits for the Amiga's own address too, not only
  * for the Pi's. The real bm_anet.c. SPDX-License-Identifier: MIT */
 #include "bm_anet_host.c"
+#include "bm_wlan.h"
+static int wst, won, card = 1;
+int bm_wlan_state(void) { return wst; }
+int bm_wlan_turning_on(void) { return won; }
+int bm_osd_sd_ok(void) { return card; }
+#include "undecided.h"                             /* from bm_net.c, as it is */
 #include <assert.h>
 static struct netif wlan; static int up; static uint32_t ms = 5000;
 struct netif *bm_net_nif(void) { return up ? &wlan : 0; }
@@ -63,6 +69,13 @@ int main(void)
     /* the clock wraps */
     ms = 0xfffffff0u; start(1); up = 1; n = dhcp_(e, 1, 0); send_(e, n); assert(!bm_anet_ready());
     n = dhcp_(e, 5, 1); bm_anet_from_wlan(e, n); SETTLED();
+    /* the WLAN is switched on 9 s after the start: until then it is not "off" (WaitNet gave up at once) */
+    ms = 2000; wst = BM_WLAN_OFF; assert(bm_net_undecided());                   /* before the first round */
+    net_t0 = 2000; ms = 8000; assert(bm_net_undecided());
+    ms = 20000; assert(bm_net_undecided());                                     /* the card is busy for longer */
+    net_booted = 1; won = 1; assert(bm_net_undecided());                        /* asked for, begins in this round */
+    won = 0; assert(!bm_net_undecided());                                       /* switched off in F11 */
+    net_booted = 0; card = 0; assert(!bm_net_undecided()); ms = 9000; assert(bm_net_undecided());   /* no card: not for ever */
     puts("WaitNet and the Amiga's own address: ok");
     return 0;
 }

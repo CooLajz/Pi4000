@@ -97,6 +97,7 @@ static bm_wlan_net_t w_scan_tmp[BM_WLAN_MAXNETS];
 static int w_ntmp;
 
 int  bm_wlan_state(void) { return w_state; }
+int  bm_wlan_turning_on(void) { return w_want_on; }     /* v1.84: asked for, not begun yet */
 const char *bm_wlan_error(void) { return w_err; }
 const char *bm_wlan_chip(void) { return w_chip; }
 const char *bm_wlan_ssid(void) { return w_cur_ssid; }

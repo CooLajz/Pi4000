@@ -948,13 +948,13 @@ static void cpu_service(volatile struct bmhd_shared *s)
    User-Startup failed on the first start (issue #21). */
 static void net_service(volatile struct bmhd_shared *s)
 {
-    extern int bm_wlan_state(void), bm_net_ip(char *out16);
+    extern int bm_wlan_state(void), bm_net_ip(char *out16), bm_net_undecided(void);
     if (!s->net_req) return;
     __asm__ volatile("dmb ish" ::: "memory");
     int w = bm_wlan_state();
     char ip[16];
     uint32_t a = 0, st = BMHD_NET_WAIT;
-    if (w == 0) st = BMHD_NET_OFF;                       /* BM_WLAN_OFF */
+    if (w == 0) st = bm_net_undecided() ? BMHD_NET_WAIT : BMHD_NET_OFF;    /* BM_WLAN_OFF; v1.84: or not switched on yet */
     else if (w == 4 && bm_net_ip(ip) && bm_anet_ready()) {   /* BM_WLAN_CONNECTED, with an address - and the Amiga too (v1.84) */
         st = BMHD_NET_READY;
         uint32_t part = 0; int dots = 0;

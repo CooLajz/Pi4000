@@ -21,7 +21,8 @@ static volatile struct bmhd_shared *pg;
 void bm_anet_attach(volatile struct bmhd_net *n) { (void)n; }   /* v1.43: no network in the test */
 int bm_anet_ready(void) { return 1; }
 /* v1.54: bm_hd.c asks bm_wlan.c / bm_net.c for C:WaitNet */
-static int t_wlan; static const char *t_ip;
+static int t_wlan, t_und; static const char *t_ip;
+int bm_net_undecided(void) { return t_und; }
 int bm_wlan_state(void) { return t_wlan; }
 int bm_net_ip(char *out) { if (!t_ip) return 0; strcpy(out, t_ip); return 1; }
 #include "../../machine/arm/frf_cpu_speed.h"
@@ -222,6 +223,7 @@ int main(int argc, char **argv)
         int ok = pg->net_req == 0 && pg->net_state == (want) && pg->net_ip == (uint32_t)(wantip); \
         printf("%s %s (state %u ip %08x)\n", ok ? "ok " : "!! ", what, pg->net_state, pg->net_ip); bad += !ok; } while (0)
         NET(0, NULL, BMHD_NET_OFF, 0, "WaitNet: WLAN off");
+        t_und = 1; NET(0, NULL, BMHD_NET_WAIT, 0, "WaitNet: just started, WLAN not switched on yet"); t_und = 0;      /* v1.84, issue #59 */
         NET(1, NULL, BMHD_NET_WAIT, 0, "WaitNet: WLAN starting");
         NET(3, NULL, BMHD_NET_WAIT, 0, "WaitNet: joining");
         NET(4, NULL, BMHD_NET_WAIT, 0, "WaitNet: connected, no address yet");

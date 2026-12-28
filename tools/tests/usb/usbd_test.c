@@ -20,6 +20,7 @@ unsigned bm_chip_state;
 void frf_speed_kick(void) { }
 int bm_cpu_speed_set(int i) { (void)i; return 0; }
 int bm_wlan_state(void) { return 0; }
+int bm_net_undecided(void) { return 0; }
 int bm_net_ip(char *out) { (void)out; return 0; }
 int ufat_create(const char *dir, const char *name, int is_dir, bm_file_t *out);
 int ufat_write_at(bm_file_t *f, uint64_t off, const void *data, uint32_t len);

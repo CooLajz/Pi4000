@@ -29,6 +29,7 @@ void bm_wlan_request_scan(void);
 void bm_wlan_request_join(const char *ssid, const char *pw, int secure);
 void bm_wlan_request_join_saved(const char *ssid, const char *pw, int secure);   /* v1.59: from wlan.txt */
 int  bm_wlan_state(void);
+int  bm_wlan_turning_on(void);
 int  bm_wlan_scanning(void);
 int  bm_wlan_count(void);
 const bm_wlan_net_t *bm_wlan_net(int i);

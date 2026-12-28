@@ -4,8 +4,9 @@ Newest version at the top. Each section can be copied as it is into the text of 
 
 ## v1.84
 
+- **WaitNet no longer gives up when the Amiga is quick** (issue #59, thanks to Munjetta; all models, since v1.54): Pi4000 switches the WLAN on about 9 seconds after the start. A `WaitNet` in `S:User-Startup` that ran before that was told "the WLAN is off" and ended at once, so whatever followed `If NOT WARN` - mounting a NAS - was skipped on the first start and worked after an Amiga reset. How soon the Amiga gets there depends on its Workbench; the Quick start of v1.77 makes it likelier, but it also happened without it. Now `WaitNet` waits until the WLAN is really on or off.
 - **WaitNet also waits for the Amiga's own address** (issue #59, thanks to Munjetta; all models): with F11 → WLAN → Amiga in network → **Own address**, the Amiga asks the router for its address only once the Pi's WLAN is up. `WaitNet` looked at the Pi alone, so a NAS mounted in `S:User-Startup` could still come a few seconds too early, and people had to find out a fitting extra `Wait`. Now `WaitNet` goes on one second after the Amiga has its address, or after 15 seconds at the latest. The command itself is the same, nothing has to be copied again. Nothing changes behind the Pi, with a fixed address, or when no TCP/IP stack has been started yet.
-- New PC test `test_v184_waitnet.c` with the real network code. Not tested with a real NAS yet; that this was the reason in issue #59 is likely, but not confirmed.
+- New PC test `test_v184_waitnet.c` with the real network code. Not tested with a real NAS yet.
 
 ## v1.83
 

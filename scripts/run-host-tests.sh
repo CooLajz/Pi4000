@@ -54,6 +54,7 @@ for src in tests/*.c; do
             extra="-DASMSTUB(...)=((void)0) -DBM_FAT_HOST_TEST -Itools/tests/stub -Imachine/arm -I$T -ffunction-sections -fdata-sections -Wl,--gc-sections" ;;
         test_v184_waitnet)                                                      # the real bm_anet.c
             sed 's/__asm__ volatile(/ASMSTUB(/' machine/arm/bm_anet.c > "$T/bm_anet_host.c"
+            sed -n '/^static int net_booted;/,/^}/p' machine/arm/bm_net.c > "$T/undecided.h"
             extra="-DBM_ANET_HOST_TEST -DASMSTUB(...)=((void)0) -Itools/tests/net -Imachine/arm -I$T" ;;
         test_rc13_drive_id) extra="-DFRF_VIRTUAL_AGA=1 machine/core/src/disk.c" ;;
     esac
