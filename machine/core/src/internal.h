@@ -487,6 +487,7 @@ void cop_blitter_done(aga_t *a);
 /* blitter.c */
 void blt_reset(aga_t *a);
 void blt_write(aga_t *a, uint32_t reg, uint16_t v);
+void blt_beam_done(aga_t *a);
 int  aga_blit_pending(aga_t *a);
 void aga_blit_complete(aga_t *a);
 uint16_t blt_dmaconr_bits(const aga_t *a);

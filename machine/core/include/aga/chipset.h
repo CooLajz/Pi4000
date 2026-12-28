@@ -193,6 +193,7 @@ void     aga_audio_logcounts(const aga_t *a, uint32_t out[31]);   /* Pi4000 log 
 void     aga_audio_wrapinfo(const aga_t *a, uint32_t *out, int *count);  /* 32 x 4 */
 void     aga_audio_vols(const aga_t *a, uint32_t *vol, uint32_t *volmax, uint32_t *audible);
 int      aga_blit_pending(aga_t *a);                /* a blit is waiting to report finished */
+int      aga_blit_host_timed(aga_t *a);         /* ... and the host times its end: started by the 68k */
 uint32_t aga_blit_duration(aga_t *a);              /* colour clocks the real blitter would take over it */
 uint32_t aga_peek_blit_irq(const aga_t *a, int i); /* 0 finished, 1 swallowed interrupts, 2 frame of the last */
 void     aga_blit_set_nohold(aga_t *a, int on);   /* A/B: no held completions (1.102 behaviour) */

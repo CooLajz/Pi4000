@@ -3231,7 +3231,9 @@ void aga_chipset_main(void)
            acknowledgeom; lanac se zaustavio, main loop čekao zauvijek svoj
            done flag, i light efekt, whirlwind i tunnel nikad se nisu pojavili
            dok je glazba svirala dalje. */
-        if (aga_blit_pending(aga)) {
+        /* Pi4000 v1.81: only for blits the 68k started - those of the copper
+           are timed on the beam, in aga_run_cycles (blitter.c blit_start) */
+        if (aga_blit_host_timed(aga)) {
             uint64_t now = cntvct();
             if (!blit_due) {
                 /* aga_blit_fast (agaboot BLITTIMING FAST): fiksni delay iz 1.101, za A/B testove */

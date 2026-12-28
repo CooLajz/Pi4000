@@ -14,9 +14,11 @@
  *   DEMO_DIS=1 [DEMO_DISAT=hex DEMO_DISN=n]  disassembly at the end
  *   DEMO_SMC=1          code the program rewrites; DEMO_DIV=1 divisions
  *   DEMO_SPEED=n        the CPU n times a 7 MHz 68000
- *   DEMO_BLITX=pct      blits take pct % of the real blitter's time
- *   DEMO_STALL=n        blit timing starts no earlier than line n (Pi4000's
- *                       old "first seen" timing); DEMO_BLITADD=cck extra
+ *   DEMO_BLITX=pct      blits the 68k starts take pct % of the real blitter's
+ *                       time (on the Pi the beam runs 2-4x while it catches up)
+ *   DEMO_BLITADD=cck    ... and this much more
+ *   DEMO_DISK2=f,file   puts another disk into DF0 at frame f
+ *   DEMO_IRQLAG=cck     interrupts reach the CPU that much later
  *   DEMO_FAST=1, DEMO_SLOW=1  8 MB at $200000, 512 KB at $C00000
  *   DEMO_AGA=1          AGA Denise instead of ECS
  *   DEMO_CPU=68020|68030|68040  that CPU, with a 32-bit address bus
@@ -103,6 +105,7 @@ static void smc_check(unsigned a, int n)
         }
 }
 static int ipl;
+static int64_t beam_clock;      /* colour clocks run */
 
 /* ---- CIA ------------------------------------------------------------------ */
 typedef struct {
@@ -122,6 +125,15 @@ static void update_ipl(void)
         if ((ciab.icr & 0x80) && !(r & 0x2000)) aga_write(aga, 0x9C, 0xA000, 2);
     }
     int l = aga_get_ipl(aga);
+    /* DEMO_IRQLAG=cck: the CPU hears of a higher level that much later (the
+       Pi's JIT looks for interrupts between blocks of code) */
+    static int lag = -1, up; static int64_t since;
+    if (lag < 0) lag = getenv("DEMO_IRQLAG") ? atoi(getenv("DEMO_IRQLAG")) : 0;
+    if (lag && l > ipl) {
+        if (up != l) { up = l; since = beam_clock; }
+        if (beam_clock - since < lag) return;
+    }
+    up = 0;
     if (l != ipl) { ipl = l; m68k_set_irq(l); }
 }
 /* CIA interrupts reach Paula as PORTS (2) and EXTER (6) */
@@ -364,31 +376,40 @@ int main(int argc, char **argv)
     /* DMA on as Kickstart leaves it: master, disk, copper, bitplanes, blitter */
     aga_write(aga, 0x96, 0x83F0 | 0x0010, 2);
 
-    uint32_t blit_left = 0;
+    static uint8_t adf2[901120]; int swap_at = -1;
+    if (getenv("DEMO_DISK2")) {
+        char fn[400];
+        FILE *g = sscanf(getenv("DEMO_DISK2"), "%d,%399s", &swap_at, fn) == 2 ? fopen(fn, "rb") : 0;
+        if (!g || fread(adf2, 1, sizeof adf2, g) != sizeof adf2) { fprintf(stderr, "no second ADF\n"); return 1; }
+        fclose(g);
+    }
     int lines = 0;
     while (frame_no < frames_max) {
+        if (swap_at >= 0 && frame_no >= swap_at) { swap_at = -1; aga_disk_insert(aga, 0, adf2, sizeof adf2, 1); }
         int cpl = aga_cycles_per_line(aga);
         static int speed = -1;
         if (speed < 0) speed = getenv("DEMO_SPEED") ? atoi(getenv("DEMO_SPEED")) : 1;   /* x 68000 at 7 MHz */
-        m68k_execute(cpl * 2 * speed);
-        aga_run_line(aga);
+        /* CPU and chipset take turns every 8 colour clocks, as on the Pi (issue
+           #58: with whole lines, a copper list full of blits ran out of time) */
+        static int bx = -1, badd = -1, rest;
+        static int64_t clock_, due = -1;
+        if (bx < 0) { bx = getenv("DEMO_BLITX") ? atoi(getenv("DEMO_BLITX")) : 100; badd = getenv("DEMO_BLITADD") ? atoi(getenv("DEMO_BLITADD")) : 0; }
+        for (rest += cpl; rest >= 8; rest -= 8) {
+            static int owed;                 /* an instruction runs over its slice: taken off the next */
+            owed += 16 * speed;
+            if (owed > 0) owed -= m68k_execute(owed);
+            aga_run_cycles(aga, 8);
+            clock_ += 8; beam_clock += 8;
+            if (aga_blit_host_timed(aga)) {
+                if (due < 0) { int64_t d = (int64_t)aga_blit_duration(aga) * bx / 100 + badd; due = clock_ + (d > 32 ? d : 32); }
+                else if (clock_ >= due) { aga_blit_complete(aga); due = -1; }
+            } else due = -1;
+            update_ipl();
+        }
         lines++;
         cia_tick(&ciaa, cpl / 5);
         cia_tick(&ciab, cpl / 5);
         cia_tod(&ciab);
-        if (aga_blit_pending(aga)) {
-            static int bx = -1; if (bx < 0) bx = getenv("DEMO_BLITX") ? atoi(getenv("DEMO_BLITX")) : 100;   /* % of the real time */
-            static int badd = -1; if (badd < 0) badd = getenv("DEMO_BLITADD") ? atoi(getenv("DEMO_BLITADD")) : 0;   /* cck the host adds */
-            /* DEMO_STALL=n: like Pi4000 up to v1.43 - the chipset loop only
-               starts timing a blit when it first sees it, and it does not look
-               during the first n lines of a frame (presenting the picture) */
-            static int stall = -1; if (stall < 0) stall = getenv("DEMO_STALL") ? atoi(getenv("DEMO_STALL")) : 0;
-            if (!blit_left && stall && aga_get_vpos(aga) < stall) { /* not seen yet */ }
-            else if (!blit_left) blit_left = aga_blit_duration(aga) * (uint32_t)bx / 100 + 1 + (uint32_t)badd;
-            if (!blit_left) { }
-            else if (blit_left <= (uint32_t)cpl) { aga_blit_complete(aga); blit_left = 0; }
-            else blit_left -= cpl;
-        } else blit_left = 0;
         update_ipl();
         if (getenv("DEMO_PC") && lines % 312 == 0)
             fprintf(stderr, "frame %d PC %06x SR %04x ipl %d intena %04x intreq %04x dsklen? blits %u\n", frame_no,

@@ -300,7 +300,10 @@ static uint32_t blit_duration(const blitter_t *b, int hsize, int vsize)
     static const uint8_t cyc[16] = { 2,2,2,3, 3,3,3,4, 2,2,2,3, 3,3,3,4 };
     uint32_t n;
     if (b->con1 & BLTCON1_LINE) {
-        n = 4;
+        /* Pi4000: per WORD, and a line is two words wide: 4 a pixel, 6 with
+           the B channel on (WinUAE blit_cyclecount). This was 4 a word, so
+           every line lasted twice as long as on a real Amiga. */
+        n = (b->con0 & BLTCON0_USEB) ? 3 : 2;
     } else {
         unsigned ch = (b->con0 >> 8) & 0xF;           /* USEA USEB USEC USED */
         n = cyc[ch];
@@ -354,13 +357,35 @@ static void blit_start(aga_t *a, int hsize, int vsize)
      * copperovo čekanje na BLTDONE čini ispravnima, a oboje već čita
      * b->busy. */
     if (a->cfg.blit_immediate) blit_finish(a);
+    else if (a->cop.in_move)   b->irq_cck = b->dur_cck + 1;   /* Pi4000: started by the copper: see below */
     else                       b->irq_cck = 1;   /* na čekanju; glue mu mjeri vrijeme */
+    /* Pi4000 (issue #58): a blit the COPPER starts lasts its colour clocks on
+       the beam, counted by aga_run_cycles. The glue's real time is for the
+       68k, which must find the blit still running after its own BLTSIZE. The
+       copper runs on the beam, and the beam goes 2-4 times as fast while the
+       loop catches up - every blit then lasted 2-4 times too long for it.
+       Virtual Dreams - Absolute Inebriation draws whole frames of lines and
+       fills from the copper list, each waiting for the last, just in time for
+       the end of the frame: lines were missing, fills ran out of their
+       shapes, and later the demo stood still. */
 }
 
 /* Čeka li blit da bude prijavljen završenim? */
 int aga_blit_pending(aga_t *a)
 {
     return a->blt.busy && a->blt.irq_cck;
+}
+
+/* ... and is its end the host's to time (not the beam's)? */
+int aga_blit_host_timed(aga_t *a)
+{
+    return a->blt.busy && a->blt.irq_cck == 1;
+}
+
+/* the beam has counted a copper blit down (aga_run_cycles) */
+void blt_beam_done(aga_t *a)
+{
+    blit_finish(a);
 }
 
 uint32_t aga_blit_duration(aga_t *a)
@@ -381,7 +406,7 @@ uint32_t aga_peek_blit_irq(const aga_t *a, int i)
 /* Prošlo je dovoljno wall time-a: prijavi. */
 void aga_blit_complete(aga_t *a)
 {
-    if (a->blt.busy && a->blt.irq_cck) blit_finish(a);
+    if (aga_blit_host_timed(a)) blit_finish(a);
 }
 
 void blt_write(aga_t *a, uint32_t reg, uint16_t v)

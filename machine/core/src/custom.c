@@ -781,6 +781,7 @@ void aga_run_cycles(aga_t *a, int cck)
 {
     while (cck-- > 0) {
         cck_step(a);
+        if (a->blt.irq_cck > 1 && --a->blt.irq_cck == 1) blt_beam_done(a);     /* a blit the copper started */
         a->hpos++;
         if (a->hpos >= a->maxhpos) {
             a->frame_cck += (uint32_t)a->maxhpos;
