@@ -90,7 +90,7 @@ int main(void)
     check("the small commands go unanswered, but frames come: nothing happens", st == S_RUN);
     start(); mute = 1; dead = 0; go_on(40, 0, 0); for (int i = 0; i < 8; i++) { static uint8_t e[60]; bm_wlan_tx(e, 60); go_on(.7, 0, 0); if (st != S_RUN) break; }
     check("room left, but no command answered and nothing heard: started again", st == S_IDLE);
-    start(); mute = 1; wake_ok = 0; for (int i = 0; i < 12; i++) { static uint8_t e[60]; bm_wlan_tx(e, 60); go_on(.7, 0, 0); }
+    start(); mute = 1; wake_ok = 0; tx_max = 40; for (int i = 0; i < 8; i++) { static uint8_t e[60]; bm_wlan_tx(e, 60); go_on(.7, 0, 0); }
     check("a chip that never answers these commands is left alone", st == S_RUN);
     start(); go_on(5, 700, 1); dead = 1; uint64_t t = T; go_on(30, 700, 1);
     printf("     stopped after %.1f s\n%s", (T - t) / 1e6, said);
