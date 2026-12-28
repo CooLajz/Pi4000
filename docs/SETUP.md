@@ -17,7 +17,9 @@ project's releases page, or your own build ([BUILDING.md](BUILDING.md)).
 ## What you need
 
 - **A Raspberry Pi 3A+, 3B, 3B+, Zero 2 W, 4, 400 or 500.** The Pi 500 is
-  supported since v1.44: [what works](../README.md#raspberry-pi-500).
+  supported since v1.44: [what works](../README.md#raspberry-pi-500). The **Raspberry Pi 5** is
+  **experimental** (v1.92), and only the newer board, "Rev 1.1", is supported:
+  [please read this first](../README.md#raspberry-pi-5-experimental).
 - A microSD card. Everything on it will be erased. 8 GB or more is sensible.
 - An HDMI monitor or TV, a USB keyboard, a USB mouse.
 - For most Amiga software, **your own Kickstart ROM** and Workbench disks.
@@ -228,7 +230,7 @@ The ones most people need:
 
 ### Bluetooth controllers
 
-All models with Bluetooth except the Pi 500 (Pi 3, Zero 2 W, 4, 400):
+All models with Bluetooth except the Pi 500 and Pi 5 (Pi 3, Zero 2 W, 4, 400):
 
 1. Put the controller into pairing mode. Xbox: hold the small button at the top
    until the Xbox button blinks fast. PlayStation 4: Share + PS. Switch Pro: the
@@ -273,7 +275,7 @@ way, so set them up in **F11 → CD32 pad**. A wireless receiver reserves one of
 the two USB controller places even when the controller is off. If a GPIO
 joystick is enabled on the same Amiga port, it takes priority. On a **Pi 3**
 simple HID controllers, Xbox 360 and Xbox One with a cable work; those Xbox
-controllers give only directions and fire there. The **Pi 500** has no support
+controllers give only directions and fire there. The **Pi 500** and **Pi 5** have no support
 for USB controllers yet.
 
 **CD32 pad** (v1.68, all models, USB and Bluetooth): only for a pad of the
@@ -342,9 +344,10 @@ first and copy your files back after the first start.
 | My hard disk does not start | It must be DH0 and saved. `.hdf` files go into `amiga/hdf`, folders into `amiga/hdd`. Try the matching Kickstart |
 | DH0 is shown but cannot be read | It is empty: format it, see [above](#install-workbench-31-on-an-empty-disk) |
 | Settings are gone after a restart | F11 → Save was missing |
-| The monitor stays black, or shows only the Pi's rainbow picture | Pi4000 uses only one of the two HDMI sockets (HDMI0) on a Pi 4, 400 or 500 – try the other socket first; it is easy to mix them up. Then put `pi4000_hdmi=auto` and `hdmi_group=0` into `config.txt` on PI4000-BOOT |
+| The monitor stays black, or shows only the Pi's rainbow picture | Pi4000 uses only one of the two HDMI sockets (HDMI0) on a Pi 4, 400, 500 or 5 – try the other socket first; it is easy to mix them up. Then put `pi4000_hdmi=auto` and `hdmi_group=0` into `config.txt` on PI4000-BOOT |
 | No drive PI4000 on the PC | It appears after the first start in the Pi. Windows may also need a drive letter: Disk Management |
 | A Pi 500 shows nothing | Use the HDMI socket next to the power socket. Images before v1.44 do not start on a Pi 500: [README](../README.md#raspberry-pi-500) |
+| A Pi 5 shows "does not run on this Raspberry Pi", or nothing | Only the newer Pi 5 ("Rev 1.1") is supported, and that is experimental. It needs the full image of v1.92 or later: [README](../README.md#raspberry-pi-5-experimental) |
 | Scrolling stutters | HDMI output to `720p` or `1080p`, as above. Some monitors turn 50 Hz into 60 Hz themselves |
 
 **Make a log:** put an empty file `log.txt` into `amiga/sys` on the drive

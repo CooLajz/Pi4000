@@ -124,7 +124,7 @@ Pi4000 starts with it out of the box.
 Contributed by hrwath (https://github.com/simplemusic-repo/Pi4000/issues/15). MIT licence,
 except `pi500_hdmi.h`, `pi500_hvs.h` and `pi500_sound.h`: GPL-2.0-only, as their
 headers say (`SPDX-License-Identifier`). The device tree
-`bcm2712-rpi-500.dtb` and the overlay `bcm2712d0.dtbo` in the image come from
+files `bcm2712-rpi-500.dtb` and `bcm2712d0-rpi-5-b.dtb` and the overlay `bcm2712d0.dtbo` in the image come from
 Raspberry Pi's firmware repository, like the other `.dtb` files there.
 
 ## stb_image (`machine/arm/ext/stb_image.h`)

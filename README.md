@@ -57,7 +57,9 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   (F11 → System → Quick start)
 - Runs on **Raspberry Pi 3A+, 3B, 3B+, Zero 2 W, 4, 400 and 500** (the image picks
   the right kernel by itself; what works on the Pi 500:
-  [Raspberry Pi 500](#raspberry-pi-500)). The **Compute Module 4** has USB
+  [Raspberry Pi 500](#raspberry-pi-500)). The **Raspberry Pi 5** is
+  **experimental** (v1.92), and only the newer board, "Rev 1.1", works:
+  [Raspberry Pi 5](#raspberry-pi-5-experimental). The **Compute Module 4** has USB
   since v1.64, not yet confirmed on real hardware
 - Settings in `amiga/config/A4000.uae` in WinUAE/Amiberry format
 - Kickstart from `amiga/rom` (`kick13.rom`, `kick20.rom`, `kick31.rom` …),
@@ -323,6 +325,9 @@ default applies.
   input and standalone HID joysticks and gamepads with unnumbered reports.
 - **Raspberry Pi 500** – supported since v1.44, with a kernel of its own
   (chosen automatically), with WLAN; Bluetooth is still missing; see below
+- **Raspberry Pi 5** – **experimental** since v1.92, **only the newer board
+  ("Rev 1.1", chip BCM2712 D0)**, not tested on a real one yet; see
+  [below](#raspberry-pi-5-experimental)
 
 ### Raspberry Pi 500
 
@@ -350,8 +355,22 @@ The aim is to match the Pi 4 and 400. Details and technical notes:
 Tried so far: AROS, the A4000 Kickstarts 3.1, 3.2 and 3.2.2, Workbench 3.1, SysInfo, Pinball Dreams,
 Pinball Fantasies and State of the Art; two monitors ([test results](docs/PI500-ISSUE-TESTS.md)).
 What is still open:
-[docs/PI500.md](docs/PI500.md#what-is-still-open). Only the Pi 500 is meant: a Raspberry Pi 5
-does not start with this image.
+[docs/PI500.md](docs/PI500.md#what-is-still-open).
+
+### Raspberry Pi 5 (experimental)
+
+> **Experimental, and only for the newer Raspberry Pi 5.** Nobody has tried it on a real board yet.
+> It may not start at all. Reports are very welcome.
+
+- **Only boards with the newer chip, BCM2712 stepping D0.** That is **"Raspberry Pi 5 Model B Rev 1.1"**. In
+  Raspberry Pi OS `cat /proc/device-tree/model` shows it. All boards with 1 or 16 GB have it, with 2, 4 and 8 GB it depends on
+  when they were made.
+- **The older boards ("Rev 1.0", chip C1) are not supported.** Pi4000 should say so on the screen there, and the green LED
+  flashes in groups of seven.
+- It runs the Pi 500's kernel, so what works and what is missing should be the same as in the table above: **no Bluetooth and
+  no USB controllers yet**, no CRT effects, no LEDs or joysticks on the GPIO pins.
+- A fan in the board's own socket is switched on at 60 °C and off again below 50 °C, always at full speed.
+- A Pi 5 needs the **full image** the first time, not the update package.
 
 ## Status
 
@@ -370,7 +389,7 @@ also on Windows (WSL): [docs/BUILDING.md](docs/BUILDING.md); setting up the card
 ```sh
 PI=3 scripts/build-kernel.sh                         # kernel for Pi 3 / Zero 2 W
 PI=4 scripts/build-kernel.sh                         # kernel for Pi 4 / 400
-PI=500 scripts/build-kernel.sh                       # kernel for Pi 500
+PI=500 scripts/build-kernel.sh                       # kernel for Pi 500 and Pi 5
 scripts/build-initramfs.sh work/amiga/rom/kick31.rom # built-in default ROM
 scripts/make-image.sh                                # SD image into work/out/
 ```

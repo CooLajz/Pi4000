@@ -31,6 +31,12 @@
 #define PI500_P_SD          0xfe300000ul
 #define PI500_P_HVS         0x00a00000ul
 #define PI500_P_GPIO        0x00a40000ul
+#ifndef PI500_QEMU_TOP
+#define PI500_QEMU_TOP      0x80000000ul                  /* where memory ends: 0x40000000 is a Pi 5 with 1 GB */
+#endif
+#ifndef PI500_QEMU_CHIP
+#define PI500_QEMU_CHIP     0x54u                         /* 0x53u: the first Pi 5, not supported */
+#endif
 #else
 #define PI500_P_TIMER       0x107c003000ul
 #define PI500_P_MBOX        0x107c013000ul
@@ -39,6 +45,7 @@
 #define PI500_P_HVS         0x107c580000ul
 #define PI500_P_PCIE        0x1000120000ul                /* the port with the RP1 */
 #define PI500_P_GPIO        0x107d517000ul                /* registers at +0xc00 */
+#define PI500_P_AVS         0x107d542000ul                /* temperature at +0x200 */
 #endif
 
 /* What the kernel reaches at 0xf2000000 + x as on a Pi 4 (pi500_platform_init) */
@@ -62,6 +69,7 @@ struct pi500_screen {                  /* the picture the firmware set up, /chos
     int       channel;                 /* of the HVS: 0 or 1, the HDMI port */
 };
 extern struct pi500_screen pi500_screen;
+extern int pi500_is_pi5;               /* a Raspberry Pi 5: it has a fan socket */
 
 /* The HDMI output as the shared files address devices (0x7e000000 + x is
    PI500_IO + x): free places in the Pi 4's map, pi500_hdmi_map(). Channel 0 is
