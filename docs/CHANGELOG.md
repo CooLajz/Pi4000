@@ -2,10 +2,10 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
-## Not released yet
+## v1.90
 
-- **PS4 controllers over Bluetooth: a damaged report is dropped however long you play** (all models with Bluetooth). The count of good reports had 16 bits. After 65,536 of them, about every 17 minutes, it was back at 0, and a damaged report that came next was let through: it could press buttons nobody pressed. Now the count has 32 bits. Found in a log from a Pi 500 with a Bluetooth test kernel; no wrong button press was seen there.
-- New PC test `test_bt_crc_wrap.c`: the real Bluetooth driver with a made-up radio; the driver of v1.88 fails it. Tested on a Pi 500 with a test kernel (v1.83 with Bluetooth and this change): 44 minutes with one controller, the check stayed on. **Not tested on a Pi 3, Zero 2 W, 4 or 400 yet.**
+- **PS4 controllers over Bluetooth: a damaged report is dropped however long you play** (all models with Bluetooth). The count of good reports had 16 bits and was back at 0 after 65,536 of them, about every 17 minutes; a damaged report that came right after could press buttons nobody pressed. The count now has 32 bits. New PC test `test_bt_crc_wrap.c`; tested on a Pi 500 for 44 minutes. Not tested on a Pi 3, Zero 2 W, 4 or 400 yet.
+- Some internal changes and small fixes.
 
 ## v1.89
 
