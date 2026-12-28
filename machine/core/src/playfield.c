@@ -94,6 +94,7 @@ static inline int slot_plane(int maxplanes, int cyc)
    stvarna boja prepolovljena, kako chip radi, i tek onda posvijetljena -
    prepolovljavanje posvijetljene činilo je polovice svijetlih boja pretamnim
    gdje god posvjetljivanje reže (pronašao RGB2RTG, 2026-10-10). */
+static inline int change_delay(uint32_t reg);
 static uint32_t line_color[256];
 static uint32_t line_raw[256];
 static uint32_t line_ehb[32];
@@ -102,6 +103,7 @@ static inline uint32_t ehb_shown(const aga_t *a, uint32_t raw)
 {
     return a->tone_on ? bright_rgb(a, ehb_half(raw)) : ehb_half(raw);
 }
+static int line_fewer;       /* Pi4000: BPLCON0 took planes away after this line's fetch began */
 static uint16_t line_bplcon0, line_bplcon1, line_bplcon2, line_bplcon3, line_bplcon4;
 
 static void calcdiw(playfield_t *p, int maxhpos);
@@ -490,6 +492,7 @@ void pf_write(aga_t *a, uint32_t reg, uint16_t v, int hpos)
             if (p->line_planes == 0) latch_line(p);
             if (fetch_planes(p) > p->line_planes) p->line_planes = fetch_planes(p);
         }
+        if (p->fetch_start_h >= 0 && p->planes < p->line_planes) line_fewer = 1;
         spr_expand_res(a);
         aga_record_change(a, BPLCON0, v);
         break;
@@ -608,6 +611,7 @@ void pf_start_line(aga_t *a)
     p->line_planes = 0;
     p->line_bpl1dat = 0;
     p->fetch_start_h = -1;
+    line_fewer = 0;
     /* samo blokovi koje je posljednji redak upisao: ostali su već nula (svaki
        redak čisti ono što je koristio, a reset je očistio sve). 8 KB po retku
        prolazilo je kroz cache za nekoliko stotina bajtova koliko redak dohvaća. */
@@ -675,6 +679,36 @@ static inline __attribute__((always_inline)) void complete_block(playfield_t *p,
     if (block < AGA_MAX_BLOCKS) {
         p->blockdelay1[block] = (int16_t)p->line_delay1;
         p->blockdelay2[block] = (int16_t)p->line_delay2;
+    }
+}
+
+/* Pi4000 (issue #58): Denise takes a block's words into its shift registers
+   when the block begins to show, and only for the planes BPLCON0 has on at
+   that moment; what is already in the registers runs out whatever BPLCON0
+   says after that. So a block fetched with four planes, but shown after
+   BPLCON0 went down to one, shows one. Absolute Inebriation (Virtual Dreams)
+   switches from 4 planes to 1 at colour clock $3C on the first and last line
+   of its turning boxes, when the first block (DDFSTRT $30) has just been
+   fetched: the other three planes' words, meant for nobody, came out as a
+   bright dash left of the box. */
+static void drop_planes(const aga_t *a, playfield_t *p, int x0)
+{
+    int W = 16 << p->line_fm;
+    int nb = p->line_blocks < AGA_MAX_BLOCKS ? p->line_blocks : AGA_MAX_BLOCKS;
+    for (int half = 0; half < 2; half++) {           /* odd planes, even planes: each its own scroll */
+        int i = 0, planes = GET_PLANES(line_bplcon0);
+        for (int b = 0; b < nb; b++) {
+            int n = x0 + b * W + (half ? p->blockdelay2[b] : p->blockdelay1[b]);
+            int hx = p->line_res == RES_LORES ? n * 2 : p->line_res == RES_HIRES ? n : n >> 1;
+            for (; i < a->nchanges; i++) {
+                const linechange_t *c = &a->changes[i];
+                if (c->reg != BPLCON0) continue;
+                if ((int)c->hpos * 4 + change_delay(BPLCON0) >= hx) break;
+                planes = GET_PLANES(c->value);
+            }
+            for (int pl = half; pl < p->line_planes; pl += 2)
+                if (pl >= planes) p->blockdata[b][pl] = 0;
+        }
     }
 }
 
@@ -1650,9 +1684,10 @@ void pf_finish_line(aga_t *a)
         int W = 16 << p->line_fm;
         nbits = p->line_blocks * W + 64;
         if (nbits > AGA_PLANE_WORDS * 64) nbits = AGA_PLANE_WORDS * 64;
+        x0 = (p->line_plfleft * 2 + DISP_OFFSET) << p->line_res;
+        if (line_fewer) drop_planes(a, p, x0);
         build_bits(p);
         planar_to_chunky(p, nbits);
-        x0 = (p->line_plfleft * 2 + DISP_OFFSET) << p->line_res;
     }
 
     /* sprite upisan tijekom retka možda se pokazao i od tada razoružao */
