@@ -1673,9 +1673,9 @@ void bm_bt_status(char *o, int en)
     case ST_FAIL:  s = fail_why; break;
     case ST_READY: {
         int nc = 0;
-        for (int i = 0; i < MAXCONN; i++) if (conns[i].used && conns[i].handle != 0xffff) nc++;
+        for (int i = 0; i < MAXCONN; i++) if (conns[i].used && conns[i].handle != 0xffff && !(conns[i].le && les[i].g != G_RUN)) nc++;   /* v1.86: LE only when it is ready */
         if (nc) {
-            for (int i = 0; i < MAXCONN; i++) if (conns[i].used && conns[i].handle != 0xffff) {
+            for (int i = 0; i < MAXCONN; i++) if (conns[i].used && conns[i].handle != 0xffff && !(conns[i].le && les[i].g != G_RUN)) {
                 const char *n = conns[i].name[0] ? conns[i].name : "?";
                 const char *p = en ? "connected: " : "verbunden: ";
                 while (*p) *o++ = *p++;
@@ -1693,7 +1693,7 @@ void bm_bt_status(char *o, int en)
     *o = 0;
 }
 /* v1.72: how many controllers are connected, for F11 -> Controller */
-int  bm_bt_pads(void) { int n = 0; for (int i = 0; st == ST_READY && i < MAXCONN; i++) n += conns[i].used && conns[i].handle != 0xffff; return n; }
+int  bm_bt_pads(void) { int n = 0; for (int i = 0; st == ST_READY && i < MAXCONN; i++) n += conns[i].used && conns[i].handle != 0xffff && !(conns[i].le && les[i].g != G_RUN); return n; }
 int  bm_bt_ready(void) { return st == ST_READY; }
 int  bm_bt_scanning(void) { return scanning; }
 int  bm_bt_scan_left(void) { uint64_t t = now_ms(); return scanning && scan_end > t ? (int)((scan_end - t + 999) / 1000) : 0; }

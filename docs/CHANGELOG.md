@@ -4,6 +4,9 @@ Newest version at the top. Each section can be copied as it is into the text of 
 
 ## v1.86
 
+- **Bluetooth LE controllers: connected in the menu, but dead in games** (issue #60, thanks to Munjetta; Pi 3, Zero 2 W, 4 and 400): Pi4000 asked the controller to send its buttons by itself, but never read them once before that. Real Xbox controllers say yes to this and then stay silent. Now every report is read first, then switched on, for all Bluetooth LE controllers and each time one comes back. Classic Bluetooth controllers work another way and are not touched.
+- The Bluetooth row says "connected" for a Bluetooth LE controller only when it is ready to be used, and the log.txt says of every report whether it was read and switched on, and when a controller stays silent.
+- Checked on the PC against Bumble, whose made-up controller now stays silent like the real one until it is read: with v1.85 every button test fails there, now all pass. **Not tested with a real Xbox controller yet.**
 - **Absolute Inebriation: no more bright dashes beside the turning boxes** (issue #58, thanks to vanfanel; all models): when a program switches bitplanes off in the middle of a line, a block that has been fetched but does not show yet is now drawn with the planes that are on when it begins to show, as the Amiga's Denise chip does it. Before, planes already switched off still showed in that block. What is on the screen by then stays as it was.
 - Checked on the PC: of 140 pictures of Absolute Inebriation only the box scene changed, of 180 pictures of Rampage none. New test `test_v186_planes.c`. Not tested on a real Pi yet.
 - Known limit: the late parts of Absolute Inebriation need a 68000 of exactly the A500's speed. The demo writes its next copper list over the one the copper is still waiting in, and with any other CPU speed it can crash there.

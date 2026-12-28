@@ -13,7 +13,7 @@
 #include "bm_lecrypt.h"
 
 enum { SM_NONE, SM_RANDOM, SM_RSP, SM_CONFIRM, SM_RAND, SM_PEERKEY, SM_CB, SM_NB, SM_EB, SM_ENC, SM_KEYS, SM_DONE };
-enum { G_NONE, G_MTU, G_NAME, G_SVC, G_CHARS, G_DESCS, G_REF, G_MAP, G_ON, G_RUN, G_DEAD };
+enum { G_NONE, G_MTU, G_NAME, G_SVC, G_CHARS, G_DESCS, G_REF, G_MAP, G_READ, G_ON, G_RUN, G_DEAD };
 #define LE_CHARS 24
 #define LE_MTU   185
 #define LE_SEEN  40                       /* in a block of flats there are dozens */
@@ -33,7 +33,8 @@ typedef struct {
     uint16_t svc[4][2]; int nsvc, isvc;
     uint16_t at;
     struct { uint16_t decl, val, uuid, ccc, ref; uint8_t props, id, type; } ch[LE_CHARS];
-    int      nch, cur;
+    int      nch, cur, again;
+    uint64_t run_t;                   /* ready since; 0: a report has come (or was missed in the log) */
     uint8_t  desc[700]; int ndesc;
 } le_t;
 static le_t les[MAXCONN];
@@ -430,6 +431,7 @@ static void g_refs(conn_t *c)
     l->g = G_MAP; l->ndesc = 0;
     at_read(c, l->ch[le_char(l, 0, 0x2a4b)].val, 0);
 }
+static void g_switch(conn_t *c);
 static void g_map(conn_t *c)
 {
     le_t *l = le_of(c);
@@ -442,18 +444,37 @@ static void g_map(conn_t *c)
     int nin = c->name[0] == '8' && (c->name[1] | 32) == 'b';
     if (!btp_parse(&c->bp, l->desc, (unsigned)l->ndesc, nin)) { c->bp.ok = 0; l->isvc++; g_service(c); return; }
     kprintf("[BT] LE: %s: %d buttons, %s\n", c->name, c->bp.nb, c->bp.ok == 2 ? "laid out as a PS4 controller's" : "read as it says");
-    l->g = G_ON; l->cur = 0;
+    int own = 0;                                          /* its buttons' report did not say its number: the map does */
+    for (int i = 0; i < l->nch; i++) if (l->ch[i].uuid == 0x2a4d && l->ch[i].type == 1 && l->ch[i].id == c->bp.x.id) own = 1;
+    for (int i = 0; i < l->nch && !own; i++) if (l->ch[i].uuid == 0x2a4d && l->ch[i].type == 1 && !l->ch[i].id && l->ch[i].ccc) { l->ch[i].id = c->bp.x.id; own = 1; }
+    l->g = G_ON; l->cur = 0; l->again = 0;
 }
-static void g_on(conn_t *c)                               /* every input report shall come by itself */
+/* v1.86 (issue #60): every input report is read once before it shall come by
+   itself. A real Xbox controller says yes to the second without the first,
+   and then never sends one: connected in the menu, dead in every game. */
+static void g_on(conn_t *c)
 {
     le_t *l = le_of(c);
-    for (; l->cur < l->nch; l->cur++) if (l->ch[l->cur].uuid == 0x2a4d && l->ch[l->cur].type == 1 && (l->ch[l->cur].props & 0x10) && l->ch[l->cur].ccc) {
+    for (; l->cur < l->nch; l->cur++) if (l->ch[l->cur].uuid == 0x2a4d && l->ch[l->cur].type == 1 && (l->ch[l->cur].props & 0x30)) {
+        if (!l->ch[l->cur].ccc) { kprintf("[BT] LE: report %02x has no switch\n", l->ch[l->cur].id); continue; }
+        if (!(l->ch[l->cur].props & 2)) break;
+        l->g = G_READ;
+        at_read(c, l->ch[l->cur].val, 0);
+        return;
+    }
+    g_switch(c);
+}
+static void g_switch(conn_t *c)
+{
+    le_t *l = le_of(c);
+    for (; l->cur < l->nch; l->cur++) if (l->ch[l->cur].uuid == 0x2a4d && l->ch[l->cur].type == 1 && (l->ch[l->cur].props & 0x30) && l->ch[l->cur].ccc) {
+        l->g = G_ON;
         uint16_t h = l->ch[l->cur].ccc;
-        uint8_t b[5] = { 0x12, (uint8_t)h, (uint8_t)(h >> 8), 1, 0 };
+        uint8_t b[5] = { 0x12, (uint8_t)h, (uint8_t)(h >> 8), (uint8_t)(l->ch[l->cur].props & 0x10 ? 1 : 2), 0 };     /* or the kind that wants an answer */
         at_send(c, b, 5);
         return;
     }
-    l->g = G_RUN; c->ask = 3; c->hello = 1;
+    l->g = G_RUN; c->ask = 3; c->hello = 1; l->run_t = now_ms();
     kprintf("[BT] LE: %s: ready\n", c->name);
     say("Controller bereit", "controller ready", -1);
 }
@@ -489,7 +510,7 @@ static void le_named(conn_t *c, const uint8_t *p, int n)
 static void le_report(conn_t *c, const uint8_t *p, int n)
 {
     le_t *l = le_of(c);
-    if (n < 3 || l->g < G_ON || l->g == G_DEAD) return;
+    if (n < 3 || l->g < G_READ || l->g == G_DEAD) return;
     uint16_t h = le16(p + 1);
     for (int i = 0; i < l->nch; i++) if (l->ch[i].uuid == 0x2a4d && l->ch[i].val == h) {
         const uint8_t *d = p + 3; int m = n - 3;
@@ -596,9 +617,17 @@ static void at_in(conn_t *c, const uint8_t *p, int n)
         g_map(c);
         if (l->g == G_ON) g_on(c);
         return;
+    case G_READ:
+        if (op != 0x0b && !err) return;
+        if (!err && n == 1 && !l->again) { l->again = 1; at_read(c, l->ch[l->cur].val, 0); return; }      /* empty: once more */
+        kprintf("[BT] LE: report %02x read: %d bytes, error %02x\n", l->ch[l->cur].id, err ? 0 : n - 1, err);
+        l->again = 0;
+        g_switch(c);
+        return;
     case G_ON:
         if (op != 0x13 && !err) return;
         if (err) kprintf("[BT] LE: report %02x does not come by itself (%02x)\n", l->ch[l->cur].id, err);
+        else kprintf("[BT] LE: report %02x comes by itself\n", l->ch[l->cur].id);
         l->cur++;
         g_on(c);
         return;
@@ -782,7 +811,10 @@ static void le_service(void)
         }
         if (l->g == G_DEAD) { if (t - l->step_t > 5000u) { l->step_t = t; le_hangup(c, 0x13); } continue; }
         if (l->sm == SM_RANDOM && le_pooln >= 90) { sm_begin(c); continue; }
-        if (l->g == G_RUN) continue;
+        if (l->g == G_RUN) {                              /* for the log: ready, and not a word from it */
+            if (l->run_t && (c->reports || t - l->run_t > 15000u)) { if (!c->reports) kprintf("[BT] LE: %s: no report in 15 seconds\n", c->name); l->run_t = 0; }
+            continue;
+        }
         if (l->sm == SM_KEYS && t - l->step_t > 2000u) { sm_keys_done(c); continue; }        /* not everything promised came */
         if (t - l->step_t > (l->sm != SM_DONE ? 15000u : 6000u)) le_fail(c, "Controller antwortet nicht", "controller does not answer", -1);
     }

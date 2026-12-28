@@ -10,7 +10,7 @@ from bumble.link import LocalLink
 from bumble.host import Host
 from bumble.device import Device
 from bumble.core import AdvertisingData, UUID
-from bumble.gatt import Service, Characteristic, Descriptor
+from bumble.gatt import Service, Characteristic, CharacteristicValue, Descriptor
 from bumble.pairing import PairingConfig, PairingDelegate
 from bumble.keys import MemoryKeyStore
 from bumble.transport.common import AsyncPipeSink, PacketParser
@@ -104,7 +104,7 @@ class Pad:
         d = self.dev = Device(self.name, address=Address(self.addr), host=host)
         ref = lambda i, t: Descriptor(UUID.from_16_bits(0x2908), Descriptor.READABLE | Descriptor.READ_REQUIRES_ENCRYPTION, bytes([i, t]))
         C, P = Characteristic, Characteristic.Properties
-        self.rep = C(UUID.from_16_bits(0x2a4d), P.READ | P.NOTIFY, C.READABLE | C.READ_REQUIRES_ENCRYPTION, bytes(16), [ref(1, 1)])
+        self.rep = C(UUID.from_16_bits(0x2a4d), P.READ | P.NOTIFY, C.READABLE | C.READ_REQUIRES_ENCRYPTION, CharacteristicValue(read=self.was_read), [ref(1, 1)])
         d.add_service(Service(UUID.from_16_bits(0x180f), [C(UUID.from_16_bits(0x2a19), P.READ | P.NOTIFY, C.READABLE, bytes([80]))]))
         d.add_service(Service(UUID.from_16_bits(0x1812), [
             C(UUID.from_16_bits(0x2a4a), P.READ, C.READABLE | C.READ_REQUIRES_ENCRYPTION, bytes([0x11, 1, 0, 3])),
@@ -131,8 +131,11 @@ class Pad:
         d.host.long_term_key_provider = key
         await d.power_on()
         d.keystore = self.keep
+    def was_read(self, *_):
+        self.awake = True
+        return bytes(16)
     def on_conn(self, c):
-        self.conn = c
+        self.conn = c; self.awake = False                 # as a real Xbox controller: no report by itself before one was read
         c.on('disconnection', lambda *_: setattr(self, 'conn', None))
     async def here(self, app=0x3c4):
         ad = [(AdvertisingData.FLAGS, bytes([6])), (AdvertisingData.INCOMPLETE_LIST_OF_16_BIT_SERVICE_CLASS_UUIDS, bytes([0x12, 0x18]))]
@@ -149,7 +152,7 @@ class Pad:
         r = bytearray(16)
         for i, v in enumerate((k.get('x', 32768), k.get('y', 32768), 32768, 32768)): r[2*i:2*i+2] = v.to_bytes(2, 'little')
         r[8:10] = k.get('lt', 0).to_bytes(2, 'little'); r[12] = k.get('hat', 0); r[13:15] = k.get('b', 0).to_bytes(2, 'little'); r[15] = k.get('share', 0)
-        await self.dev.notify_subscriber(self.conn, self.rep, bytes(r))
+        if self.awake: await self.dev.notify_subscriber(self.conn, self.rep, bytes(r))
 
 class Pi:
     def __init__(self, exe, link, card):
