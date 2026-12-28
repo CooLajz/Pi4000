@@ -214,7 +214,8 @@ The ones most people need:
 - **PAL or NTSC:** F11 → System → Video standard.
 - **Sound:** F11 → Sound → Sound output: HDMI, headphone jack (Pi 3 only) or a
   USB sound card (Pi 4 and 400).
-- **Controllers:** F11 → Bluetooth → Search controllers. USB controllers work on
+- **Controllers:** F11 → Bluetooth → Search controllers. The Pi 500 and Pi 5
+  take [one at a time](../KNOWN_ISSUES.md). USB controllers work on
   the Pi 3 and [Pi 4 / Pi 400](#usb-controllers-on-pi-4-and-pi-400).
   To play with the keyboard, choose F11 → Controller → Keyboard joystick.
   **Arrows+Ctrl+Alt** also has button 2 (Alt), for games that jump with it.
@@ -230,7 +231,8 @@ The ones most people need:
 
 ### Bluetooth controllers
 
-All models with Bluetooth except the Pi 500 and Pi 5 (Pi 3, Zero 2 W, 4, 400):
+All models with Bluetooth (Pi 3, Zero 2 W, 4, 400, 500, 5). The Pi 500 and Pi 5 take one controller at a time; tried
+on a Pi 500 with a PlayStation 4 type controller, not with Bluetooth LE, and not on a Pi 5 yet:
 
 1. Put the controller into pairing mode. Xbox: hold the small button at the top
    until the Xbox button blinks fast. PlayStation 4: Share + PS. Switch Pro: the

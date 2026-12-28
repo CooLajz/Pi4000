@@ -110,7 +110,7 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   ([supported Pi 4/400 controllers](docs/SETUP.md#usb-controllers-on-pi-4-and-pi-400))
 - Pair Bluetooth controllers (F11 → Bluetooth), also those with Bluetooth LE
   such as the Xbox Series ones (new in v1.85); paired ones connect by
-  themselves on the next start
+  themselves on the next start (on the Pi 500 and Pi 5 one controller at a time)
 - **WLAN** (F11 → WLAN): pick a network from the list, enter the password
   (WPA2), done. Then files can be uploaded from a PC, Mac, tablet or phone in the
   browser to `amiga/rom`, `adf`, `hdf`, `hdd`, `iso`, `config` and `scr` (`http://pi4000.local`,
@@ -334,7 +334,8 @@ default applies.
   includes the Microsoft Xbox 360 Wireless Gaming Receiver, wired Xbox 360
   input and standalone HID joysticks and gamepads with unnumbered reports.
 - **Raspberry Pi 500** – supported since v1.44, with a kernel of its own
-  (chosen automatically), with WLAN; Bluetooth is still missing; see below
+  (chosen automatically), with WLAN and Bluetooth, there for one
+  controller at a time; see below
 - **Raspberry Pi 5** – **beta (experimental)** since v1.92, **only the newer board
   ("Rev 1.1", chip BCM2712 D0)**, not tested on a real one yet; see
   [below](#raspberry-pi-5-beta)
@@ -359,7 +360,8 @@ The aim is to match the Pi 4 and 400. Details and technical notes:
 | HDMI output (720p, 1080p …) in the menu | No effect: the Pi 500's firmware chooses the resolution |
 | WLAN: file page and network share | Works on 2.4 and 5 GHz: 100 MB copies both ways at 2.6 to 3.4 MB/s, and 30 minutes without a break ([details](docs/PI500.md#stage-5-wlan)) |
 | The Amiga's own network over WLAN | Not tested yet |
-| Bluetooth, CRT effects | Not yet |
+| Bluetooth controllers | Work, **one at a time**: pairing, buttons, button mapping, coming back by itself and the F11 menu by controller, tried with one PS4-type controller for up to 65 minutes with WLAN on ([details](docs/PI500.md#stage-5-bluetooth)). A second one is refused while one is connected, so no two players over Bluetooth yet ([known limitations](KNOWN_ISSUES.md)); that is on the [roadmap](ROADMAP.md) |
+| CRT effects | Not yet |
 | Headphone jack | The Pi 500 has none: sound goes to HDMI |
 
 Tried so far: AROS, the A4000 Kickstarts 3.1, 3.2 and 3.2.2, Workbench 3.1, SysInfo, Pinball Dreams,
@@ -377,8 +379,8 @@ What is still open:
   when they were made.
 - **The older boards ("Rev 1.0", chip C1) are not supported.** Pi4000 should say so on the screen there, and the green LED
   flashes in groups of seven.
-- It runs the Pi 500's kernel, so what works and what is missing should be the same as in the table above: **no Bluetooth and
-  no USB controllers yet**, no CRT effects, no LEDs or joysticks on the GPIO pins.
+- It runs the Pi 500's kernel, so what works and what is missing should be the same as in the table above: **one
+  Bluetooth controller at a time** (since v1.93, not tested on a Pi 5 either), **no USB controllers yet**, no CRT effects, no LEDs or joysticks on the GPIO pins.
 - A fan in the board's own socket is switched on at 60 °C and off again below 50 °C, always at full speed.
 - A Pi 5 needs the **full image** the first time, not the update package.
 

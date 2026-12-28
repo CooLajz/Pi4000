@@ -8,6 +8,8 @@
  *              via the firmware's GPIO expander (BT_ON = 128). At power-on it
  *              runs from ROM; the patch RAM (amiga/bt/<chip>.hcd) goes in
  *              with Broadcom's vendor commands, then it resets.
+ *              Pi 500: the same radio on another UART (pi500_btuart.h),
+ *              started another way (pi500_btstart.h).
  *   HCI        commands one at a time, events, ACL with the radio's credits.
  *   pairing    Secure Simple Pairing, "just works": the radio does the
  *              cryptography, we answer its questions and keep the link key
@@ -46,7 +48,11 @@ extern int bm_sys_dir(void), bm_dat_dir(void);
 #define FR_TXFF 0x20u
 
 #define BT_ON_GPIO 128u                     /* firmware expander line 0 */
+#ifdef AGA_PI5
+#define BAUD_FAST  1000000u                 /* 96 MHz / 16 / 6; 921600 would be 7 % off */
+#else
 #define BAUD_FAST  921600u
+#endif
 
 extern int aga_fw_gpio_set(uint32_t gpio, uint32_t state);
 extern uint32_t aga_fw_clock(uint32_t id);
@@ -68,10 +74,12 @@ static inline uint32_t sw32(uint32_t v)
 #endif
     return v;
 }
+#ifndef AGA_PI5                             /* the Pi 500 has its own: pi500_btuart.h */
 static inline uint32_t ur(uint32_t off) { return sw32(*(volatile uint32_t *)(UART0 + off)); }
 static inline void uw(uint32_t off, uint32_t v) { *(volatile uint32_t *)(UART0 + off) = sw32(v); __asm__ volatile("dsb sy" ::: "memory"); }
 static inline uint32_t gr(uint32_t off) { return sw32(*(volatile uint32_t *)(GPIO_BASE + off)); }
 static inline void gw(uint32_t off, uint32_t v) { *(volatile uint32_t *)(GPIO_BASE + off) = sw32(v); __asm__ volatile("dsb sy" ::: "memory"); }
+#endif
 
 static uint64_t now_ms(void)
 {
@@ -99,7 +107,9 @@ static int retries;
 static char fail_why[40];
 static uint8_t bdaddr[6];
 static char chip[16];
+#ifndef AGA_PI5
 static uint32_t uart_clk;
+#endif
 
 volatile int bm_bt_enable = 1;        /* bm-amiga.ini bluetooth= (bm_cfg.c) */
 
@@ -130,7 +140,13 @@ static lkey_t keys[MAXKEY];
 static int nkeys, keys_loaded, keys_dirty;
 
 #include "bm_btpad.h"
+/* The Pi 500 takes one controller at a time. Two of them, each with its own
+   Amiga port, are on the roadmap: docs/PI500.md, "Ideas for later". */
+#ifdef AGA_PI5
+#define MAXCONN 1
+#else
 #define MAXCONN 4
+#endif
 enum { PAD_UNKNOWN, PAD_DS4, PAD_SWITCH };
 typedef struct {
     int      used;
@@ -194,6 +210,9 @@ static uint16_t next_cid = 0x0040;
 static int use_flow = 0;              /* RTS/CTS: the Pi 3 B has no such wires; tried on the second attempt */
 static uint32_t rx_total, tx_fail, rx_resync;    /* for the log */
 
+#ifdef AGA_PI5
+#include "pi500_btuart.h"
+#else
 static void uart_baud(uint32_t baud)
 {
     uint32_t clk = uart_clk ? uart_clk : 48000000u;
@@ -236,6 +255,7 @@ static void pins_to_bt(void)
     gw(0xe8, p1); gw(0xec, p2);
 #endif
 }
+#endif  /* AGA_PI5 */
 
 static int tx(const uint8_t *b, int n)
 {
@@ -522,6 +542,17 @@ static conn_t *conn_new(const uint8_t *a)
     }
     return NULL;
 }
+
+#ifdef AGA_PI5
+/* its one place is taken: the menu says so for 5 seconds */
+static uint64_t full_t;
+static int full(void) { return conns[0].used && conns[0].handle != 0xffff; }
+static void say_full(const char *who)
+{
+    kprintf("[BT] %s refused: only one controller at once\n", who);
+    full_t = now_ms() + 5000;
+}
+#endif
 
 static void acl_send(conn_t *c, uint16_t cid, const uint8_t *p, int n)
 {
@@ -1270,7 +1301,12 @@ static void on_event(const uint8_t *e, int n)
             break;
         }
         if (p[9] == 0x01 && conn_new(a)) { cmd(0x0409, r, 7); kprintf("[BT] %s wants to connect\n", t); }
-        else { uint8_t rj[7]; memcpy(rj, a, 6); rj[6] = 0x0d; cmd(0x040a, rj, 7); }
+        else {
+            uint8_t rj[7]; memcpy(rj, a, 6); rj[6] = 0x0d; cmd(0x040a, rj, 7);
+#ifdef AGA_PI5
+            if (p[9] == 0x01) say_full(t);
+#endif
+        }
         break;
     }
     case 0x03: {                                  /* connection complete */
@@ -1459,6 +1495,10 @@ void bm_bt_service(void)
     if (d > 50 && d > worst) { worst = d; kprintf("[BT] one step took %u ms (state %d)\n", (unsigned)d, st); }
 }
 
+#ifdef AGA_PI5
+#include "pi500_btstart.h"
+#endif
+
 static void bt_step(void)
 {
     if (!bm_bt_enable && st == ST_IDLE) return;
@@ -1467,6 +1507,9 @@ static void bt_step(void)
     uint64_t t = now_ms();
 
     switch (st) {
+#ifdef AGA_PI5
+    case ST_IDLE: case ST_PWR_OFF: case ST_PWR_ON: case ST_RESET: pi500_bt_start(t); break;
+#else
     case ST_IDLE: {
         /* a few seconds after boot: the rest of the start comes first */
         static uint64_t t0;
@@ -1517,11 +1560,16 @@ static void bt_step(void)
             else fail("no answer from the radio");
         }
         break;
+#endif
     case ST_VERSION:
         if (!cmd_done) {
             if (t - st_t > 1500) {
+#ifdef AGA_PI5
+                again("no version");
+#else
                 if (++retries < 4) { go(ST_PWR_ON);   /* v1.10: radio stays on - a power cut left it without a version */ kprintf("[BT] no version - again (%d)\n", retries); }
                 else fail("no version");
+#endif
             }
             return;
         }
@@ -1593,6 +1641,9 @@ static void bt_step(void)
         break;
     case ST_RESET2:
         if (!cmd_done) { if (t - st_t > 1500) fail("no answer after firmware"); return; }
+#ifdef AGA_PI5
+        if (!rested(t)) return;
+#endif
         cmd_done = 0;
         {
             uint8_t p[6] = { 0, 0, (uint8_t)BAUD_FAST, (uint8_t)(BAUD_FAST >> 8), (uint8_t)(BAUD_FAST >> 16), (uint8_t)(BAUD_FAST >> 24) };
@@ -1610,6 +1661,13 @@ static void bt_step(void)
         go(ST_CONFIG);
         break;
     case ST_CONFIG: {
+#ifdef AGA_PI5
+        {   /* the patch brings an address that every Pi 500 would share */
+            const uint8_t *own = pi500_bt_addr();
+            if (own) cmd(0xfc01, own, 6);
+            kprintf("[BT] Pi 500: own address %s\n", own ? "from the device tree" : "not in the device tree");
+        }
+#endif
         cmd0(0x1009);                              /* BD_ADDR */
         cmd0(0x1005);                              /* buffer sizes */
         uint8_t ev[8] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x3f };
@@ -1634,6 +1692,9 @@ static void bt_step(void)
         }
         le_service();
         back_watch(t);
+#ifdef AGA_PI5
+        rx_watch(t);
+#endif
         if (scanning && t > scan_end + 2000) { le_search_end(); scanning = 0; }
         {   static uint32_t ov_said;
             if (rx_overrun != ov_said && t % 1000 < 20) { ov_said = rx_overrun; kprintf("[BT] receive overruns so far: %u, headers dropped %u\n", ov_said, rx_resync); } }
@@ -1680,6 +1741,9 @@ static void bm_bt_menu_service(void)
                 conn_t *o = NULL;
                 for (int k = 0; k < MAXCONN; k++) if (conns[k].used && conns[k].le && !memcmp(conns[k].addr, found[i].addr, 6)) o = &conns[k];
                 if (o && o->handle != 0xffff) say("schon verbunden", "already connected", -1);
+#ifdef AGA_PI5
+                else if (full()) say_full(found[i].name[0] ? found[i].name : "controller");
+#endif
                 else if (le_connect(found[i].addr, found[i].atype, found[i].name, 1)) say("verbindet...", "connecting...", -1);
                 else say("jetzt nicht: noch einmal", "not now: try again", -1);
                 return;
@@ -1703,6 +1767,9 @@ static void bm_bt_menu_service(void)
                 kprintf("[BT] pairing with \"%s\"\n", c->name);
                 say("verbindet...", "connecting...", -1);
             }
+#ifdef AGA_PI5
+            else say_full(found[i].name[0] ? found[i].name : "controller");
+#endif
         }
     }
     if (req_forget) {
@@ -1730,6 +1797,9 @@ void bm_bt_status(char *o, int en)
     case ST_IDLE:  s = bm_bt_enable ? (en ? "starting" : "startet") : (en ? "off" : "aus"); break;
     case ST_FAIL:  s = fail_why; break;
     case ST_READY: {
+#ifdef AGA_PI5
+        if (full_t > now_ms()) { s = en ? "only one controller" : "nur ein Controller"; break; }
+#endif
         int nc = 0;
         for (int i = 0; i < MAXCONN; i++) if (conns[i].used && conns[i].handle != 0xffff && !(conns[i].le && les[i].g != G_RUN)) nc++;   /* v1.86: LE only when it is ready */
         if (nc) {

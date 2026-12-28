@@ -2,6 +2,11 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.93
+
+- **Raspberry Pi 500: Bluetooth controllers** (F11 → Bluetooth), as on the other models, but **one at a time**: a second one is refused while one is connected, and the menu says "only one controller". Two for two players are on the [roadmap](../ROADMAP.md). It is on from the start, because `bluetooth=on` is what the settings file for all models says; `bluetooth=off` in `amiga/dat/bm-amiga.ini` switches it off. Tested on a Pi 500 with one PS4-type controller: pairing, buttons, coming back by itself, also after a restart and an Amiga reset, and sessions of 65, 44 and 27 minutes with WLAN on. New PC test `test_bt_pi500.c`. **Not tested: a real second controller, other makes, controllers with Bluetooth LE on a Pi 500.** Nothing changes for the other models. Details in [docs/PI500.md](PI500.md#stage-5-bluetooth). Contributed by **hrwath** (#64).
+- **Raspberry Pi 5 (beta): Bluetooth comes along**, as it runs the same kernel and its radio is connected the same way (device trees compared). **Not tested on a real Pi 5.**
+
 ## v1.92
 
 - **New, BETA (experimental): Raspberry Pi 5, only the newer board** ("Rev 1.1", chip BCM2712 stepping D0). It starts the Pi 500's kernel with its own device tree. **Not tested on a real Pi 5 yet**, it may not start at all; reports are very welcome. The same things are missing as on the Pi 500: Bluetooth, USB controllers, CRT effects, the GPIO pins.
