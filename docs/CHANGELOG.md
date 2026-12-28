@@ -2,6 +2,10 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## Not released yet
+
+- **Raspberry Pi 500: Bluetooth controllers** (F11 → Bluetooth), as on the other models, but **one at a time**: a second one is refused while one is connected, and the menu says "only one controller". Two for two players are on the [roadmap](../ROADMAP.md). It is on from the start, because `bluetooth=on` is what the settings file for all models says; `bluetooth=off` in `amiga/dat/bm-amiga.ini` switches it off. Tested on a Pi 500 with one PS4-type controller: pairing, buttons, coming back by itself, also after a restart and an Amiga reset, and sessions of 65, 44 and 27 minutes with WLAN on. New PC test `test_bt_pi500.c`. **Not tested: a real second controller, other makes, controllers with Bluetooth LE on a Pi 500.** Nothing changes for the other models. Details in [docs/PI500.md](PI500.md#stage-5-bluetooth).
+
 ## v1.91
 
 - **New: Fast RAM can be switched between Max and 8 MB** (F11 → Memory, all models; asked for by alynna in issue #63). **Max** is the default and what it always was: the Zorro III card and the Pi's own memory. **8 MB** is a Zorro II card below 16 MB and nothing else, as many a real A4000 had one, for old programs that only know 24-bit addresses. It needs a restart. In the `.uae` file it is `fastmem_size=8` with `z3mem_size=0`, as in WinUAE.
