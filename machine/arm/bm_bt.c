@@ -1203,6 +1203,10 @@ static void on_event(const uint8_t *e, int n)
             if (op == 0x0401 && p[0]) scanning = 0;
             if (op == 0x0419 && p[0]) name_done(name_addr, NULL);
             if (op == 0x200d && p[0]) { conn_t *c = le_pending(); if (c) { if (c->outgoing) say("Verbinden abgelehnt", "connect refused", p[0]); c->used = 0; } }
+            if (op == 0x0409 && p[0]) {           /* it called and was gone before we said yes: free its place */
+                conn_t *c = conn_by_addr(q[(qh + 23) % 24].p);        /* the command just sent */
+                if (c && !c->le && !c->outgoing && c->handle == 0xffff) c->used = 0;
+            }
             if (op == 0x0405 && p[0]) {
                 say("Verbinden abgelehnt", "connect refused", p[0]);
                 for (int i = 0; i < MAXCONN; i++) if (conns[i].used && !conns[i].le && conns[i].outgoing && conns[i].handle == 0xffff) conns[i].used = 0;
@@ -1272,7 +1276,10 @@ static void on_event(const uint8_t *e, int n)
     case 0x03: {                                  /* connection complete */
         conn_t *c = conn_by_addr(p + 3);
         char t[20]; addr_text(t, p + 3);
-        if (!c) break;
+        if (!c) {                                 /* nobody we know of (it called twice, and one call was refused): not left hanging */
+            if (!p[0]) { uint8_t d[3] = { p[1], (uint8_t)(p[2] & 0x0f), 0x13 }; cmd(0x0406, d, 3); }
+            break;
+        }
         if (p[0]) { kprintf("[BT] %s: connection failed (%02x)\n", t, p[0]); say("Verbindung fehlgeschlagen", "connection failed", p[0]); c->used = 0; break; }
         c->handle = (uint16_t)((p[1] | p[2] << 8) & 0x0fff);
         kprintf("[BT] %s connected\n", t);
