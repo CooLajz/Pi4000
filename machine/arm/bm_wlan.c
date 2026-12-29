@@ -2223,7 +2223,10 @@ void bm_wlan_service(void)
     }
     if (w_want_scan && (scanning || scan_again_at)) w_want_scan = 0;   /* one is under way already */
     if (scan_again_at && t >= scan_again_at && !scanning) { scan_again_at = 0; start_scan(); }
-    if (scanning && t - scan_t > 15000000) scan_finish();
+    /* the time now, not t (v1.98, issue #73): t is from before start_scan(), so a
+       search begun just above was "longer than 15 s" already and ended at once,
+       with nothing found. Only the search for a saved network did not pass here */
+    if (scanning && us_now() - scan_t > 15000000) scan_finish();
     if (join_retry_at && t >= join_retry_at && w_state == BM_WLAN_READY && !w_want_join && !scanning && !scan_again_at) {
         join_retry_at = 0;
         w_want_join = 1;                                       /* not in the last list: it searches first */

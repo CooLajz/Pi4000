@@ -110,6 +110,29 @@ static void go_on(double s, int copy, int hears)
     }
 }
 static void check(const char *what, int ok) { printf("  %s %s\n", ok ? "ok    " : "FAILED", what); bad += !ok; }
+/* v1.98 (issue #73): a search asked for in the menu; the chip tells of one network
+   after 0.3 s and ends after 2.5 s (ends = 0: never) */
+static void escan(uint32_t status, const char *ssid)
+{
+    uint8_t p[4 + 72 + 12 + 128] = { 0 }; uint8_t *e = p + 4, *m = e + 24, *d = m + 48;
+    e[12] = 0x88; e[13] = 0x6c; e[18] = 0; e[19] = 0; e[20] = 0x10; e[21] = 0x18; e[22] = 0; e[23] = 1;
+    p[0] = 0x20;
+    m[7] = EV_ESCAN; m[11] = (uint8_t)status; m[23] = ssid ? 140 : 12;
+    put16(d + 8, scan_sync);
+    if (ssid) { put16(d + 10, 1); put32(d + 12 + 4, 128); d[12 + 8] = 2; d[12 + 18] = (uint8_t)strlen(ssid); memcpy(d + 12 + 19, ssid, strlen(ssid)); put16(d + 12 + 72, 6); put16(d + 12 + 78, (uint32_t)-50); }
+    out(1, p, ssid ? (int)sizeof p : 4 + 72 + 12);
+}
+static double search(int ends)
+{
+    said[0] = 0; w_nnets = 0; w_want_scan = 1;
+    uint64_t a = T; int told = 0, over = 0;
+    do {
+        bm_wlan_service(); T += 50;
+        if (!told && scanning && T - a > 300000) { told = 1; escan(8, "Home"); }
+        if (ends && told && !over && T - a > 2500000) { over = 1; escan(0, 0); }
+    } while (bm_wlan_scanning() && T - a < 40000000);
+    return (T - a) / 1e6;
+}
 static void join_radio(int channel)
 {
     w_nnets = 1; scpy(w_nets[0].ssid, w_join_ssid, 33);
@@ -185,6 +208,13 @@ int main(void)
     check("43456: leave the firmware alone", !reads51 && !writes51);
     chip_rev = 6; version = "wl0: version 7.45.286 (other)"; proto_init(); join_radio(11);
     check("other firmware: leave it alone", !reads51 && !writes51);
+    start(); chip_id = 0x4345; chip_rev = 6; version = "wl0: version 7.45.241 (1a2f2fa CY)"; w_state = BM_WLAN_READY; link_up = keyed = 0; w_cur_ssid[0] = 0; wake_ok = 0;
+    double s1 = search(1);
+    check("a search from the menu waits for the chip and finds the network", w_nnets == 1 && !strcmp(w_nets[0].ssid, "Home") && s1 > 2.4 && s1 < 3 && strstr(said, "scan ended"));
+    s1 = search(1);
+    check("once more: the same", w_nnets == 1 && s1 > 2.4 && s1 < 3);
+    s1 = search(0);
+    check("the chip never says that it is done: over after 15 s, with what there is", w_nnets == 1 && s1 > 14.9 && s1 < 15.2);
     printf("%s\n", bad ? "FAILED" : "PASSED");
     return bad != 0;
 }
