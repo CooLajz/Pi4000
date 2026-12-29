@@ -2373,17 +2373,19 @@ extern void *tlsf;
 extern void *tlsf_malloc(void *handle, uintptr_t size);
 extern void  tlsf_free(void *handle, void *ptr);
 extern void *memset(void *ptr, int fill, uintptr_t sz);
+#include "bm_diskmem.h"                  /* floppy images: memory of their own */
 
 void *calloc(uintptr_t n, uintptr_t size)
 {
-    void *p = tlsf_malloc(tlsf, n * size);
+    void *p = dm_alloc(n * size);
+    if (!p) p = tlsf_malloc(tlsf, n * size);
     if (p) memset(p, 0, n * size);
     return p;
 }
 
 void free(void *p)
 {
-    if (p) tlsf_free(tlsf, p);
+    if (p && !dm_free(p)) tlsf_free(tlsf, p);
 }
 
 #ifdef FRF_SNAP_DEV_CAPTURE

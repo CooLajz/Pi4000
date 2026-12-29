@@ -45,6 +45,10 @@ for src in tests/*.c; do
             sed '/^#include "support.h"/d; /^#include "spinlock.h"/d; s/asm volatile("wfe")/abort()/' machine/Emu68/src/tlsf.c > "$T/tlsf_host.c"
             sed -n '/^int aga_disk_insert_image/,/^}/p' machine/arm/aga_glue.c > "$T/insert_image.h"
             cp machine/Emu68/include/tlsf.h "$T/"; extra="-I$T" ;;
+        test_disk_memory)                                                       # the kernel's real calloc() and free()
+            sed '/^#include "support.h"/d; /^#include "spinlock.h"/d; s/asm volatile("wfe")/abort()/' machine/Emu68/src/tlsf.c > "$T/tlsf_host.c"
+            sed -n '/^void \*calloc(/,/^}/p; /^void free(/,/^}/p' machine/arm/aga_glue.c > "$T/shims.h"
+            cp machine/Emu68/include/tlsf.h "$T/"; extra="-I$T" ;;
         test_v167_floppysnd) extra="-DFRF_VIRTUAL_AGA=1 machine/core/src/disk.c" ;;
         test_v168_cd32pad|test_v170_padset)                                     # with the real button mapping of bm_cfg.c
             sed 's/__asm__ volatile(/ASMSTUB(/g' machine/arm/bm_cfg.c > "$T/bm_cfg_host.c"

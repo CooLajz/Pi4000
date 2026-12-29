@@ -5,6 +5,7 @@ Newest version at the top. Each section can be copied as it is into the text of 
 ## Not released yet
 
 - **Changing a floppy works again when the kernel's memory is nearly full** (all models; seen on a Pi 500 with four disks in and WLAN on). The new disk needed its memory while the old one was still in; F12 said "Could not read the image", showed the drive as empty and took the disk out of the `.uae` file, while the Amiga still had it. Now the new disk takes the old one's memory. If a change fails all the same (an HD disk for a DD one), the old disk stays in, in the menu and in the `.uae` file too, and the message is "Not enough memory - eject a disk". New PC test `test_swap_memory.c`. Tested on a Pi 500 with four disks in and WLAN on; **not tested on the other models.**
+- **Floppy images have memory of their own** (all models): 12 MB of the Pi's RAM outside the kernel's 16 MB. With four floppies in at power-on, v1.94 on a Pi 500 had 2,744 KB left for everything else: WLAN found no room for its firmware, and after an Amiga reset there was no hard disk ("[BM-HD] no memory for the page", 297 KB free). In return the Amiga has 12 MB less of the Pi's memory. New PC test `test_disk_memory.c`. Tested on a Pi 500 with four floppies in at power-on: WLAN connects, and the hard disk is there after an Amiga reset. **Not tested on the other models.**
 
 ## v1.95
 

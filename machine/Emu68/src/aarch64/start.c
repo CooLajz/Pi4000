@@ -1673,6 +1673,10 @@ void boot(void *dtree)
             extern uintptr_t bm_z2ram_take(uintptr_t base, uintptr_t size);
             if (bm_boot_z2_mb && block_count > 0)
                 sys_memory[0].mb_Size = bm_z2ram_take(sys_memory[0].mb_Base, sys_memory[0].mb_Size);
+            /* and the floppy images' (bm_diskmem.h) */
+            extern uintptr_t bm_diskmem_take(uintptr_t base, uintptr_t size);
+            if (block_count > 0)
+                sys_memory[0].mb_Size = bm_diskmem_take(sys_memory[0].mb_Base, sys_memory[0].mb_Size);
         }
 #endif
 
