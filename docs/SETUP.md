@@ -341,8 +341,7 @@ Your files, the settings and `config.txt` stay as they are. Should the power go
 away anyway: the Pi starts, and if the files were just changing places, that
 start finishes it.
 
-**Back to the version before:** F11 → System → Version before; it needs no
-WLAN. If a version does not start at all: card into the PC, open the drive
+**If a version does not start at all:** card into the PC, open the drive
 **PI4000-BOOT**, copy everything from its folder `previous` (except `files.txt`)
 over the files next to it.
 

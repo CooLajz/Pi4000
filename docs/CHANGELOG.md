@@ -2,6 +2,11 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.95
+
+- F11 → System: the row **Version before** is gone again. The files of the version before still lie in the folder `previous` on the drive PI4000-BOOT, in case a version does not start ([SETUP](SETUP.md#updating)).
+- The update from the menu is confirmed on a real Pi 400 (v1.93 to v1.94 over WLAN: download, installation and restart).
+
 ## v1.94
 
 - **New: update from the menu** (F11 → System → Pi4000 update, all models, needs WLAN). It asks GitHub for a newer version, shows what is new or fixed in every version since this one, and installs it when you choose "Install". A bar shows how far it is; meanwhile everything else is locked. At the end it asks "Restart?" and the only answer is "Yes".

@@ -2204,7 +2204,7 @@ enum { OI_SCAN, OI_SHAPE, OI_MASK, OI_LOOK, OI_SIZE, OI_SCALE, OI_BRIGHT, OI_GAM
        OI_PAD_INFO, OI_PAD_PORT, OI_PAD_FIRE, OI_PAD_FIRE2, OI_PAD_UP, OI_PAD_AUTO, OI_PAD_RATE, OI_KB_AUTO, OI_PAD_HELD, OI_PI_TEMP, OI_STEREO, OI_MOUSE_SPEED, OI_AFILTER, OI_HDFNEW, OI_PI_MHZ, OI_AUDCH, OI_EMURAM, OI_CPUSPEED, OI_CD0, OI_RCTRL,
        OI_BT_STATE, OI_BT_SCAN, OI_BT_DEV0, OI_BT_DEV1, OI_BT_DEV2, OI_BT_DEV3, OI_BT_PAIRED,
        OI_WLAN_ON, OI_WLAN_NET, OI_WLAN_STATE, OI_WLAN_ADDR, OI_WLAN_SMB, OI_WLAN_SMBPW, OI_WLAN_AMIGA, OI_CD0AUTO, OI_PAD_MENU, OI_CHIPSPEED, OI_USB, OI_USBAUTO, OI_FLSOUND, OI_CDMUSIC, OI_FOLLOW, OI_PAD_DEF, OI_PP_SET, OI_PP_SAVE, OI_PP_DEL, OI_QUICK,
-       OI_PAD_CD32, OI_PSEUDO, OI_PSDELAY, OI_Z2RAM, OI_UPDATE, OI_UPDBACK, OI_LOG,
+       OI_PAD_CD32, OI_PSEUDO, OI_PSDELAY, OI_Z2RAM, OI_UPDATE, OI_LOG,
        OI_PS_DEV, OI_PS_ALL, OI_PS_UP, OI_PS_DOWN, OI_PS_LEFT, OI_PS_RIGHT, OI_PS_S, OI_PS_E, OI_PS_W, OI_PS_N,
        OI_PS_L1, OI_PS_R1, OI_PS_L2, OI_PS_R2, OI_PS_L3, OI_PS_R3, OI_PS_SELECT, OI_PS_START, OI_PS_HOME, OI_PS_RESET,
        OI_ACT_SAVE, OI_ACT_DEFAULT, OI_ACT_RESTART, OI_ACT_OFF, OI_HELP,
@@ -2221,7 +2221,7 @@ static const char *const osd_label[OI_N] = {
     "Controller", "Amiga port", "Fire", "Fire 2", "Jump", "Autofire", "Autofire rate", "Keyboard autofire", "Buttons held", "Temperature", "Stereo", "Mouse speed", "Audio filter", "New hard disk", "Clock (measured)", "Sound channels", "Emu68 RAM", "CPU speed", "CD0", "Right Ctrl",
     "Bluetooth", "Search controllers", "Found 1", "Found 2", "Found 3", "Found 4", "Paired",
     "WLAN", "Network", "Status", "File page", "Share", "Share password", "Amiga in network", "CD0 automatic", "Menu button", "Chip RAM speed", "USB stick", "USB automatic", "Floppy sounds", "CD music", "Smooth scrolling", "Set to default", "My setup", "Save setup as", "Delete my setup", "Quick start",
-    "CD32 pad", "Pseudo stereo", "Stereo delay", "Fast RAM", "Pi4000 update", "Version before", "Log",
+    "CD32 pad", "Pseudo stereo", "Stereo delay", "Fast RAM", "Pi4000 update", "Log",
     "Device", "Assign all", "Up", "Down", "Left", "Right", "Cross / A", "Circle / B", "Square / X", "Triangle / Y",
     "L1", "R1", "L2", "R2", "L3 (stick)", "R3 (stick)", "Select", "Start", "Home / PS", "Remove setup",
     "Save", "Defaults", "Restart", "Power off", "Help",
@@ -2239,7 +2239,7 @@ static const char *const osd_label_de[OI_N] = {
     "Controller", "Amiga-Port", "Feuer", "Feuer 2", "Springen", "Dauerfeuer", "Dauerfeuer-Rate", "Tastatur-Dauerfeuer", "Gedrueckt", "Temperatur", "Stereo", "Maus-Tempo", "Audiofilter", "Neue Festplatte", "Takt (gemessen)", "Tonkanaele", "Emu68-RAM", "CPU-Tempo", "CD0", "Rechte Strg",
     "Bluetooth", "Controller suchen", "Gefunden 1", "Gefunden 2", "Gefunden 3", "Gefunden 4", "Gekoppelt",
     "WLAN", "Netzwerk", "Status", "Dateiseite", "Freigabe", "Freigabe-Passwort", "Amiga im Netz", "CD0 automatisch", "Menue-Taste", "Chip-RAM-Tempo", "USB-Stick", "USB automatisch", "Floppy-Geraeusche", "CD-Musik", "Ruhiges Scrollen", "Standard setzen", "Mein Setup", "Setup speichern", "Mein Setup weg", "Schnellstart",
-    "CD32-Pad", "Pseudo-Stereo", "Stereo-Verzoeg.", "Fast-RAM", "Pi4000-Update", "Vorige Version", "Log",
+    "CD32-Pad", "Pseudo-Stereo", "Stereo-Verzoeg.", "Fast-RAM", "Pi4000-Update", "Log",
     "Geraet", "Alle zuweisen", "Hoch", "Runter", "Links", "Rechts", "Kreuz / A", "Kreis / B", "Quadrat / X", "Dreieck / Y",
     "L1", "R1", "L2", "R2", "L3 (Stick)", "R3 (Stick)", "Select", "Start", "Home / PS", "Setup loeschen",
     "Speichern", "Standard", "Neustart", "Ausschalten", "Hilfe",
@@ -2255,7 +2255,7 @@ static const uint8_t osd_list_system[] = { OI_KICK, OI_CPU, OI_CPUSPEED, OI_CHIP
 #ifndef AGA_PI5
                                            OI_QUICK,
 #endif
-                                           OI_AMIGA_RESET, OI_LOG, OI_UPDATE, OI_UPDBACK };
+                                           OI_AMIGA_RESET, OI_LOG, OI_UPDATE };
 /* like BMCA's "Controller": what each pad button does, autofire, keys */
 /* v1.76: the same rows for every controller. The other buttons (green, yellow,
    shoulders, Start, Select, Home) go by their names (pm_rows): which one is
@@ -3075,14 +3075,6 @@ static void osd_value_text(int item, char *buf)
         s = item == OI_PP_SAVE ? "Enter" : bm_pp_current() < 0 ? "-" : osd_confirm == OI_PP_DEL ? (osd_en() ? "Enter = yes" : "Enter = ja") : "Enter";
         break;
     }
-    case OI_UPDBACK: {   /* v1.94: "v1.93: put back", without WLAN too */
-        char *p = buf;
-        if (!bm_upd_previous()[0]) { s = osd_en() ? "None on the card" : "Keine auf der Karte"; break; }
-        *p++ = 'v';
-        for (const char *t = bm_upd_previous(); *t; ) *p++ = *t++;
-        for (const char *t = osd_en() ? ": put back" : ": zurueckholen"; *t; ) *p++ = *t++;
-        *p = 0; return;
-    }
     case OI_UPDATE: {    /* v1.94 (bm_update.c) */
         int st = bm_upd_state();
         if (st == BM_UPD_NEW || st == BM_UPD_FULL) {
@@ -3808,17 +3800,11 @@ static void osd_disp_apply_once(void)
 /* ---- v1.94: F11 > System > Pi4000 update (bm_update.c does it) -------------- */
 static int upd_sel;                 /* the chosen button: 0 left, 1 right */
 static int upd_top;                 /* first shown row of the list */
-static int upd_sure;                /* the version before: asked "really?" */
 static void upd_open(void)
 {
     int st = bm_upd_state();
-    osd_direct = 9; upd_top = 0; upd_sure = 0; upd_sel = 0;
+    osd_direct = 9; upd_top = 0; upd_sel = 0;
     if (st != BM_UPD_NEW && st != BM_UPD_FULL) bm_upd_ask_check();
-}
-static void upd_open_back(void)
-{
-    if (!bm_upd_previous()[0]) return;
-    osd_direct = 9; upd_sel = 0; upd_sure = 1;
 }
 /* the buttons of the window as it is now; "" = none */
 static void upd_buttons(const char **a, const char **b)
@@ -3827,7 +3813,6 @@ static void upd_buttons(const char **a, const char **b)
     *a = *b = "";
     if (st == BM_UPD_DONE) { *a = en ? "Yes" : "Ja"; return; }
     if (bm_upd_busy()) return;
-    if (upd_sure) { *a = en ? "No" : "Nein"; *b = en ? "Yes" : "Ja"; return; }
     *a = en ? "Back" : "Zurueck";
     if (st == BM_UPD_NEW) *b = en ? "Install" : "Installieren";
     else if (st == BM_UPD_FAILED) *b = en ? "Try again" : "Nochmal";
@@ -3835,7 +3820,6 @@ static void upd_buttons(const char **a, const char **b)
 static void upd_back(void)
 {
     if (bm_upd_busy()) return;
-    upd_sure = 0;
     osd_direct = 0;
 }
 static void upd_enter(void)
@@ -3846,7 +3830,6 @@ static void upd_enter(void)
     if (st == BM_UPD_DONE) { bm_upd_ask_restart(); return; }
     if (bm_upd_busy() || !a[0]) return;
     if (!upd_sel || !b[0]) { upd_back(); return; }
-    if (upd_sure) { upd_sure = 0; bm_upd_ask_back(); return; }
     upd_sel = 0;
     if (st == BM_UPD_NEW) bm_upd_ask_start();
     else if (st == BM_UPD_FAILED) bm_upd_ask_check();
@@ -3898,15 +3881,7 @@ static void upd_draw(const struct osd_fb *f)
     *p++ = 'v'; for (const char *t = bm_upd_version(); *t; ) *p++ = *t++;
     const char *m = "", *m2 = "";
 
-    if (upd_sure && !bm_upd_busy()) {
-        p = v; for (const char *t = en ? "Put v" : "Wirklich zurueck zu v"; *t; ) *p++ = *t++;
-        for (const char *t = bm_upd_previous(); *t; ) *p++ = *t++;
-        for (const char *t = en ? " back - really?" : "?"; *t; ) *p++ = *t++;
-        *p = 0;
-        osd_text(f, tx, ly, v, white);
-        osd_text(f, tx, ly + 2 * rh, en ? "Your files and settings stay as they are." : "Dateien und Einstellungen bleiben, wie sie sind.", dim);
-        osd_text(f, tx, ly + 3 * rh, en ? "Save your work on the Amiga first." : "Vorher die Arbeit am Amiga speichern.", dim);
-    } else if (st == BM_UPD_NEW || st == BM_UPD_FULL) {
+    if (st == BM_UPD_NEW || st == BM_UPD_FULL) {
         for (const char *t = en ? " is there. What is new since v" BM_VERSION ":" : " ist da. Neu seit v" BM_VERSION ":"; *t; ) *p++ = *t++;
         *p = 0;
         osd_text(f, tx, ly, v, white);
@@ -3945,7 +3920,6 @@ static void upd_draw(const struct osd_fb *f)
         if (upd_top + rows < all) osd_text(f, x + w - 2 * cw, ly + (rows - 1) * rh, "v", orange);
     } else if (bm_upd_busy()) {
         *p = 0;
-        const int going_back = bm_upd_going_back();
         ly += rh;
         if (st == BM_UPD_DONE) {
             for (const char *t = en ? " is installed." : " ist installiert."; *t; ) *p++ = *t++;
@@ -3956,7 +3930,7 @@ static void upd_draw(const struct osd_fb *f)
         } else {
             m = st == BM_UPD_QUIET ? (en ? "The Amiga finishes writing ..." : "Der Amiga schreibt noch zu Ende ...")
               : st == BM_UPD_LOAD ? (en ? "1/2  Downloading" : "1/2  Herunterladen")
-              : going_back ? (en ? "Putting it back" : "Wird zurueckgeholt") : (en ? "2/2  Installing" : "2/2  Installieren");
+              : (en ? "2/2  Installing" : "2/2  Installieren");
             osd_text(f, tx, ly, v, white);
             osd_text(f, tx, ly + 2 * rh, m, white);
             const int pc = st == BM_UPD_QUIET ? 0 : bm_upd_percent(), bw = w - 4 * cw, by = ly + 3 * rh + 4;
@@ -4115,7 +4089,6 @@ static void osd_enter(void)
     if (it == OI_PAD_INFO || it == OI_PAD_HELD || it == OI_PI_TEMP || it == OI_PI_MHZ || it == OI_FASTRAM || it == OI_EMURAM) return;
     if (it == OI_HDFNEW) { bm_osd_hdfnew_start(); return; }
     if (it == OI_UPDATE) { upd_open(); return; }
-    if (it == OI_UPDBACK) { upd_open_back(); return; }
     if (it == OI_WLAN_NET) { wlan_open_list(); return; }
     if (it == OI_WLAN_STATE || it == OI_WLAN_ADDR || it == OI_WLAN_SMB || it == OI_WLAN_SMBPW) return;
     if (it == OI_DISPLAY_DETAIL) aga_video_set_look(osd_value(OI_DISPLAY_DETAIL) ? 2 : 0);
@@ -5248,7 +5221,7 @@ static void osd_draw(const struct osd_fb *f)
             if (v[0]) {
                 /* v1.10: values the menu only shows (temperature, clock, CPU,
                    Fast RAM, ...) greyed and without the < > */
-                int ro = it == OI_PAD_DEF || it == OI_PP_SAVE || it == OI_PP_DEL || (it == OI_PP_SET && !bm_pp_count()) || it == OI_CPU || it == OI_FASTRAM || it == OI_EMURAM || it == OI_UPDATE || it == OI_UPDBACK || it == OI_HDINFO || it == OI_KBINFO ||
+                int ro = it == OI_PAD_DEF || it == OI_PP_SAVE || it == OI_PP_DEL || (it == OI_PP_SET && !bm_pp_count()) || it == OI_CPU || it == OI_FASTRAM || it == OI_EMURAM || it == OI_UPDATE || it == OI_HDINFO || it == OI_KBINFO ||
                          it == OI_KBTIME || it == OI_PAD_INFO || it == OI_PAD_HELD || it == OI_PI_TEMP || it == OI_PS_DEV || it == OI_PS_ALL || it == OI_PS_RESET ||
                          it == OI_PI_MHZ || it == OI_BT_STATE || it == OI_WLAN_NET || it == OI_WLAN_STATE || it == OI_WLAN_ADDR ||
                          it == OI_WLAN_SMB || it == OI_WLAN_SMBPW || osd_pad_grey(it) ||

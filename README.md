@@ -121,8 +121,8 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   password `amiga`. The A4000's battery clock is set from the internet time.
   Works on the [Pi 500](#raspberry-pi-500) too
 - **Update from the menu** (v1.94; F11 → System → Pi4000 update, needs WLAN): looks for a newer
-  version on GitHub, shows what is new or fixed, and installs it when you say so. Your files and settings stay, and the version
-  before can be put back ([how it works](docs/SETUP.md#updating)). Nothing is looked for or sent on its own
+  version on GitHub, shows what is new or fixed, and installs it when you say so. Your files and settings stay
+  ([how it works](docs/SETUP.md#updating)). Nothing is looked for or sent on its own
 - **Network for the Amiga** (v1.43): a network card **`uaenet.device`** (SANA-II,
   same name as in WinUAE) that goes out through the Pi's WLAN – Pi4000 is the
   router (DHCP, Amiga 10.0.2.15, like WinUAE's slirp). Web, FTP, mail, IRC,
