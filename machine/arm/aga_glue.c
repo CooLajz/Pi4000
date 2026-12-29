@@ -4425,6 +4425,7 @@ void aga_machine_reset(void)
 #ifdef FRF_SNAP_DEV_CAPTURE
     frf_snap_reset_session();
 #endif
+    aga_hdmi_ahi(0);                          /* the AHI driver's ring is gone with the system that made it */
     if (!aga_enabled || !aga) return;
     lock();
     uint16_t ctrl = aga_peek_reg(aga, 0x1F2), win[4];

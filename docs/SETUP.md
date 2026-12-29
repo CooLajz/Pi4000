@@ -228,6 +228,8 @@ The ones most people need:
 - **RAM:** F11 → Memory. Chip RAM up to 2 MB. **Fast RAM: Max** is everything there
   is (Zorro III and the Pi's own memory) and right for nearly everything. **8 MB** is
   a Zorro II card alone, for old programs that only know 24-bit addresses.
+- **AHI sound on HDMI:** programs that play through AHI can go to HDMI in 16 or 24
+  bits instead of through Paula. Needs AHI 6. The driver and how to install it: `amiga/hdd/tools/ahi`.
 
 ### Bluetooth controllers
 
