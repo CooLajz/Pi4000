@@ -950,6 +950,15 @@ volatile uint64_t bm_hd_last_req;     /* when the Amiga last used a drive (switc
 static int cpu_saved = -1, cpu_set = -1;
 static void cpu_service(volatile struct bmhd_shared *s)
 {
+    {   /* v1.99: where the graphics card's 68k code is (frf_cpu_speed.h) */
+        extern uint32_t frf_card_lo, frf_card_size;
+        uint32_t lo = s->card_lo, hi = s->card_hi, n = lo && hi > lo && hi - lo < 0x10000u ? hi - lo : 0;
+        if (lo != frf_card_lo || n != frf_card_size) {
+            __atomic_store_n(&frf_card_size, 0, __ATOMIC_RELEASE);
+            __atomic_store_n(&frf_card_lo, lo, __ATOMIC_RELEASE);
+            __atomic_store_n(&frf_card_size, n, __ATOMIC_RELEASE);
+        }
+    }
     extern int bm_cpu_speed_get(int *pending), bm_cpu_speed_set(int i);
     extern void frf_speed_kick(void);
     static uint32_t issued;
