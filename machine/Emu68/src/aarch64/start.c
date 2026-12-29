@@ -587,6 +587,7 @@ void secondary_boot(void)
             { extern void aga_osd_early_service(void); aga_osd_early_service(); }   /* the menu without Amiga pictures */
             { extern void bm_hd_stage_service(void); bm_hd_stage_service(); }       /* start stages -> log.txt */
             { extern void bm_bt_service(void); bm_bt_service(); }   /* Bluetooth controllers (bm_bt.c) */
+            { extern void bm_upd_service(void); bm_upd_service(); }   /* v1.94: F11 > System > Pi4000 update (bm_update.c) */
             { extern void bm_net_service(void); bm_net_service(); }   /* v1.28: WLAN and the file page (bm_wlan.c, bm_net.c) */
 #ifdef BM_GPIO_JOY
             { extern void bm_gpio_joy_service(void); bm_gpio_joy_service(); }   /* v1.57: GPIO joysticks, before the LEDs (bm_gpio_joy.c) */

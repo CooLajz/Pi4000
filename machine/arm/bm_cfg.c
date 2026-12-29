@@ -2280,6 +2280,27 @@ void bm_osd_shutdown(void)
     kprintf("[BM-CFG] switching off: waiting for the drives\n");
 }
 int bm_osd_off_state(void) { return off_state; }
+/* v1.94: before an update (bm_update.c). first: the menu stays, the Amiga runs
+   on a moment and writes what it still has. Later: 1 once its drives were quiet
+   for 3 s (15 s at most); then it stands still until the restart. */
+int bm_upd_drives_quiet(int first)
+{
+    extern volatile uint64_t bm_hd_last_req;
+    extern void frf_osd_set_cpu_pause(int on);
+    extern int bm_rtc_save(void);
+    static uint64_t since;
+    uint64_t t, f;
+    __asm__ volatile("mrs %0, cntvct_el0" : "=r"(t));
+    __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(f));
+    if (first) { since = t; frf_osd_set_cpu_pause(0); return 0; }
+    uint64_t last = bm_hd_last_req > since ? bm_hd_last_req : since;
+    if (t - last < 3 * f && t - since < 15 * f) return 0;
+    frf_osd_set_cpu_pause(1);
+    bm_adf_flush_all();
+    if (sd_ok) bm_rtc_save();
+    return 1;
+}
+void bm_upd_let_go(void) { extern void frf_osd_set_cpu_pause(int on); frf_osd_set_cpu_pause(1); }   /* as in the menu, which is still open */
 void bm_off_service(void)
 {
     extern volatile uint64_t bm_hd_last_req;

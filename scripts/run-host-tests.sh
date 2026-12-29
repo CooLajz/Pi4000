@@ -88,6 +88,7 @@ bash tools/tests/run_led_test.sh > "$T/out" 2>&1; result "led_test" $? "$T/out" 
 sh tools/tests/keeppage/run.sh > "$T/out" 2>&1; result "keeppage" $? "$T/out"   # v1.56: NTSC on 50 Hz HDMI (#27)
 sh tools/tests/usb/run.sh > "$T/out" 2>&1; result "usb" $? "$T/out"   # v1.57: USB sticks, USB0: (#34)
 sh tools/tests/xhci/run.sh > "$T/out" 2>&1; result "xhci pads" $? "$T/out"   # v1.72: the USB driver with made-up controllers
+EVERY=400 bash tools/tests/update/run.sh > "$T/out" 2>&1; result "update" $? "$T/out"   # v1.94: the update from the menu, with power cuts
 if python3 -c 'import bumble' 2> /dev/null; then      # v1.85: Bluetooth LE against Google's Bluetooth (pip install bumble), two minutes
     sh tools/tests/btle/run.sh > "$T/out" 2>&1; result "btle" $? "$T/out"
 fi

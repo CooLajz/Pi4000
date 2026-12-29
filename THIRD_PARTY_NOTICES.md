@@ -127,6 +127,21 @@ headers say (`SPDX-License-Identifier`). The device tree
 files `bcm2712-rpi-500.dtb` and `bcm2712d0-rpi-5-b.dtb` and the overlay `bcm2712d0.dtbo` in the image come from
 Raspberry Pi's firmware repository, like the other `.dtb` files there.
 
+## Mbed TLS (`machine/arm/ext/mbedtls`)
+
+Mbed TLS 3.6.8 by the Mbed TLS contributors, https://github.com/Mbed-TLS/mbedtls: the encrypted connection for the
+update from the menu. Only the parts a TLS 1.2 client needs, unchanged, plus `pi4000_mbedtls_config.h` (MIT).
+Licence: Apache-2.0 OR GPL-2.0-or-later; Pi4000 uses it under GPL-2.0-or-later. Text: `machine/arm/ext/mbedtls/LICENSE`.
+
+## miniz (`machine/arm/ext/miniz`)
+
+miniz 3.0.2 by Rich Geldreich and others, https://github.com/richgel999/miniz: unpacks the update. MIT licence.
+
+## Certificate authorities (`machine/arm/roots.bin`)
+
+The list of certificate authorities trusted by Mozilla, taken from the Python package `certifi` 2026.10.18 with
+`tools/make-roots.py`. MPL-2.0.
+
 ## stb_image (`machine/arm/ext/stb_image.h`)
 
 PNG/JPEG decoder by Sean Barrett, version 2.34, for your own start picture

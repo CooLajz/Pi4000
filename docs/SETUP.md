@@ -325,15 +325,38 @@ On the PC, eject the card before you pull it out.
 
 ## Updating
 
-Writing a new image **erases the whole card**, your files included. To keep
-them, only replace the kernel:
+### From the menu (v1.94 and later)
 
-1. Switch off, put the card into the PC, open the drive **PI4000-BOOT**.
-2. Copy the new kernel over the old one: `kernel-pi4.img` for the Pi 4 and 400,
-   `kernel-pi3.img` for the others. From your own build:
-   [BUILDING.md](BUILDING.md#after-a-change).
+1. Connect the Pi to your [WLAN](#6-picture-sound-controllers-network).
+2. **F11 → System → Pi4000 update.** If there is a newer version, the window
+   shows what is new or fixed since yours (Up/Down scrolls). Red letters mean:
+   read this first – the settings have to be made again, or this version needs
+   the full image.
+3. Save your work on the Amiga, then choose **Install**. A bar shows the
+   download and the installation. **Do not switch off**; everything else is
+   locked until it is done.
+4. "Restart?" – **Yes**.
 
-If you do write a new image, save the folder `amiga` from the drive PI4000
+Your files, the settings and `config.txt` stay as they are. Should the power go
+away anyway: the Pi starts, and if the files were just changing places, that
+start finishes it.
+
+**Back to the version before:** F11 → System → Version before; it needs no
+WLAN. If a version does not start at all: card into the PC, open the drive
+**PI4000-BOOT**, copy everything from its folder `previous` (except `files.txt`)
+over the files next to it.
+
+### By hand
+
+Unpack `Pi4000vX.XX-update.zip` from the
+[release](https://github.com/simplemusic-repo/Pi4000/releases), switch the Pi off, put the card into the PC and copy what is in its
+folder `PI4000-BOOT` onto the drive of that name, and the folder `amiga` in
+`PI4000` onto the drive **PI4000**. Let it replace the files there. Your own
+build: [BUILDING.md](BUILDING.md#after-a-change).
+
+### A new image
+
+Writing a new image **erases the whole card**, your files included. Save the folder `amiga` from the drive PI4000
 first and copy your files back after the first start.
 
 ## If something does not work

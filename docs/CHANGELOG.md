@@ -2,6 +2,17 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.94
+
+- **New: update from the menu** (F11 → System → Pi4000 update, all models, needs WLAN). It asks GitHub for a newer version, shows what is new or fixed in every version since this one, and installs it when you choose "Install". A bar shows how far it is; meanwhile everything else is locked. At the end it asks "Restart?" and the only answer is "Yes".
+- **The Pi stays able to start, whatever happens.** The package is checked against the SHA-256 that GitHub names, the new files are written next to the old ones and read back, and only then they change places, each with a single write to the card. If the power goes in the middle, the next start finishes the change. Tested on the PC with a power cut before every single write of the change.
+- **The version before can be put back**, with the row below (F11 → System → Version before), without WLAN too, or on a PC: its files are in the folder `previous` on the drive PI4000-BOOT.
+- **A warning in red** if a version makes the settings useless, or if it needs the full image.
+- Only GitHub is contacted, over an encrypted connection with checked certificates, and only when the window is opened. Nothing about the Pi or its user is sent.
+- **The update package is a ZIP now** instead of 7z (`Pi4000vX.XX-update.zip`): the same file for the menu and by hand, and every PC opens it without an extra program. It holds everything that changed since v1.93, so versions may be skipped.
+- FAT32 cards: a file deleted at the moment the power went could come back under its short name (`KERNEL~1.IMG`). The short entry goes first now.
+- New tests: `tools/tests/update` (the update with power cuts, the connection on the PC and in the kernel's big-endian, all of it in QEMU). **Not tested on a real Pi yet: the update over WLAN.**
+
 ## v1.93
 
 - **Raspberry Pi 500: Bluetooth controllers** (F11 → Bluetooth), as on the other models, but **one at a time**: a second one is refused while one is connected, and the menu says "only one controller". Two for two players are on the [roadmap](../ROADMAP.md). It is on from the start, because `bluetooth=on` is what the settings file for all models says; `bluetooth=off` in `amiga/dat/bm-amiga.ini` switches it off. Tested on a Pi 500 with one PS4-type controller: pairing, buttons, coming back by itself, also after a restart and an Amiga reset, and sessions of 65, 44 and 27 minutes with WLAN on. New PC test `test_bt_pi500.c`. **Not tested: a real second controller, other makes, controllers with Bluetooth LE on a Pi 500.** Nothing changes for the other models. Details in [docs/PI500.md](PI500.md#stage-5-bluetooth). Contributed by **hrwath** (#64).
