@@ -337,6 +337,15 @@ static void second_line(void)
                 p = lstr(p, " ms, davon Datenport "); p = num(p, d[6] / 1000u, 1);
                 p = lstr(p, " ms, Einzelbefehle "); p = num(p, d[0], 1);
                 p = lstr(p, " in "); p = num(p, d[1] / 1000u, 1); p = lstr(p, " ms");
+                {   /* v1.95: frames fetched while the SD card worked */
+                    extern uint32_t bm_wlan_aside __attribute__((weak));
+                    static uint32_t as_was;
+                    if (&bm_wlan_aside) {
+                        uint32_t v = bm_wlan_aside;
+                        p = lstr(p, ", waehrend der SD-Karte geholt "); p = num(p, v - as_was, 1);
+                        as_was = v;
+                    }
+                }
             }
         }
     }

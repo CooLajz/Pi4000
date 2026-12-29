@@ -419,7 +419,16 @@ static int sdc_raw(uint32_t lba, uint32_t n, uint8_t *buf, int is_read)
 {
     uint64_t t0;
     __asm__ volatile("mrs %0, cntvct_el0" : "=r"(t0));
+#ifndef AGA_PI3
+    s_away = 0;
+#endif
     int rc = sda_xfer(lba, n, buf, is_read);
+#ifndef AGA_PI3
+    {   uint64_t fq;                    /* what WLAN took meanwhile is not the card's */
+        __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(fq));
+        t0 += s_away * fq / 1000000u;
+    }
+#endif
     sd_count(!is_read, n, t0);
     return rc;
 }
