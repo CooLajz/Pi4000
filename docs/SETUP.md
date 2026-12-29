@@ -375,6 +375,7 @@ first and copy your files back after the first start.
 |---|---|
 | AROS starts, though my ROM is on the card | Choose it: F11 → System → Kickstart, then Save |
 | My ROM is not in the menu | Wrong size, an encrypted ROM, or not directly in `amiga/rom`: see [Which file](#which-file) |
+| AROS says "Waiting for boot device" | Not a fault: AROS is running and has no disk and no DH0 yet, a new card holds none. Copy floppies (`.adf`) into `amiga/adf` or a hard disk (`.hdf`) into `amiga/hdf`, then insert one with F12 or choose DH0 in F11 |
 | "Insert disk" picture | Correct when there is no disk and no DH0. Insert one with F12 or choose DH0 |
 | My hard disk does not start | It must be DH0 and saved. `.hdf` files go into `amiga/hdf`, folders into `amiga/hdd`. Try the matching Kickstart |
 | DH0 is shown but cannot be read | It is empty: format it, see [above](#install-workbench-31-on-an-empty-disk) |
