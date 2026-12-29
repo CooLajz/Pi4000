@@ -3752,7 +3752,7 @@ static void flp_enter(void)
         toast(df[flp_drive], bm_flp_drive_name(flp_drive));
         return;
     }
-    flp_msg = rc == -2 ? -2 : rc == -20 ? -20 : -1;
+    flp_msg = rc == -2 ? -2 : rc == -20 ? -20 : rc == -5 ? -5 : -1;
 }
 static void flp_back(void)
 {
@@ -4761,6 +4761,7 @@ static void flp_draw(const struct osd_fb *f)
         flp_msg == -2 ? (en ? "Disk was written - it stays in" : "Diskette beschrieben - bleibt drin") :
         flp_msg == -20? (en ? "SD card busy - press F12 again" : "SD-Karte belegt - F12 nochmal") :
         flp_msg == -1 ? (en ? "Could not read the image" : "Image konnte nicht gelesen werden") :
+        flp_msg == -5 ? (en ? "Not enough memory - eject a disk" : "Speicher reicht nicht - Disk auswerfen") :
         flp_msg == -3 ? (en ? "Could not save" : "Konnte nicht speichern") :
         NULL;
     int yb = y + h - ch - ch / 2;

@@ -2,6 +2,10 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## Not released yet
+
+- **Changing a floppy works again when the kernel's memory is nearly full** (all models; seen on a Pi 500 with four disks in and WLAN on). The new disk needed its memory while the old one was still in; F12 said "Could not read the image", showed the drive as empty and took the disk out of the `.uae` file, while the Amiga still had it. Now the new disk takes the old one's memory. If a change fails all the same (an HD disk for a DD one), the old disk stays in, in the menu and in the `.uae` file too, and the message is "Not enough memory - eject a disk". New PC test `test_swap_memory.c`. Tested on a Pi 500 with four disks in and WLAN on; **not tested on the other models.**
+
 ## v1.95
 
 - F11 → System: the row **Version before** is gone again. The files of the version before still lie in the folder `previous` on the drive PI4000-BOOT, in case a version does not start ([SETUP](SETUP.md#updating)).

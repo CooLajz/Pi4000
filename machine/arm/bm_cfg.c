@@ -1514,6 +1514,7 @@ int  bm_flp_up(void)
     return bm_flp_list();
 }
 
+/* 1 in, -2 the disk in the drive is not saved or no ADF, -5 no memory, others: not read */
 static int load_adf(const char *path, int drive, int shared)
 {
     extern int aga_disk_insert_image(int, const uint8_t *, uint32_t);
@@ -1527,7 +1528,7 @@ static int load_adf(const char *path, int drive, int shared)
     rc = shared ? aga_disk_insert_image(drive, flp_buf, f.size)
                 : (aga_boot_insert_adf(drive, flp_buf, f.size, 0) == 0 ? 1 : 0);   /* writable */
     if (rc == 1) scopy(drv_path[drive], path, sizeof drv_path[0]);
-    return rc == 1 ? 1 : rc == -2 ? -2 : -4;
+    return rc == 1 ? 1 : rc == -2 ? -2 : rc == -3 ? -5 : -4;
 }
 
 /* ---- saving what the Amiga wrote to a floppy back into its ADF file ----
