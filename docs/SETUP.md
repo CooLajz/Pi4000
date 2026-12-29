@@ -216,7 +216,7 @@ The ones most people need:
   USB sound card (Pi 4 and 400).
 - **Controllers:** F11 → Bluetooth → Search controllers. The Pi 500 and Pi 5
   take [one at a time](../KNOWN_ISSUES.md). USB controllers work on
-  the Pi 3 and [Pi 4 / Pi 400](#usb-controllers-on-pi-4-and-pi-400).
+  the Pi 3 and [Pi 4, 400, 500 and 5](#usb-controllers-on-pi-4-and-pi-400).
   To play with the keyboard, choose F11 → Controller → Keyboard joystick.
   **Arrows+Ctrl+Alt** also has button 2 (Alt), for games that jump with it.
 - **WLAN:** F11 → WLAN:
@@ -248,7 +248,12 @@ on a Pi 500 with a PlayStation 4 type controller, not with Bluetooth LE, and not
 | Xbox Series X and S, Xbox One with newer firmware, others with Bluetooth LE | New in v1.85, not confirmed yet |
 | Xbox One before 2016 (the plastic around the Xbox button is a separate piece) | No Bluetooth in it: use a cable |
 
-### USB controllers on Pi 4 and Pi 400
+<a id="usb-controllers-on-pi-4-and-pi-400"></a>
+
+### USB controllers on Pi 4, 400, 500 and 5
+
+On the **Pi 500** and **Pi 5** since v1.96, with the same controllers as on the
+Pi 4 and in any of the USB sockets. Not confirmed on a real one yet.
 
 Plug in the controller or receiver before starting Pi4000 or while it is
 running. The first controller uses Amiga port 2 by default. To change the
@@ -277,8 +282,7 @@ way, so set them up in **F11 → CD32 pad**. A wireless receiver reserves one of
 the two USB controller places even when the controller is off. If a GPIO
 joystick is enabled on the same Amiga port, it takes priority. On a **Pi 3**
 simple HID controllers, Xbox 360 and Xbox One with a cable work; those Xbox
-controllers give only directions and fire there. The **Pi 500** and **Pi 5** have no support
-for USB controllers yet.
+controllers give only directions and fire there.
 
 **CD32 pad** (v1.68, all models, USB and Bluetooth): only for a pad of the
 CD32, or a controller that is to be exactly that. With **F11 → CD32 pad →

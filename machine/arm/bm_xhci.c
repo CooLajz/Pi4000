@@ -327,6 +327,11 @@ static void evt_done(void)
 /* one endpoint we listen to */
 #ifdef BM_USB_PAD
 #include "bm_usb_pad.h"
+/* v1.96: the Pi 500 and Pi 5 have two USB controllers, each counts its slots
+   from 1. The two places for controllers are for both together: there a slot
+   carries the number of its USB controller. The Pi 4 has number 0 only. */
+static unsigned now_ctl;
+#define PAD_SLOT(slot) ((int)((unsigned)(slot) | now_ctl << 8))
 /* DMA is a bump allocator. Reuse a pad's buffers after Disable Slot. */
 static struct {
     uint8_t *buf, *query;
@@ -382,6 +387,16 @@ static void receiver_send(struct hidep *e, int query)
     ring_db(e->slot, e->out_dci);
 }
 #endif
+
+/* from the loop: the port was changed in the menu; v1.72: packets with a time to them */
+static void pads_service(void)
+{
+#ifdef BM_USB_PAD
+    if (frf_tinyusb_gamepad_count()) pad_route();
+    for (int i = 0; i < neps; i++)
+        if (eps[i].pad && eps[i].out_dci && eps[i].pad->talk.talk) receiver_send(&eps[i], 0);
+#endif
+}
 
 static void ua_event(uint32_t slot, uint32_t dci, uint32_t code, uint64_t trb);
 
@@ -554,7 +569,7 @@ static int control_try(struct dev *d, uint8_t rt_, uint8_t req, uint16_t val, ui
 /* v1.72: a controller that is plugged in and cannot be used, for the menu */
 volatile uint32_t bm_pad_refused;
 static int refused_slot;
-static void pad_refuse(int slot, unsigned vid, unsigned pid) { refused_slot = slot; bm_pad_refused = (uint32_t)vid << 16 | pid; }
+static void pad_refuse(int slot, unsigned vid, unsigned pid) { refused_slot = PAD_SLOT(slot); bm_pad_refused = (uint32_t)vid << 16 | pid; }
 #endif
 
 static void port_reset(int p)
@@ -988,7 +1003,7 @@ static void dev_remove(int slot)
     if (slot < 1 || slot > 16 || !devs[slot].used) return;
     devs[slot].used = 0;
 #ifdef BM_USB_PAD
-    if (refused_slot == slot) { refused_slot = 0; bm_pad_refused = 0; }
+    if (refused_slot == PAD_SLOT(slot)) { refused_slot = 0; bm_pad_refused = 0; }
 #endif
     if (msc.on && msc.slot == slot) msc_gone();
     if (ua.found && ua.slot == slot) { ua.found = 0; aga_usb_audio_present = 0; aga_usb_audio_run(0); LOG("[XHCI] USB sound device unplugged\n"); }
@@ -1266,7 +1281,7 @@ static void setup_device(int rport, uint32_t route, int speed, int tt_slot, int 
                 if (!control_try(&d, 0x81, 6, 0x2200, (uint16_t)want[i].itf, (uint16_t)len, scratch)) continue;
             }
             int sure = e->kind != PAD_HID || padsure || pp_hid_is_pad(scratch, (unsigned)want[i].rlen);
-            e->pad = pad_probe(d.slot, e->kind, want[i].mps, scratch, want[i].rlen);
+            e->pad = pad_probe(PAD_SLOT(d.slot), e->kind, want[i].mps, scratch, want[i].rlen);
             if (!e->pad) { LOG("[XHCI] port %d: controller %04x:%04x not used (report layout, or both places taken)\n", rport, vid, pid);
                 if (sure && !bm_pad_refused) pad_refuse(d.slot, vid, pid);
                 continue; }
@@ -1646,11 +1661,7 @@ void bm_xhci_main(void)
         hid_service();                                               /* v1.78: what an error has stopped */
         ua_service();                                                /* v1.22: the USB sound device */
         msc_service();                                               /* v1.57: the stick's sectors for core 2 */
-#ifdef BM_USB_PAD
-        if (frf_tinyusb_gamepad_count()) pad_route();
-        for (int i = 0; i < neps; i++)                               /* v1.72: packets with a time to them */
-            if (eps[i].pad && eps[i].out_dci && eps[i].pad->talk.talk) receiver_send(&eps[i], 0);
-#endif
+        pads_service();
         if (bm_xhci_take_reboot()) bm_pi_reboot();
         if (now() > rescan) {                                        /* a device plugged in or out */
             rescan = now() + hz() * 2;

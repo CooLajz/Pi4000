@@ -2,6 +2,11 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.96
+
+- **New: USB controllers on the Raspberry Pi 500 and Pi 5** (issue #68, thanks to GK-ICP for the report and the log). Until now their USB driver knew keyboards, mice, sound devices and sticks only and said "no keyboard, mouse or gamepad" to every controller. They take the same ones as the Pi 4 and 400 now, two at once, in any socket, plugged in at any time; F11 → Controller, Controller setup and CD32 pad work with them. The two USB controllers inside these models each count their devices from 1; the two places for controllers tell them apart. Tested on the PC with the real driver and made-up controllers on both, and in QEMU with keyboard, mouse and hub. **Not tested on a real Pi 500 or Pi 5 yet.**
+- **Raspberry Pi 5: the first report of a real one, and it runs** (GK-ICP, v1.94, issue #68). It stays a beta.
+
 ## v1.95
 
 - F11 → System: the row **Version before** is gone again. The files of the version before still lie in the folder `previous` on the drive PI4000-BOOT, in case a version does not start ([SETUP](SETUP.md#updating)).
