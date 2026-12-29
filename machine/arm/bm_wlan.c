@@ -664,8 +664,10 @@ static const char *fw_name(void)
     return 0;
 }
 
+static int fw_nomem;                        /* fw_load gave 0: the file is there, but no memory for it */
 static uint8_t *fw_load(const char *name, const char *ext, uint32_t *len, uint32_t extra)
 {
+    fw_nomem = 0;
     char path[48] = "amiga/wlan/";
     int j = 11;
     for (int k = 0; name[k]; k++) path[j++] = name[k];
@@ -675,7 +677,7 @@ static uint8_t *fw_load(const char *name, const char *ext, uint32_t *len, uint32
     bm_file_t f;
     if (bm_fat_find(path, &f) || f.is_dir || !f.size || f.size > 1024 * 1024) return 0;
     uint8_t *b = tlsf_malloc(tlsf, (uint32_t)f.size + extra + 8);
-    if (!b) return 0;
+    if (!b) { fw_nomem = 1; kprintf("[WLAN] %s: no memory for its %u KB\n", path, (uint32_t)(f.size >> 10) + 1u); return 0; }
     int n = bm_fat_read(&f, b, (uint32_t)f.size);
     if (n != (int)f.size) { tlsf_free(tlsf, b); return 0; }
     *len = (uint32_t)n;
@@ -1308,7 +1310,7 @@ static int clm_load(void)
 {
     uint32_t n = 0;
     uint8_t *b = fw_load(fwname, "clm_blob", &n, 0);
-    if (!b) { kprintf("[WLAN] no CLM file - the firmware's built-in channel rules\n"); return 0; }
+    if (!b) { kprintf("[WLAN] %s - the firmware's built-in channel rules\n", fw_nomem ? "CLM file not loaded" : "no CLM file"); return 0; }
     uint8_t chunk[12 + 1400];
     uint32_t pos = 0;
     int rc = 0;
@@ -2046,8 +2048,10 @@ void bm_wlan_service(void)
         if (!fwname) { fail(L("Unknown WLAN chip", "Unbekannter WLAN-Chip")); return; }
         scpy(w_chip, fwname, sizeof w_chip);
         fwb = fw_load(fwname, "bin", &fwn, 0);
+        if (!fwb && fw_nomem) { fail(L("Not enough memory", "Speicher reicht nicht")); return; }
         if (!fwb) { kprintf("[WLAN] amiga/wlan/%s.bin missing\n", fwname); fail(L("Firmware missing (amiga/wlan)", "Firmware fehlt (amiga/wlan)")); return; }
         nvb = fw_load(fwname, "txt", &nvn, 64);
+        if (!nvb && fw_nomem) { fail(L("Not enough memory", "Speicher reicht nicht")); return; }
         if (!nvb) { kprintf("[WLAN] amiga/wlan/%s.txt missing\n", fwname); fail(L("Firmware missing (amiga/wlan)", "Firmware fehlt (amiga/wlan)")); return; }
         nvn = nvram_pack(nvb, nvn);
         if (nvn > ram_size / 4 || fwn + nvn > ram_size) { fail(L("Firmware too large", "Firmware zu gross")); return; }

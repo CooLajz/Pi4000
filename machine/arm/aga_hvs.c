@@ -3752,7 +3752,7 @@ static void flp_enter(void)
         toast(df[flp_drive], bm_flp_drive_name(flp_drive));
         return;
     }
-    flp_msg = rc == -2 ? -2 : rc == -20 ? -20 : -1;
+    flp_msg = rc == -2 ? -2 : rc == -20 ? -20 : rc == -5 ? -5 : -1;
 }
 static void flp_back(void)
 {
@@ -4761,6 +4761,7 @@ static void flp_draw(const struct osd_fb *f)
         flp_msg == -2 ? (en ? "Disk was written - it stays in" : "Diskette beschrieben - bleibt drin") :
         flp_msg == -20? (en ? "SD card busy - press F12 again" : "SD-Karte belegt - F12 nochmal") :
         flp_msg == -1 ? (en ? "Could not read the image" : "Image konnte nicht gelesen werden") :
+        flp_msg == -5 ? (en ? "Not enough memory - eject a disk" : "Speicher reicht nicht - Disk auswerfen") :
         flp_msg == -3 ? (en ? "Could not save" : "Konnte nicht speichern") :
         NULL;
     int yb = y + h - ch - ch / 2;
@@ -6287,11 +6288,30 @@ static void shot_rtg_line(volatile struct bmhd_rtg *r, uint32_t y, uint8_t *q)
         q[0] = (uint8_t)R; q[1] = (uint8_t)G; q[2] = (uint8_t)B;
     }
 }
+/* one line of the Amiga's own screen as RGB, from the last whole frame; the
+   part of it and its size are those of aga_shot_grab (shot_*) */
+static int shot_rtg, shot_w, shot_h, shot_cx, shot_cy;
+static void shot_aga_line(int y, uint8_t *q)
+{
+    const uint32_t *row = last_woven
+        ? (const uint32_t *)(fb_va + (uintptr_t)(2 * shot_cy + y) * AGA_OUT_W * 4)
+        : (const uint32_t *)(fb_va + (uintptr_t)last_page * FB_BYTES + (uintptr_t)(shot_cy + y / 2) * AGA_OUT_W * 4);
+    for (int x = 0; x < shot_w; x++, q += 3) {
+        uint32_t v = row[shot_cx + x];               /* 0xAARRGGBB as the core writes it */
+        q[0] = (uint8_t)(v >> 16); q[1] = (uint8_t)(v >> 8); q[2] = (uint8_t)v;
+    }
+}
 /* v1.45 (issue #16): an RTG screen too big to copy whole (1920x1080 = 6 MB:
    the kernel's memory had no room for it next to the PNG) is read line by
-   line while the PNG is written. 1 = a line came, 0 = no RTG screen now */
-int aga_shot_rtg_line(int y, uint8_t *q)
+   line while the PNG is written, and so is the Amiga's own screen when there
+   is no room for its 1.3 MB. 1 = a line came, 0 = no RTG screen now */
+int aga_shot_line(int y, uint8_t *q)
 {
+    if (!shot_rtg) {
+        if (y < 0 || y >= shot_h) return 0;
+        shot_aga_line(y, q);
+        return 1;
+    }
     volatile struct bmhd_rtg *r = bm_hd_rtg();
     if (!r || !rtg_shown || y < 0 || (uint32_t)y >= r->height) return 0;
     shot_rtg_line(r, (uint32_t)y, q);
@@ -6307,30 +6327,23 @@ int aga_shot_grab(uint8_t **out, int *ow, int *oh)
         uint32_t w = r->width, h = r->height;
         if (!w || !h || w > 4096 || h > 4096) return -1;
         *ow = (int)w; *oh = (int)h;
+        shot_rtg = 1;
         uint8_t *d = tlsf_malloc(tlsf, w * h * 3u);
-        if (!d) { *out = 0; return 1; }           /* too big: line by line (aga_shot_rtg_line) */
+        if (!d) { *out = 0; return 1; }           /* too big: line by line (aga_shot_line) */
         for (uint32_t y = 0; y < h; y++) shot_rtg_line(r, y, d + y * w * 3u);
         *out = d;
         return 0;
     }
     if (!video_ok) return -1;
-    int w = (int)crop_w, h = (int)crop_h, woven = last_woven;
+    int w = (int)crop_w, h = (int)crop_h;
     int cx = (int)crop_x, cy = (int)crop_y;
     if (w <= 0 || h <= 0 || cx + w > AGA_OUT_W || cy + h > AGA_OUT_H) { cx = cy = 0; w = AGA_OUT_W; h = AGA_OUT_H; }
-    int oh2 = 2 * h;
-    uint8_t *d = tlsf_malloc(tlsf, (size_t)w * oh2 * 3u);
-    if (!d) return -2;
-    for (int y = 0; y < oh2; y++) {
-        const uint32_t *row = woven
-            ? (const uint32_t *)(fb_va + (uintptr_t)(2 * cy + y) * AGA_OUT_W * 4)
-            : (const uint32_t *)(fb_va + (uintptr_t)last_page * FB_BYTES + (uintptr_t)(cy + y / 2) * AGA_OUT_W * 4);
-        uint8_t *q = d + (size_t)y * w * 3u;
-        for (int x = 0; x < w; x++, q += 3) {
-            uint32_t v = row[cx + x];                    /* 0xAARRGGBB as the core writes it */
-            q[0] = (uint8_t)(v >> 16); q[1] = (uint8_t)(v >> 8); q[2] = (uint8_t)v;
-        }
-    }
-    *out = d; *ow = w; *oh = oh2;
+    shot_rtg = 0; shot_w = w; shot_h = 2 * h; shot_cx = cx; shot_cy = cy;
+    *ow = w; *oh = shot_h;
+    uint8_t *d = tlsf_malloc(tlsf, (size_t)w * (size_t)shot_h * 3u);
+    *out = d;
+    if (!d) return 1;                             /* no room: line by line */
+    for (int y = 0; y < shot_h; y++) shot_aga_line(y, d + (size_t)y * (size_t)w * 3u);
     return 0;
 }
 

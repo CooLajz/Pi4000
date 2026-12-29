@@ -41,6 +41,18 @@ for src in tests/*.c; do
         test_pi4_r148_beam|test_pi4_r151a_core_state|test_pi4_r151d_roundtrip|\
         test_pi4_r152a_live_roundtrip|test_pi4_r152b_chip_guard) extra=$CORE ;;
         test_rc11_floppy_swap) extra=machine/core/src/disk.c ;;
+        test_swap_memory)                                                       # with Emu68's real allocator
+            sed '/^#include "support.h"/d; /^#include "spinlock.h"/d; s/asm volatile("wfe")/abort()/' machine/Emu68/src/tlsf.c > "$T/tlsf_host.c"
+            sed -n '/^int aga_disk_insert_image/,/^}/p' machine/arm/aga_glue.c > "$T/insert_image.h"
+            cp machine/Emu68/include/tlsf.h "$T/"; extra="-I$T" ;;
+        test_disk_memory)                                                       # the kernel's real calloc() and free()
+            sed '/^#include "support.h"/d; /^#include "spinlock.h"/d; s/asm volatile("wfe")/abort()/' machine/Emu68/src/tlsf.c > "$T/tlsf_host.c"
+            sed -n '/^void \*calloc(/,/^}/p; /^void free(/,/^}/p' machine/arm/aga_glue.c > "$T/shims.h"
+            cp machine/Emu68/include/tlsf.h "$T/"; extra="-I$T" ;;
+        test_shot_memory)                                                       # the real screenshot code
+            sed -n '/^static int shot_rtg, /,/^\/\* core 3, aga_video_present/p' machine/arm/aga_hvs.c | sed '$d; /extern void \*tlsf/d' > "$T/shot_grab.h"
+            sed '/^#include <support.h>/d; /^#include <tlsf.h>/d; /^#include "libdeflate.h"/d' machine/arm/bm_shot.c > "$T/bm_shot_host.c"
+            extra="-I$T" ;;
         test_v167_floppysnd) extra="-DFRF_VIRTUAL_AGA=1 machine/core/src/disk.c" ;;
         test_v168_cd32pad|test_v170_padset)                                     # with the real button mapping of bm_cfg.c
             sed 's/__asm__ volatile(/ASMSTUB(/g' machine/arm/bm_cfg.c > "$T/bm_cfg_host.c"
@@ -61,7 +73,7 @@ for src in tests/*.c; do
         test_v180_btpad|test_v183_btpair|test_v185_btle|test_bt_*)                                                        # the real bm_bt.c, its radio and its clock made up
             sed 's/__asm__ volatile(/ASMSTUB(/g; s/^static uint64_t now_ms(void)$/static uint64_t now_ms_real(void)/; s/^static int tx(const uint8_t \*b, int n)$/static int tx_real(const uint8_t *b, int n)/' machine/arm/bm_bt.c > "$T/bm_bt_host.c"
             extra="-DASMSTUB(...)=((void)0) -DBM_FAT_HOST_TEST -Itools/tests/stub -Imachine/arm -I$T -ffunction-sections -fdata-sections -Wl,--gc-sections machine/arm/bm_crypto.c" ;;
-        test_v187_wlanhang|test_v195_meanwhile)                                                     # the real bm_wlan.c, its bus and its clock made up
+        test_v187_wlanhang|test_v195_meanwhile|test_wlan_memory)                                                     # the real bm_wlan.c, its bus and its clock made up
             sed 's/__asm__ volatile(/ASMSTUB(/g; /^#include <support.h>/d; s/^static uint64_t us_now(void)$/static uint64_t us_now_real(void)/; s/^static int cmd53(int fn, int write, uint32_t addr, int incr, uint8_t \*buf, uint32_t len)$/static int cmd53_real(int fn, int write, uint32_t addr, int incr, uint8_t *buf, uint32_t len)/; s/^static int cmd52(int fn, int write, uint32_t addr, uint8_t in, uint8_t \*out)$/static int cmd52_real(int fn, int write, uint32_t addr, uint8_t in, uint8_t *out)/' machine/arm/bm_wlan.c > "$T/bm_wlan_host.c"
             extra="-DASMSTUB(...)=((void)0) -DBM_FAT_HOST_TEST -Itools/tests/stub -Imachine/arm -I$T -ffunction-sections -fdata-sections -Wl,--gc-sections machine/arm/bm_crypto.c" ;;
         test_v188_sd_again)                                                     # the real bm_sd.c (Pi 3), its controller, card and clock made up
