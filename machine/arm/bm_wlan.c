@@ -735,10 +735,17 @@ static uint32_t rx_frames, tx_frames, rx_drops, tx_drops, ev_count, rx_bcast, rx
 static void handle_frame(uint8_t *f, uint32_t len);
 static void hs_rx(const uint8_t *e, uint32_t n);
 
-static int f2_write(uint8_t *buf, uint32_t len)
+/* v1.95 (issue #61): the Pi 3's chip gets a data frame at its own length, whole
+   blocks and then the rest - as Linux (brcmf_sdiod_skbuff_write) and Plan 9
+   send it. Since v1.28 frames over 512 bytes were filled up to whole blocks, more
+   than their header says (4 bytes for a full one, up to 500 for others); Linux
+   does that only where it tells the chip (tail_pad), and for commands. Whether
+   that is why this chip falls silent while large files are copied is not known.
+   The other chips never did and stay as they were. */
+static int f2_write(uint8_t *buf, uint32_t len, int data)
 {
     uint32_t n = (len + 3) & ~3u;
-    if (n > 512) n = (n + 511) & ~511u;                   /* whole blocks */
+    if (n > 512 && !(data && chip_id == 43430)) n = (n + 511) & ~511u;   /* whole blocks */
     for (uint32_t k = len; k < n; k++) buf[k] = 0;
     return cmd53(2, 1, 0x8000, 1, buf, n);
 }
@@ -797,7 +804,7 @@ static int send_frame(int chan, uint8_t *buf, uint32_t len)
     put32(buf + 4, tx_seq | ((uint32_t)chan << 8) | (12u << 24));
     put32(buf + 8, 0);
     tx_seq++;
-    int rc = f2_write(buf, len);
+    int rc = f2_write(buf, len, chan == 2);
     tx_end = us_now();
     if (rc) kprintf("[WLAN] send on channel %d: error %d\n", chan, rc);
     else { tx_frames++; tx_unheard++; }
@@ -1032,6 +1039,8 @@ static void (*eth_rx)(const uint8_t *, uint32_t);
 void bm_wlan_set_rx(void (*cb)(const uint8_t *, uint32_t)) { eth_rx = cb; }
 
 #define EV_SET_SSID 0
+#define EV_AUTH     3
+#define EV_ASSOC    7
 #define EV_DEAUTH 5
 #define EV_DEAUTH_IND 6
 #define EV_DISASSOC 11
@@ -1124,6 +1133,7 @@ static void scan_finish(void)
     kprintf("[WLAN] scan: %d network(s) (%u ms)\n", w_ntmp, (uint32_t)(us_now() / 1000));
 }
 
+static uint64_t join_t;                     /* the last join was asked for */
 static void handle_event(const uint8_t *e, uint32_t n)
 {
     /* e: Ethernet header (14), Broadcom header (10), message (48), data */
@@ -1160,8 +1170,12 @@ static void handle_event(const uint8_t *e, uint32_t n)
         }
         break;
     case EV_SET_SSID:
-        kprintf("[WLAN] event: join %s (status %u)\n", status == 0 ? "ok" : "failed", status);
+        kprintf("[WLAN] event: join %s (status %u) after %u ms\n", status == 0 ? "ok" : "failed", status, (uint32_t)((us_now() - join_t) / 1000));
         if (status == 0) join_done = 1; else join_fail = (int)(status + 1);
+        break;
+    case EV_AUTH: case EV_ASSOC:                               /* v1.95: what the access point says to it (issue #61) */
+        kprintf("[WLAN] event: %s status %u reason %u after %u ms\n", type == EV_AUTH ? "authentication" : "association", status, reason,
+                (uint32_t)((us_now() - join_t) / 1000));
         break;
     case EV_PSK_SUP:
         kprintf("[WLAN] event: key exchange status %u reason %u\n", status, reason);
@@ -1322,7 +1336,7 @@ static int events_set(void)
 {
     uint8_t ev[16];
     memset(ev, 0, sizeof ev);
-    const int evs[] = { EV_SET_SSID, EV_DEAUTH, EV_DEAUTH_IND, EV_DISASSOC, EV_DISASSOC_IND, EV_LINK, EV_PSK_SUP, EV_ESCAN };
+    const int evs[] = { EV_SET_SSID, EV_AUTH, EV_ASSOC, EV_DEAUTH, EV_DEAUTH_IND, EV_DISASSOC, EV_DISASSOC_IND, EV_LINK, EV_PSK_SUP, EV_ESCAN };
     for (unsigned i = 0; i < sizeof evs / sizeof evs[0]; i++) ev[evs[i] / 8] |= (uint8_t)(1u << (evs[i] % 8));
     int rc = iovar_set3("event_msgs", ev, sizeof ev);
     events_ok = rc == 0;
@@ -1654,7 +1668,6 @@ static void disassoc(void)
     }
 }
 
-static uint64_t join_t;
 static uint64_t join_retry_at;             /* v1.43: 0 = no second try planned */
 static int join_saved;                     /* v1.59: the network from wlan.txt, not one just typed in */
 static uint32_t join_retries;
@@ -1720,17 +1733,26 @@ static void chip_says(void)
 static uint64_t held_until;             /* the network is kept until then; 0: not */
 static char held_ssid[33];
 static void net_let_go(void) { if (held_until) { held_until = 0; bm_net_link(0); } }
+/* v1.95: 1.5 s (3 s until v1.94). A PC gives up its connection after about 9 s
+   without an answer, and the way back takes 6 */
+#define CHIP_SILENT_US 1500000u
 static int chip_hung(uint64_t t)
 {
     static uint32_t rx_was, late_was; static uint64_t alive;
     if (rx_was != rx_frames || w_state != BM_WLAN_CONNECTED) { rx_was = rx_frames; late_was = fc_late; alive = t; wake_lost = 0; return 0; }
-    if (t - alive < 3000000u || !((txq_rd != txq_wr && (!credit() || flow_off() || fc_late != late_was)) || (wake_ok && wake_lost >= 4))) return 0;
+    if (t - alive < (flow_off() ? 3000000u : CHIP_SILENT_US) || !((txq_rd != txq_wr && (!credit() || flow_off() || fc_late != late_was)) || (wake_ok && wake_lost >= 4))) return 0;
     kprintf("[WLAN] %u s: the chip has stopped (credit %u/%u, %u frames waiting, %u commands unanswered) - starting it again\n",
             (uint32_t)(t / 1000000), (unsigned)tx_seq, (unsigned)tx_max, txq_wr - txq_rd, (unsigned)wake_lost);
     kprintf("[WLAN] chip: %u frames given to it since its last one, flow %02x/%d, held up %u times, %u ms, given up %u\n",
             tx_unheard, fc_mask, fc_line, fc_n, fc_us / 1000, fc_late);
     kprintf("[WLAN] chip: interrupts %08x, message %08x, clock %02x\n", bp_rd(c_sdio->base + SD_INTSTATUS),
             bp_rd(c_sdio->base + SD_TOHOSTMBDATA), rb(1, SB_CHIPCLKCSR));
+    {   /* v1.95: a weak power supply? Bit 0 now, bit 16 since the start */
+        extern int aga_arm_clock(uint32_t set_hz, uint32_t *cur, uint32_t *mx, uint32_t *mn, uint32_t *meas, int *temp_c, uint32_t *thr) __attribute__((weak));
+        uint32_t a, b, c, d, thr = 0; int temp = 0;
+        if (aga_arm_clock && !aga_arm_clock(0, &a, &b, &c, &d, &temp, &thr))
+            kprintf("[WLAN] the Pi: %d C, voltage %s\n", temp, thr & 1 ? "TOO LOW" : thr & 0x10000u ? "was too low since the start" : "never too low");
+    }
     chip_says();
     held_until = t + 60000000u;
     scpy(held_ssid, w_cur_ssid, sizeof held_ssid);
@@ -1819,6 +1841,7 @@ static int start_join(void)
                     b[0], b[1], b[2], b[3], b[4], b[5], w_nets[i].rssi, w_nets[i].channel, w_nets[i].aps);
             break;
         }
+    join_t = us_now();
     int rc = ioctl_x(1, 26, ss, jl, 0, 0);
     if (rc == -3 && !link_up && join_hung("the join")) return -1;
     join_t = us_now();
@@ -2252,7 +2275,7 @@ void bm_wlan_service(void)
                 uint32_t wait = no_m1 && !join_retries ? 1000000u : join_retries < 3 ? 5000000u << join_retries : 30000000u;
                 /* v1.88: a connection is being kept for us: the first join after the chip
                    was started again fails, the access point still knows the old one */
-                if (held_until) wait = 1500000u;
+                if (held_until) wait = 300000u;             /* v1.95: 1.5 s before */
                 join_retries++;
                 join_retry_at = us_now() + wait;
                 kprintf("[WLAN] trying again in %u ms\n", wait / 1000);

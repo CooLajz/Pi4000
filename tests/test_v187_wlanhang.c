@@ -26,6 +26,7 @@ static uint8_t ram[512 * 1024];
 static uint8_t q[64][256]; static int qr, qw;
 static int dead, mute, cmds_open, cmds_most, cmds, data; static uint8_t max_ = 20;
 static uint16_t open_id;
+static uint32_t sent_len[16];                       /* v1.95: what went over the bus, by channel */
 static int fc, fc_irq, fc_ack, pushed, asleep;      /* v1.88: "no more data", data that came all the same */
 static void out(int chan, const uint8_t *p, int n)
 {
@@ -44,6 +45,7 @@ static int cmd53(int fn, int write, uint32_t addr, int incr, uint8_t *buf, uint3
         return 0;
     }
     if (write) {
+        sent_len[buf[5] & 15] = len;
         if (dead) return 0;
         if ((buf[5] & 15) == 2 && (fc || fc_irq)) pushed++;
         if (asleep) { if ((buf[5] & 15) == 0) { cmds_open = 1; open_id = (uint16_t)(get32(buf + 20) >> 16); max_ = (uint8_t)(buf[4] + 21); } else data++; return 0; }
@@ -120,6 +122,11 @@ int main(void)
     check("not back within a minute: the network is let go, once", down == 1 && !held_until);
     start(); dead = 1; go_on(30, 700, 0); bm_wlan_request_on(0); bm_wlan_service();
     check("switched off meanwhile: off, and let go", down == 1 && w_state == BM_WLAN_OFF && !held_until);
+    /* v1.95: the Pi 3's chip gets data at its own length, commands and the other chips as before */
+    start(); go_on(1, 700, 1); static uint8_t big[1512] ; memset(txb, 0, sizeof txb); send_frame(0, txb, 1400);
+    check("Pi 3: a data frame is not longer than it says", sent_len[2] == 1532 && sent_len[0] == 1536);   /* 12 + 4 + 1514, whole words */
+    chip_id = 0x4345; bm_wlan_tx(big, 1512); tx_max = (uint8_t)(tx_seq + 8); wake_ok = 0; tx_drain();
+    check("the other chips: whole blocks as before", sent_len[2] == 1536);
     printf("%s\n", bad ? "FAILED" : "PASSED");
     return bad != 0;
 }

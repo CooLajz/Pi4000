@@ -6,6 +6,8 @@ Newest version at the top. Each section can be copied as it is into the text of 
 
 - F11 → System: the row **Version before** is gone again. The files of the version before still lie in the folder `previous` on the drive PI4000-BOOT, in case a version does not start ([SETUP](SETUP.md#updating)).
 - **Copying from the network onto the SD card is faster** (issue #66, thanks to Munjetta; Pi 4, 400, 500 and 5; FTP, SMB and all other protocols, also copies from a PC to the share): while the card wrote, nobody looked after the WLAN chip, about a third of the time. Now the driver fetches what comes in while it waits for the card; the order stays. In a model of such a copy on the PC with the real WLAN code that is 20 % more (3.7 → 4.6 MB/s). **Not measured on a real Pi yet.** The Pi 3 has another card driver and stays as it was.
+- **Raspberry Pi 3: the WLAN chip that stops while large files are copied from the share** (issue #61, thanks to VelocityNL for the log): it fell silent four times in five minutes, without an error in its own log. **The cause is not known yet.** One difference to Linux and Plan 9 is gone on this chip: data frames go to it at their own length instead of being filled up to whole blocks.
+- **If a WLAN chip stops, it is back sooner** (all models with the Pi's own WLAN): noticed after 1.5 instead of 3 s, the second join 1.2 s earlier. The log now also tells what the access point answers to a join, how long it took, and whether the Pi's voltage was too low.
 - The update from the menu is confirmed on a real Pi 400 (v1.93 to v1.94 over WLAN: download, installation and restart).
 
 ## v1.94
