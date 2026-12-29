@@ -116,6 +116,8 @@
   layer, at most 64×64 pixels); on the Pi 3 Picasso96 draws the pointer itself.
   Filling and copying rectangles and drawing text is done by the driver itself
   with fast CPU loops (since v0.84); it uses no graphics chip blitter.
+- **Copy protection:** games with Rob Northen Copylock (Cannon Fodder and others) stop while
+  loading, from an ADF or a real disk; use their WHDLoad version.
 - **Floppy turbo:** (F11 → Drives, on out of the box) only speeds up what is
   read or written by disk DMA. If a game does not load with it, switch the turbo
   off for that game.
