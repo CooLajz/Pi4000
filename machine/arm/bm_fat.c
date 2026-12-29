@@ -507,8 +507,10 @@ static int fat_read_at_nl(const bm_file_t *f, uint64_t off, void *buf, uint32_t 
     while (got < len && !is_eoc(c)) {
         uint32_t lba = clus_lba(c) + o / 512u, so = o % 512u, n;
         if (so == 0 && len - got >= 512u) {
-            uint32_t k = (cb - o) / 512u;
-            if (k > (len - got) / 512u) k = (len - got) / 512u;
+            uint32_t k = (cb - o) / 512u, want = (len - got) / 512u;
+            /* clusters that follow each other on the card: one command, up to 64 KB */
+            while (k < want && k + f_spc <= 128u && chain_next(&ch, c) == c + 1) { c++; at++; o -= cb; k += f_spc; }
+            if (k > want) k = want;
             if (bm_sd_read(lba, k, out + got)) return -2;
             n = k * 512u;
         } else {
@@ -627,10 +629,16 @@ static int fat_space_nl(uint64_t *total, uint64_t *freeb)
                 for (uint32_t i = 0; i < k; i++) used += (uint64_t)__builtin_popcount(s[i]);
             }
         } else {                                 /* entries that are not 0 in the FAT */
-            for (uint32_t c = 2; c < f_nclus; c++) {
-                uint8_t *s = load(f_fat + c / 128u);
-                if (!s) return -3;
-                if (le32(s + (c % 128u) * 4u) & 0x0fffffffu) used++;
+            static uint8_t many[16 * 512] __attribute__((aligned(64)));     /* sector by sector: seconds */
+            uint32_t end = (f_nclus + 127u) / 128u;
+            if (flush()) return -3;
+            for (uint32_t fs = 0; fs < end; fs += 16) {
+                uint32_t k = end - fs < 16 ? end - fs : 16;
+                if (bm_sd_read(f_fat + fs, k, many)) return -3;
+                for (uint32_t i = 0; i < k * 128u; i++) {
+                    uint32_t c = fs * 128u + i;
+                    if (c >= 2 && c < f_nclus && (le32(many + i * 4u) & 0x0fffffffu)) used++;
+                }
             }
         }
         f_free = used > n ? 0 : (int64_t)(n - used);
@@ -640,9 +648,39 @@ static int fat_space_nl(uint64_t *total, uint64_t *freeb)
     return 0;
 }
 
+/* FAT32: all clusters of a chain whose links lie in one sector of the FAT at
+   once, then the same sector in the other copy. One by one, the two copies took
+   turns in the cache: two writes for every cluster, more than 20000 (a minute)
+   to clear the version before last away after an update. */
+static void free_fat32(uint32_t c)
+{
+    while (!is_eoc(c) && c < f_nclus) {
+        const uint32_t fs = c / 128u;
+        uint32_t gone[4] = { 0, 0, 0, 0 };
+        for (uint32_t k = 0; k < f_nfats; k++) {
+            uint8_t *s = load(f_fat + k * f_fatsz + fs);
+            if (!s) return;
+            if (!k) {
+                pos_drop();
+                while (!is_eoc(c) && c < f_nclus && c / 128u == fs) {
+                    uint8_t *p = s + (c % 128u) * 4u;
+                    uint32_t nx = le32(p) & 0x0fffffffu;
+                    put32(p, le32(p) & 0xf0000000u);
+                    gone[c % 128u / 32u] |= 1u << (c % 32u);
+                    if (c < f_hint) f_hint = c;
+                    if (f_free >= 0) f_free++;
+                    c = nx;
+                }
+            } else for (uint32_t i = 0; i < 128u; i++)
+                if (gone[i / 32u] >> (i % 32u) & 1u) put32(s + i * 4u, le32(s + i * 4u) & 0xf0000000u);
+            sec_dirty = 1;
+        }
+    }
+}
 static void free_chain(const chain_t *ch)
 {
     uint32_t c = ch->first, i = 0;
+    if (!f_exfat && !ch->contig) { free_fat32(c); return; }
     while (!is_eoc(c) && (!ch->contig || i < ch->nclus)) {
         uint32_t nx = chain_next(ch, c);
         free_one(c);
