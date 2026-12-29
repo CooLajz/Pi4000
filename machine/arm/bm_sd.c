@@ -430,6 +430,10 @@ static int sdc_raw(uint32_t lba, uint32_t n, uint8_t *buf, int is_read)
     }
 #endif
     sd_count(!is_read, n, t0);
+    {   /* v1.95: a long job (making the data partition, a new hard disk) is not a hang */
+        extern volatile uint32_t bm_core2_beat __attribute__((weak));
+        if (!rc && &bm_core2_beat) bm_core2_beat++;
+    }
     return rc;
 }
 #include "bm_sd_cache.h"

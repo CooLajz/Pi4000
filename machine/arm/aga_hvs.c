@@ -3641,11 +3641,31 @@ static void toast(const char *a, const char *b)
     __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(f));
     toast_until = t + 3 * f;                                    /* 3 s */
 }
+#include "bm_trouble.h"
+volatile uint32_t bm_core2_beat, bm_core2_step;   /* start.c: core 2's rounds, and where it is */
+static void trouble_toast(uint64_t t)
+{
+    extern volatile uint32_t bm_sd_ev, bm_sd_lba, bm_sd_wr;
+    extern volatile int bm_sd_rc, bm_sd_gone;
+    static struct bm_trouble tr;
+    static uint64_t next;
+    if (t < next) return;                                       /* four times a second */
+    uint64_t f, m = 0;
+    __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(f));
+    __asm__ volatile("mrs %0, mpidr_el1" : "=r"(m));
+    if (((m >> (m & 0xff ? 0 : 8)) & 3) != 3) return;          /* core 3 alone: it has nothing to do with the card */
+    next = t + f / 4;
+    char s[64];
+    if (!trouble_look(&tr, t, f, osd_en(), bm_sd_ev, bm_sd_rc, bm_sd_gone, bm_sd_lba, bm_sd_wr, bm_core2_beat, bm_core2_step, s)) return;
+    if (strcmp(s, toast_text)) toast(s, 0);
+    toast_until = t + 10 * f;
+}
 static int toast_on(void)
 {
-    if (!toast_until) return 0;
     uint64_t t;
     __asm__ volatile("mrs %0, cntvct_el0" : "=r"(t));
+    trouble_toast(t);
+    if (!toast_until) return 0;
     if (t < toast_until) return 1;
     toast_until = 0;
     return 0;
