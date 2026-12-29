@@ -2202,7 +2202,7 @@ enum { OI_SCAN, OI_SHAPE, OI_MASK, OI_LOOK, OI_SIZE, OI_SCALE, OI_BRIGHT, OI_GAM
        OI_AUDIO_OUT, OI_KBJOY,
        OI_NFLOPPY, OI_DH0, OI_DH1, OI_DH2, OI_DH3, OI_HDINFO, OI_KBINFO, OI_KBTIME, OI_PICLOCK, OI_FLTURBO, OI_HDMIMODE,
        OI_PAD_INFO, OI_PAD_PORT, OI_PAD_FIRE, OI_PAD_FIRE2, OI_PAD_UP, OI_PAD_AUTO, OI_PAD_RATE, OI_KB_AUTO, OI_PAD_HELD, OI_PI_TEMP, OI_STEREO, OI_MOUSE_SPEED, OI_AFILTER, OI_HDFNEW, OI_PI_MHZ, OI_AUDCH, OI_EMURAM, OI_CPUSPEED, OI_CD0, OI_RCTRL,
-       OI_BT_STATE, OI_BT_SCAN, OI_BT_DEV0, OI_BT_DEV1, OI_BT_DEV2, OI_BT_DEV3, OI_BT_PAIRED,
+       OI_BT_ON, OI_BT_STATE, OI_BT_SCAN, OI_BT_DEV0, OI_BT_DEV1, OI_BT_DEV2, OI_BT_DEV3, OI_BT_PAIRED,
        OI_WLAN_ON, OI_WLAN_NET, OI_WLAN_STATE, OI_WLAN_ADDR, OI_WLAN_SMB, OI_WLAN_SMBPW, OI_WLAN_AMIGA, OI_CD0AUTO, OI_PAD_MENU, OI_CHIPSPEED, OI_USB, OI_USBAUTO, OI_FLSOUND, OI_CDMUSIC, OI_FOLLOW, OI_PAD_DEF, OI_PP_SET, OI_PP_SAVE, OI_PP_DEL, OI_QUICK,
        OI_PAD_CD32, OI_PSEUDO, OI_PSDELAY, OI_Z2RAM, OI_UPDATE, OI_LOG, OI_FAKEID,
        OI_PS_DEV, OI_PS_ALL, OI_PS_UP, OI_PS_DOWN, OI_PS_LEFT, OI_PS_RIGHT, OI_PS_S, OI_PS_E, OI_PS_W, OI_PS_N,
@@ -2219,7 +2219,7 @@ static const char *const osd_label[OI_N] = {
     "Sound output", "Keyboard joystick",
     "Floppy drives", "DH0", "DH1", "DH2", "DH3", "Driver", "Keyboard info", "Times (ms)", "Pi clock", "Floppy turbo", "HDMI output",
     "Controller", "Amiga port", "Fire", "Fire 2", "Jump", "Autofire", "Autofire rate", "Keyboard autofire", "Buttons held", "Temperature", "Stereo", "Mouse speed", "Audio filter", "New hard disk", "Clock (measured)", "Sound channels", "Emu68 RAM", "CPU speed", "CD0", "Right Ctrl",
-    "Bluetooth", "Search controllers", "Found 1", "Found 2", "Found 3", "Found 4", "Paired",
+    "Bluetooth", "Status", "Search controllers", "Found 1", "Found 2", "Found 3", "Found 4", "Paired",
     "WLAN", "Network", "Status", "File page", "Share", "Share password", "Amiga in network", "CD0 automatic", "Menu button", "Chip RAM speed", "USB stick", "USB automatic", "Floppy sounds", "CD music", "Smooth scrolling", "Set to default", "My setup", "Save setup as", "Delete my setup", "Quick start",
     "CD32 pad", "Pseudo stereo", "Stereo delay", "Fast RAM", "Pi4000 update", "Log", "Fake identity",
     "Device", "Assign all", "Up", "Down", "Left", "Right", "Cross / A", "Circle / B", "Square / X", "Triangle / Y",
@@ -2237,7 +2237,7 @@ static const char *const osd_label_de[OI_N] = {
     "Ton-Ausgang", "Tastatur-Joystick",
     "Diskettenlaufwerke", "DH0", "DH1", "DH2", "DH3", "Treiber", "Tastatur-Info", "Zeiten (ms)", "Pi-Takt", "Disketten-Turbo", "HDMI-Ausgabe",
     "Controller", "Amiga-Port", "Feuer", "Feuer 2", "Springen", "Dauerfeuer", "Dauerfeuer-Rate", "Tastatur-Dauerfeuer", "Gedrueckt", "Temperatur", "Stereo", "Maus-Tempo", "Audiofilter", "Neue Festplatte", "Takt (gemessen)", "Tonkanaele", "Emu68-RAM", "CPU-Tempo", "CD0", "Rechte Strg",
-    "Bluetooth", "Controller suchen", "Gefunden 1", "Gefunden 2", "Gefunden 3", "Gefunden 4", "Gekoppelt",
+    "Bluetooth", "Status", "Controller suchen", "Gefunden 1", "Gefunden 2", "Gefunden 3", "Gefunden 4", "Gekoppelt",
     "WLAN", "Netzwerk", "Status", "Dateiseite", "Freigabe", "Freigabe-Passwort", "Amiga im Netz", "CD0 automatisch", "Menue-Taste", "Chip-RAM-Tempo", "USB-Stick", "USB automatisch", "Floppy-Geraeusche", "CD-Musik", "Ruhiges Scrollen", "Standard setzen", "Mein Setup", "Setup speichern", "Mein Setup weg", "Schnellstart",
     "CD32-Pad", "Pseudo-Stereo", "Stereo-Verzoeg.", "Fast-RAM", "Pi4000-Update", "Log", "Fake-Kennung",
     "Geraet", "Alle zuweisen", "Hoch", "Runter", "Links", "Rechts", "Kreuz / A", "Kreis / B", "Quadrat / X", "Dreieck / Y",
@@ -2375,6 +2375,7 @@ static const uint8_t *osd_bt_rows(int *n)
 {
     extern int bm_bt_found(void), bm_bt_scanning(void);
     int k = 0;
+    osd_list_bt[k++] = OI_BT_ON;                   /* v1.98 */
     osd_list_bt[k++] = OI_BT_STATE;
     osd_list_bt[k++] = OI_BT_SCAN;
     if (!bm_bt_scanning()) {
@@ -3138,6 +3139,7 @@ static void osd_value_text(int item, char *buf)
         *p = 0;
         return;
     }
+    case OI_BT_ON: { extern volatile int bm_bt_enable; s = bm_bt_enable ? (osd_en() ? "On" : "An") : (osd_en() ? "Off" : "Aus"); break; }
     case OI_BT_STATE: { extern void bm_bt_status(char *o, int en); bm_bt_status(buf, osd_en()); return; }
     case OI_BT_SCAN: {
         extern int bm_bt_ready(void), bm_bt_scanning(void), bm_bt_scan_left(void);
@@ -3494,6 +3496,7 @@ static void osd_change(int item, int dir)
     case OI_AFILTER: bm_osd_afilter_set((bm_osd_afilter() + 3 + dir) % 3); return;
     case OI_AUDCH: osd_audch = (osd_audch + 9 + dir) % 9; osd_audch_apply(); return;
     case OI_BT_STATE: return;
+    case OI_BT_ON: { extern volatile int bm_bt_enable; extern void bm_osd_bt_set(int); bm_osd_bt_set(!bm_bt_enable); return; }   /* v1.98: right away, noted at once */
     case OI_WLAN_ON: bm_wlan_cfg_set_on(!bm_wlan_cfg_on()); return;
     case OI_WLAN_NET: case OI_WLAN_STATE: case OI_WLAN_ADDR: case OI_WLAN_SMB: case OI_WLAN_SMBPW: return;
     case OI_WLAN_AMIGA: { extern volatile int bm_anet_lan; bm_anet_lan = !bm_anet_lan; return; }

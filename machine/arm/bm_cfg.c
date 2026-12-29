@@ -2273,19 +2273,31 @@ static int kbjoy_from_text(const char *t)
     return 0;                                   /* none, joy0 ...: no keyboard joystick */
 }
 
+static void ini_now(const char *key, int on)
+{
+    bm_file_t f;
+    if (!sd_ok || !ini_text) return;
+    kv_set(ini_text, &ini_len, INI_CAP, key, on ? "on" : "off");
+    bm_fat_invalidate();
+    if (bm_fat_find("amiga/dat/bm-amiga.ini", &f) || bm_fat_rewrite(&f, ini_text, ini_len))
+        kprintf("[BM-CFG] %s=%s not written to bm-amiga.ini\n", key, on ? "on" : "off");
+}
+
 /* v1.94: F11 -> System -> Log. At once, and noted without "Save": whoever looks
    for a fault restarts next. Only this line changes in the file - ini_text is
    what is on the card. Runs where Save runs. */
 void bm_osd_log_set(int on)
 {
     extern volatile int bm_log_want;
-    bm_file_t f;
     bm_log_want = !!on;
-    if (!sd_ok || !ini_text) return;
-    kv_set(ini_text, &ini_len, INI_CAP, "log", on ? "on" : "off");
-    bm_fat_invalidate();
-    if (bm_fat_find("amiga/dat/bm-amiga.ini", &f) || bm_fat_rewrite(&f, ini_text, ini_len))
-        kprintf("[BM-CFG] log=%s not written to bm-amiga.ini\n", on ? "on" : "off");
+    ini_now("log", on);
+}
+/* v1.98: F11 -> Bluetooth, at the top: at once and noted without "Save", as WLAN */
+void bm_osd_bt_set(int on)
+{
+    extern volatile int bm_bt_enable;
+    bm_bt_enable = !!on;
+    ini_now("bluetooth", on);
 }
 
 void bm_osd_defaults(void)
@@ -2423,6 +2435,7 @@ int bm_osd_save_restart(const int disp[BMD_N])
     {
         kv_set(ini_text, &ini_len, INI_CAP, "kb_auto", bm_kb_auto ? "on" : "off");
         kv_set(ini_text, &ini_len, INI_CAP, "rctrl", bm_rctrl_ramiga ? "amiga" : "ctrl");
+        { extern volatile int bm_bt_enable; kv_set(ini_text, &ini_len, INI_CAP, "bluetooth", bm_bt_enable ? "on" : "off"); }
         { extern volatile int bm_anet_lan; kv_set(ini_text, &ini_len, INI_CAP, "amiganet", bm_anet_lan ? "lan" : "nat"); }
         { extern volatile int bm_cd_auto; kv_set(ini_text, &ini_len, INI_CAP, "cd0auto", bm_cd_auto ? "on" : "off"); }
         kv_set(ini_text, &ini_len, INI_CAP, "identify", fakeid ? "uae" : "off");
