@@ -113,6 +113,7 @@ sh tools/tests/keeppage/run.sh > "$T/out" 2>&1; result "keeppage" $? "$T/out"   
 sh tools/tests/usb/run.sh > "$T/out" 2>&1; result "usb" $? "$T/out"   # v1.57: USB sticks, USB0: (#34)
 sh tools/tests/xhci/run.sh > "$T/out" 2>&1; result "xhci pads" $? "$T/out"   # v1.72: the USB driver with made-up controllers
 bash tools/tests/fat_runs.sh > "$T/out" 2>&1; result "fat runs" $? "$T/out"            # v1.96: chains freed and read in runs
+bash tools/tests/hdkeep/run.sh > "$T/out" 2>&1; result "hd keys" $? "$T/out"        # v1.98: more files than keys (#65)
 EVERY=400 bash tools/tests/update/run.sh > "$T/out" 2>&1; result "update" $? "$T/out"   # v1.94: the update from the menu, with power cuts
 if python3 -c 'import bumble' 2> /dev/null; then      # v1.85: Bluetooth LE against Google's Bluetooth (pip install bumble), two minutes
     sh tools/tests/btle/run.sh > "$T/out" 2>&1; result "btle" $? "$T/out"

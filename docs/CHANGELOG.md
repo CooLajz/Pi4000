@@ -2,6 +2,10 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.98
+
+- **Folder drives: no more "not enough memory" with thousands of files** (issue #65, thanks to Whirlinurd for the photo). GamesMenu's AddGames on a collection of about 2,500 WHDLoad games ended with this message while more than 600 MB were free. Pi4000 gives every file and folder of a hard disk folder a number when the Amiga touches it, there are 8,192 of them, and none was given back before a restart. After that every further file got this error. Now, when a drive has used up its share, the Amiga's side says which files it still has open or locked, and all others are free again. On the PC 13,600 files and folders in one go: before, everything after about 8,200 failed, now all are read and written, and the file system is clean afterwards. New PC test `tools/tests/hdkeep`. HDF images never had this limit. **Not tested with GamesMenu itself yet; that this is the cause of issue #65 is likely, not proven.**
+
 ## v1.97
 
 - **USB keyboards without the boot protocol work** (all models), such as adapters for real Amiga keyboards made with an Arduino Leonardo or Pro Micro. Until now Pi4000 took only keyboards that offer the simple 8-byte boot report, as those of the shop do, and said "no keyboard, mouse or gamepad" to the others. Now it reads from the keyboard's own description where its keys are (new `bm_kbd.h`). A mouse on the same adapter works on the Pi 4, 400, 500 and 5; a joystick on the same adapter works too. Nothing changes for other keyboards and controllers. The menu without F11/F12: **Ctrl + Esc**, the floppies **Ctrl + Tab**, as on the Pi 400. Tested on the PC with the real driver of the Pi 4 to 5 and the layout of the Arduino libraries (`test_kbd_report.c`, `tools/tests/xhci`). **Not tested with a real adapter yet, on any model.**
