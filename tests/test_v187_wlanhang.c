@@ -17,7 +17,9 @@ void kprintf(const char *f, ...) { va_list v; va_start(v, f); vsnprintf(said + s
 int aga_fw_gpio_set(uint32_t g, uint32_t v) { return 0; }
 int aga_fw_gpio_out(uint32_t g, uint32_t v) { return 0; }
 uint32_t get_clock_rate(uint32_t c) { return 200000000; }
+int aga_arm_clock(uint32_t hz, uint32_t *a, uint32_t *b, uint32_t *c, uint32_t *d, int *t, uint32_t *thr) { return -1; }
 int bm_osd_lang_en(void) { return 1; }
+volatile int bm_bt_enable = 1;
 int bm_fat_find(const char *p, bm_file_t *f) { return -1; }
 int bm_fat_read(const bm_file_t *f, void *d, uint32_t n) { return -1; }
 void bm_net_link(int up) { links++; if (!up) down++; }
@@ -35,6 +37,30 @@ static void out(int chan, const uint8_t *p, int n)
     memcpy(f + 12, p, n);
 }
 static void answer(void) { uint8_t a[20] = { 0 }; put32(a, 1); put32(a + 8, (uint32_t)open_id << 16); out(0, a, 20); cmds_open = 0; }
+/* A 43455 joining an access point. Answer commands immediately, including
+   the indexed, little-endian btc_params query. */
+static const char *version;
+static int reads51, writes51, refuse51;
+static uint32_t param51;
+static void radio_answer(const uint8_t *buf)
+{
+    uint8_t a[80] = { 0 };
+    uint32_t op = get32(buf + 12), n = get32(buf + 16);
+    const uint8_t *s = buf + 28;
+    memcpy(a, buf + 12, 16);
+    int l = 4;
+    if (op == 262 && n >= 4 && !memcmp(s, "ver", 4)) {
+        l = strlen(version) + 1;
+        memcpy(a + 16, version, l);
+    } else if ((op == 262 || op == 263) && n >= 11 && !memcmp(s, "btc_params", 11)) {
+        if (n != (op == 262 ? 15 : 19) || get32(s + 11) != 51) bad++;
+        else if (op == 262) { reads51++; put32(a + 16, param51); }
+        else { writes51++; param51 = get32(s + 15); }
+        if (refuse51) { a[8] |= 1; put32(a + 12, -23); }
+    }
+    max_ = (uint8_t)(buf[4] + 21);
+    out(0, a, 16 + l);
+}
 static int cmd53(int fn, int write, uint32_t addr, int incr, uint8_t *buf, uint32_t len)
 {
     static uint8_t *cur; static int at;
@@ -47,6 +73,7 @@ static int cmd53(int fn, int write, uint32_t addr, int incr, uint8_t *buf, uint3
     if (write) {
         sent_len[buf[5] & 15] = len;
         if (dead) return 0;
+        if (version && !(buf[5] & 15)) { radio_answer(buf); return 0; }
         if ((buf[5] & 15) == 2 && (fc || fc_irq)) pushed++;
         if (asleep) { if ((buf[5] & 15) == 0) { cmds_open = 1; open_id = (uint16_t)(get32(buf + 20) >> 16); max_ = (uint8_t)(buf[4] + 21); } else data++; return 0; }
         if ((buf[5] & 15) == 0) { cmds++; if (++cmds_open > cmds_most) cmds_most = cmds_open; open_id = (uint16_t)(get32(buf + 20) >> 16); }
@@ -83,6 +110,16 @@ static void go_on(double s, int copy, int hears)
     }
 }
 static void check(const char *what, int ok) { printf("  %s %s\n", ok ? "ok    " : "FAILED", what); bad += !ok; }
+static void join_radio(int channel)
+{
+    w_nnets = 1; scpy(w_nets[0].ssid, w_join_ssid, 33);
+    w_nets[0].bssid[0] = 2; w_nets[0].channel = channel;
+    w_join_secure = 0; w_state = BM_WLAN_JOINING;
+    start_join();
+    link_up = 1;
+    bm_wlan_service();
+    check("WLAN is up", w_state == BM_WLAN_CONNECTED);
+}
 int main(void)
 {
     start(); go_on(60, 700, 1);
@@ -127,6 +164,27 @@ int main(void)
     check("Pi 3: a data frame is not longer than it says", sent_len[2] == 1532 && sent_len[0] == 1536);   /* 12 + 4 + 1514, whole words */
     chip_id = 0x4345; bm_wlan_tx(big, 1512); tx_max = (uint8_t)(tx_seq + 8); wake_ok = 0; tx_drain();
     check("the other chips: whole blocks as before", sent_len[2] == 1536);
+    start(); chip_id = 0x4345; chip_rev = 6; fwname = fw_name();
+    version = "wl0: version 7.45.241 (1a2f2fa CY) FWID 01-5209c09";
+    param51 = 0x190;
+    proto_init(); join_radio(36);
+    check("5 GHz: leave the firmware alone", !reads51 && !writes51);
+    join_radio(11);
+    check("43455, 2.4 GHz: adjust and verify coexistence", reads51 == 2 && writes51 == 1 && param51 == 0x1f0);
+    join_radio(1);
+    check("no repeated write on reconnect", writes51 == 1);
+    join_radio(36);
+    check("back on 5 GHz: restore the original value", writes51 == 2 && param51 == 0x190);
+    bm_bt_enable = 0; writes51 = 0; join_radio(11); bm_bt_enable = 1;
+    check("Bluetooth switched off: leave the firmware alone", !writes51 && param51 == 0x190);
+    writes51 = 0; param51 = 0x40ff; join_radio(11);
+    check("leave a custom value alone", !writes51 && param51 == 0x40ff);
+    refuse51 = 1; param51 = 0x190; join_radio(11);
+    check("no write after a failed read", !writes51);
+    refuse51 = 0; reads51 = 0; chip_rev = 9; proto_init(); join_radio(11);
+    check("43456: leave the firmware alone", !reads51 && !writes51);
+    chip_rev = 6; version = "wl0: version 7.45.286 (other)"; proto_init(); join_radio(11);
+    check("other firmware: leave it alone", !reads51 && !writes51);
     printf("%s\n", bad ? "FAILED" : "PASSED");
     return bad != 0;
 }

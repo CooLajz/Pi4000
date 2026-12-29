@@ -1345,13 +1345,53 @@ static int events_set(void)
     return rc;
 }
 
+/* Pi 4, bundled 43455 firmware: on channel 11, both Xbox pads advertised
+   but pairing ended in 0x3e. With WLAN off the 1914 paired.
+   Try the newer firmware's coexistence setting in RAM on 2.4 GHz only.
+   See RPi-Distro/bluez-firmware#13. Leave custom settings alone. */
+static int btc_43455, btc_changed, join_channel;
+static int btc_read51(uint32_t *value)
+{
+    uint8_t q[sizeof "btc_params" + 4] = "btc_params";
+    uint8_t b[4];
+    put32(q + sizeof "btc_params", 51);
+    int rc = ioctl_x(0, 262, q, sizeof q, b, sizeof b);
+    if (rc || ioc_resp_len < 4) return rc ? rc : -1;
+    *value = get32(b);
+    return 0;
+}
+
+static void btc_join(void)
+{
+    extern volatile int bm_bt_enable __attribute__((weak));
+    int shared = join_channel >= 1 && join_channel <= 14 && (!&bm_bt_enable || bm_bt_enable);   /* Bluetooth off: nothing to share */
+    if (!btc_43455 || (!shared && !btc_changed)) return;
+    uint32_t was, now, want = shared ? 0x1f0 : 0x190;
+    int rc = btc_read51(&was);
+    if (rc) { kprintf("[WLAN] btc_params 51: read failed (%d)\n", rc); return; }
+    if (btc_changed && was != 0x1f0) btc_changed = 0;
+    if (shared ? was != 0x190 : !btc_changed) {
+        kprintf("[WLAN] btc_params 51: keeping %x\n", was);
+        return;
+    }
+    uint8_t b[8];
+    put32(b, 51); put32(b + 4, want);
+    rc = iovar_set("btc_params", b, sizeof b);
+    if (!rc) { btc_changed = 1; rc = btc_read51(&now); }
+    if (rc) { kprintf("[WLAN] btc_params 51: %x to %x failed (%d)\n", was, want, rc); return; }
+    btc_changed = now == 0x1f0;
+    kprintf("[WLAN] btc_params 51: %x to %x, read back %x\n", was, want, now);
+}
+
 static int proto_init(void)
 {
     char ver[128];
+    btc_43455 = btc_changed = join_channel = 0;
     memset(ver, 0, sizeof ver);
     if (iovar_get("ver", ver, sizeof ver - 1) == 0) {
         for (int i = 0; ver[i]; i++) if (ver[i] == '\n' || ver[i] == '\r') ver[i] = ' ';
         kprintf("[WLAN] firmware: %s\n", ver);
+        btc_43455 = chip_id == 0x4345 && chip_rev == 6 && strstr(ver, "version 7.45.241 ");
     }
     iovar_set_int("bus:txglom", 0);                            /* no superframes to us */
     uint8_t mac[8];
@@ -1833,10 +1873,12 @@ static int start_join(void)
     put32(ss, sl);
     memcpy(ss + 4, w_join_ssid, sl);
     uint32_t jl = 36;
+    join_channel = 0;
     for (int i = 0; i < w_nnets; i++)
         if (!strcmp(w_nets[i].ssid, w_join_ssid) && (w_nets[i].bssid[0] | w_nets[i].bssid[1] | w_nets[i].bssid[2] |
                                                     w_nets[i].bssid[3] | w_nets[i].bssid[4] | w_nets[i].bssid[5])) {
             const uint8_t *b = w_nets[i].bssid;
+            join_channel = w_nets[i].channel;
             memcpy(ss + 36, b, 6);                                /* chanspec_num (ss+44) stays 0 */
             jl = 36 + 12;
             kprintf("[WLAN] access point %02x:%02x:%02x:%02x:%02x:%02x (%d dBm, channel %d, %d with this name)\n",
@@ -2256,6 +2298,7 @@ void bm_wlan_service(void)
                 int rc = iovar_set("mpc", z2, 4);
                 kprintf("[WLAN] power save: set %d, now %d (read %d), mpc off %d\n", rp, (int)get32(pm), rg, rc);
             }
+            btc_join();
             bm_net_link(1);
         } else if (join_fail || t - join_t > 20000000) {
             kprintf("[WLAN] join failed (%d)\n", join_fail);
