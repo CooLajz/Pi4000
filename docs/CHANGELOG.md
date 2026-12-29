@@ -2,6 +2,10 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.97
+
+- **USB keyboards without the boot protocol work** (all models), such as adapters for real Amiga keyboards made with an Arduino Leonardo or Pro Micro. Until now Pi4000 took only keyboards that offer the simple 8-byte boot report, as those of the shop do, and said "no keyboard, mouse or gamepad" to the others. Now it reads from the keyboard's own description where its keys are (new `bm_kbd.h`). A mouse on the same adapter works on the Pi 4, 400, 500 and 5; a joystick on the same adapter works too. Nothing changes for other keyboards and controllers. The menu without F11/F12: **Ctrl + Esc**, the floppies **Ctrl + Tab**, as on the Pi 400. Tested on the PC with the real driver of the Pi 4 to 5 and the layout of the Arduino libraries (`test_kbd_report.c`, `tools/tests/xhci`). **Not tested with a real adapter yet, on any model.**
+
 ## v1.96
 
 - **New: USB controllers on the Raspberry Pi 500 and Pi 5** (issue #68, thanks to GK-ICP for the report and the log). Until now their USB driver knew keyboards, mice, sound devices and sticks only and said "no keyboard, mouse or gamepad" to every controller. They take the same ones as the Pi 4 and 400 now, two at once, in any socket, plugged in at any time; F11 → Controller, Controller setup and CD32 pad work with them. The two USB controllers inside these models each count their devices from 1; the two places for controllers tell them apart. Tested on the PC with the real driver and made-up controllers on both, and in QEMU with keyboard, mouse and hub. **Not tested on a real Pi 500 or Pi 5 yet.**

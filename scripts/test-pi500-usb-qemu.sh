@@ -18,7 +18,7 @@ echo '#define AGA_FB_RESERVE 0
 touch "$T/inc/devicetree.h" "$T/inc/mmu.h" "$T/inc/A64.h"
 # bm_xhci.c takes "aga_glue.h" from its own folder first: work on copies
 mkdir -p "$T/machine/arm" "$T/tests/pi500_usb"
-cp "$ROOT"/machine/arm/{bm_xhci.c,pi500_xhci.h,pi500_fan.h,pi500.h,bm_usb_pad.h,bm_pad_proto.h,bm_mouse.h,bm_msc.c,bm_msc.h,bm_usb.h} "$T/machine/arm/"
+cp "$ROOT"/machine/arm/{bm_xhci.c,pi500_xhci.h,pi500_fan.h,pi500.h,bm_usb_pad.h,bm_pad_proto.h,bm_mouse.h,bm_kbd.h,bm_msc.c,bm_msc.h,bm_usb.h} "$T/machine/arm/"
 cp "$ROOT/tests/pi500_usb/test.c" "$T/tests/pi500_usb/"
 mkdir -p "$T/machine/Emu68/src/frf_usb"; cp -r "$ROOT/machine/Emu68/src/frf_usb/tinyusb" "$T/machine/Emu68/src/frf_usb/"      # v1.96: USB controllers
 aarch64-linux-gnu-gcc -mbig-endian -O2 -Wall -Wno-unused-function -ffreestanding -fno-builtin -nostdlib -static -no-pie \

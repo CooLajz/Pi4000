@@ -369,6 +369,39 @@ int main(int argc, char **argv)
     struct mdev u = { jd, uc, sizeof uc, uh, sizeof uh, 0, 0, 0 };
     plug(&u, 1); assert(!bm_pad_refused); unplug();
 
+    /* v1.97: an Arduino Leonardo as keyboard (an adapter for an Amiga keyboard): a serial port and one HID interface
+       without the boot protocol; mouse under report ID 1, keys under 2, as the Arduino libraries Mouse and Keyboard have them */
+#define AMOUSE 5, 1, 9, 2, 0xa1, 1, 9, 1, 0xa1, 0, 0x85, 1, 5, 9, 0x19, 1, 0x29, 3, 0x15, 0, 0x25, 1, 0x95, 3, 0x75, 1, 0x81, 2, 0x95, 1, 0x75, 5, 0x81, 3, \
+               5, 1, 9, 0x30, 9, 0x31, 9, 0x38, 0x15, 0x81, 0x25, 0x7f, 0x75, 8, 0x95, 3, 0x81, 6, 0xc0, 0xc0
+#define AKEYS  5, 1, 9, 6, 0xa1, 1, 0x85, 2, 5, 7, 0x19, 0xe0, 0x29, 0xe7, 0x15, 0, 0x25, 1, 0x75, 1, 0x95, 8, 0x81, 2, 0x95, 1, 0x75, 8, 0x81, 3, \
+               0x95, 6, 0x75, 8, 0x15, 0, 0x25, 0x73, 5, 7, 0x19, 0, 0x29, 0x73, 0x81, 0, 0xc0
+#define ASTICK 5, 1, 9, 4, 0xa1, 1, 0x85, 3, 5, 9, 0x19, 1, 0x29, 8, 0x15, 0, 0x25, 1, 0x75, 1, 0x95, 8, 0x81, 2, 5, 1, 9, 0x30, 9, 0x31, 0x15, 0, 0x26, 0xff, 0, 0x75, 8, 0x95, 2, 0x81, 2, 0xc0
+#define ACFG(n) CH(100, 3), 8, 11, 0, 2, 2, 2, 1, 0, ITF(0, 1, 2, 2, 0), 5, 0x24, 0, 0x10, 1, 5, 0x24, 1, 1, 1, 4, 0x24, 2, 6, 5, 0x24, 6, 0, 1, EP(0x81, 16, 64), \
+                ITF(1, 2, 10, 0, 0), 7, 5, 2, 2, 64, 0, 0, 7, 5, 0x83, 2, 64, 0, 0, ITF(2, 1, 3, 0, 0), HD(n), EP(0x84, 64, 1)
+    {
+        static const uint8_t ad_[] = DD(0xef, 0x2341, 0x8036, 1, 2, 3), nd[] = DD(0, 0x1234, 0x5678, 1, 2, 3);
+        static const uint8_t ah[] = { AMOUSE, AKEYS }, as_[] = { AKEYS, ASTICK };
+        static const uint8_t ac[] = { ACFG(sizeof ah) }, asc[] = { ACFG(sizeof as_) };
+        struct mdev a = { ad_, ac, sizeof ac, ah, sizeof ah, 0, 0, 0 };
+        keys = mice = 0; memset(&native_keyboard, 0, sizeof native_keyboard);
+        plug(&a, 1); assert(!strstr(heard, "proto") && !bm_pad_refused && !frf_tinyusb_gamepad_count() && neps == 1 && eps[0].kind == 1 && eps[0].k.id == 2);
+        SEND(9, 2, 0, 0, 4, 0, 0, 0, 0, 0); assert(keys == 1);                                      /* A */
+        SEND(9, 2, 2, 0, 4, 5, 0, 0, 0, 0); assert(keys == 3);                                      /* and Shift, B */
+        SEND(9, 1, 1, 5, 0xfb, 0); assert(keys == 3 && mice == 1 && mouse_b == 1);                  /* the mouse: no key goes up */
+        SEND(9, 2, 0, 0, 0, 0, 0, 0, 0, 0); assert(keys == 6);
+        SEND(9, 2, 0, 0); SEND(9, 7, 0, 0, 9, 9, 9, 9, 9, 9); assert(keys == 6 && mice == 1);       /* too short, unknown: nothing */
+        unplug();
+        /* with a joystick under ID 3: both work */
+        struct mdev b2 = { ad_, asc, sizeof asc, as_, sizeof as_, 0, 0, 0 };
+        plug(&b2, 1); assert(frf_tinyusb_gamepad_count() == 1);
+        SEND(9, 2, 0, 0, 4, 0, 0, 0, 0, 0); assert(keys == 7);
+        SEND(9, 3, 1, 128, 128); SEND(9, 3, 1, 255, 128); assert(joy[1] == 3 && fire[1] && keys == 7);
+        SEND(9, 2, 0, 0, 0, 0, 0, 0, 0, 0); assert(keys == 8 && joy[1] == 3);
+        unplug();
+        /* the same from a controller of the shop: a controller, as before */
+        b2.dd = nd; plug(&b2, 1); assert(frf_tinyusb_gamepad_count() == 1 && !eps[0].k.ok); SEND(9, 2, 0, 0, 4, 0, 0, 0, 0, 0); assert(keys == 8); unplug();
+    }
+
 #ifdef AGA_PI5
     x.dd = xd; x.no_str = 0;
     second_up((uintptr_t)mem);
