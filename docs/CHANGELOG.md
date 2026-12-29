@@ -2,6 +2,10 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v1.99
+
+- **A folder with only the Mac's own files left in it can be deleted.** The Mac leaves files such as `._name` and `.DS_Store` in folders. Pi4000 did not list them, but counted them when the folder was to go: "not empty", with nothing to be seen in it. They go with the folder now. Any other file or folder in there still keeps it, and nothing is touched then. The network share also shows other names with a dot in front (`.backdrop`), so that nothing invisible is in the way. Tested on the PC on FAT32 and exFAT and over the network with smbclient (`tools/tests/smb/macdir.sh`); before, the same test failed. Not tested with a Mac.
+
 ## v1.98
 
 - **WLAN: the search for networks works without a saved one** (issue #73, thanks to pentode1 for the log; all models). F11 → WLAN → Network said "No network found" within a moment, every time. A search has a limit of 15 seconds, and it was compared with a time taken before the search began: the search counted as too long at once and ended, while the chip was still sending what it had found. The search for a network that is already saved goes another way and was not affected, so this hit new cards. The fault has been in there since v1.28; why the same Pi found its networks with v1.66 is not certain. On the PC with the real driver: before, nothing found; now the network is found, a second search too, and a chip that never ends is given up after 15 seconds (`test_v187_wlanhang.c`). **Not tested on a real Pi yet.**

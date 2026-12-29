@@ -488,6 +488,25 @@ static int fat_list_nl(const char *dir, walk_fn cb, void *ctx)
     return walk_all(&d, cb, ctx, 0);
 }
 
+/* what a Mac leaves in every folder: ._name and .DS_Store. Lists do not show it */
+static int mac_junk(const bm_file_t *f)
+{
+    return !f->is_dir && f->name[0] == '.' && (f->name[1] == '_' || (strlen(f->name) == 9 && ieq(f->name, ".DS_Store", 9)));
+}
+struct vis_ctx { walk_fn cb; void *ctx; };
+static int vis_cb(const bm_file_t *f, void *v)
+{
+    struct vis_ctx *c = v;
+    return mac_junk(f) ? 0 : c->cb(f, c->ctx);
+}
+static int fat_list_all_nl(const char *dir, walk_fn cb, void *ctx)
+{
+    bm_file_t d;
+    struct vis_ctx c = { cb, ctx };
+    if (fat_find_nl(dir, &d) || !d.is_dir) return -1;
+    return walk_all(&d, vis_cb, &c, 1);
+}
+
 /* ---- reading -------------------------------------------------------------- */
 
 static int fat_read_at_nl(const bm_file_t *f, uint64_t off, void *buf, uint32_t len)
@@ -1130,6 +1149,33 @@ static int dir_empty(const bm_file_t *dir)
     }
 }
 
+/* v1.98: a folder with nothing left in it but the Mac's own files: nobody can see
+   them, so nobody could delete the folder ("not empty"; the Mac could not replace
+   a game's folder on the share). They go with it. Anything else in there - any
+   other file, any folder - and nothing at all is touched. */
+struct junk_ctx { bm_file_t f; int junk, other; };
+static int junk_cb(const bm_file_t *f, void *v)
+{
+    struct junk_ctx *c = v;
+    if (!mac_junk(f)) { c->other = 1; return 1; }
+    if (!c->junk++) c->f = *f;
+    return 0;
+}
+static int drop_junk(const bm_file_t *dir)
+{
+    for (;;) {
+        struct junk_ctx c;
+        memset(&c, 0, sizeof c);
+        if (walk_all(dir, junk_cb, &c, 1) < 0) return BM_FAT_E_IO;
+        if (c.other) return BM_FAT_E_NOTEMPTY;
+        if (!c.junk) return dir_empty(dir) ? 0 : BM_FAT_E_NOTEMPTY;
+        int r = mark_deleted(&c.f);
+        if (r) return r;
+        if (c.f.clus >= 2) { chain_t ch = chain_of_file(&c.f); free_chain(&ch); }
+        if (flush()) return BM_FAT_E_IO;
+    }
+}
+
 static int lookup_in(const bm_file_t *dir, const char *name, bm_file_t *out)
 {
     struct find_ctx c = { name, (int)strlen(name), out, 0 };
@@ -1333,8 +1379,8 @@ static int fat_delete_nl(const char *path)
     if (!f_ok) return BM_FAT_E_IO;
     if (fat_find_nl(path, &f)) return BM_FAT_E_NOTFOUND;
     if (!f.dirent_lba) return BM_FAT_E_TYPE;           /* the root */
-    if (f.is_dir && !dir_empty(&f)) return BM_FAT_E_NOTEMPTY;
-    int r = mark_deleted(&f);
+    int r = f.is_dir && !dir_empty(&f) ? drop_junk(&f) : 0;
+    if (!r) r = mark_deleted(&f);
     if (r) return r;
     if (f.clus >= 2) {
         chain_t ch = f.is_dir ? chain_of_dir(&f) : chain_of_file(&f);
@@ -1449,6 +1495,8 @@ int bm_fat_is_exfat(void) { return f_ok && f_exfat; }
 int bm_fat_find(const char *path, bm_file_t *out) { fat_lock(); int r = fat_find_nl(path, out); fat_unlock(); return r; }
 int bm_fat_list(const char *dir, int (*cb)(const bm_file_t *f, void *ctx), void *ctx)
 { fat_lock(); int r = fat_list_nl(dir, cb, ctx); fat_unlock(); return r; }
+int bm_fat_list_all(const char *dir, int (*cb)(const bm_file_t *f, void *ctx), void *ctx)
+{ fat_lock(); int r = fat_list_all_nl(dir, cb, ctx); fat_unlock(); return r; }
 int bm_fat_list_dir(const bm_file_t *d, int (*cb)(const bm_file_t *f, void *ctx), void *ctx)
 {
     if (!d->is_dir) return -1;
