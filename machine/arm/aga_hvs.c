@@ -3652,7 +3652,7 @@ static void toast(const char *a, const char *b)
 volatile uint32_t bm_core2_beat, bm_core2_step;   /* start.c: core 2's rounds, and where it is */
 static void trouble_toast(uint64_t t)
 {
-    extern volatile uint32_t bm_sd_ev, bm_sd_lba, bm_sd_wr;
+    extern volatile uint32_t bm_sd_ev, bm_sd_lba, bm_sd_wr, bm_sd_busy;
     extern volatile int bm_sd_rc, bm_sd_gone;
     static struct bm_trouble tr;
     static uint64_t next;
@@ -3663,9 +3663,9 @@ static void trouble_toast(uint64_t t)
     if (((m >> (m & 0xff ? 0 : 8)) & 3) != 3) return;          /* core 3 alone: it has nothing to do with the card */
     next = t + f / 4;
     char s[64];
-    if (!trouble_look(&tr, t, f, osd_en(), bm_sd_ev, bm_sd_rc, bm_sd_gone, bm_sd_lba, bm_sd_wr, bm_core2_beat, bm_core2_step, s)) return;
+    if (!trouble_look(&tr, t, f, osd_en(), bm_sd_ev, bm_sd_rc, bm_sd_gone, bm_sd_lba, bm_sd_wr, bm_sd_busy, bm_core2_beat, bm_core2_step, s)) return;
     if (strcmp(s, toast_text)) toast(s, 0);
-    toast_until = t + 10 * f;
+    toast_until = t + (bm_sd_busy ? 1 : 10) * f;
 }
 static int toast_on(void)
 {

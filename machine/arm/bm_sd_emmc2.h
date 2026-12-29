@@ -158,12 +158,17 @@ static int wait_tran(void)
 {
     uint64_t t0 = now_us();
     uint64_t heard = t0;
+    s_state = -1;
     for (;;) {
         if (cmd(13, s_rca << 16, R_48 | F_CRC | F_INDEX, 0) == 0) {
-            if (((erd(E_RESP0) >> 9) & 0xf) == 4) return 0;
             heard = now_us();
+            s_state = (int)((erd(E_RESP0) >> 9) & 0xf);
+            if (s_state == 4) { busy_over(heard - t0, 1); return 0; }
         }
-        if (now_us() - t0 > SD_BUSY_US || now_us() - heard > 1000000) return -1;    /* busy for too long, or silent */
+        uint64_t us = now_us() - t0;
+        /* v1.97: only a card that writes gets the minute; other states had five seconds, as before */
+        if (us > (s_state == 7 ? SD_BUSY_US : 5000000u) || now_us() - heard > 1000000) { busy_over(us, 0); return -1; }    /* busy for too long, or silent */
+        busy_note(us);
         uint64_t w = s_ready ? meanwhile() : 0;
         t0 += w; heard += w;
         if (w < 100) delay_us(100 - (uint32_t)w);

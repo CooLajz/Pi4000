@@ -19,7 +19,26 @@ static int      s_shared;       /* see bm_sd_set_shared() */
 static int      s_hc;           /* 1 = SDHC/SDXC (block addressing) */
 static uint32_t s_rca;
 static uint32_t s_cid[4];                   /* which card it is */
-#define SD_BUSY_US 5000000u                 /* v1.88: a card may be busy with itself for longer than the second it had (Linux: 10 s) */
+/* v1.97 (issue #62): how long a card may be busy with itself. After many small
+   writes some take their time, longer than the five seconds they had here: then
+   they were reset in the middle of it and did not come back. As long as the
+   card answers "busy" it is waited for; a minute, then something is wrong. At
+   the start (not ready yet) five seconds, the Amiga shall come up. */
+#define SD_BUSY_US (s_ready ? 60000000u : 5000000u)
+volatile uint32_t bm_sd_busy;               /* seconds the card has been busy, for the message on the screen (bm_trouble.h) */
+static int      s_state = -1;               /* the card's last answer: 4 ready, 5 sends, 6 receives, 7 writes; -1 none */
+static void busy_note(uint64_t us)
+{
+    extern volatile uint32_t bm_core2_beat __attribute__((weak));
+    if (us < 1000000u) return;
+    if (&bm_core2_beat) bm_core2_beat++;    /* waiting is not hanging */
+    bm_sd_busy = (uint32_t)(us / 1000000u);
+}
+static void busy_over(uint64_t us, int ok)
+{
+    if (us >= 1000000u) kprintf("[BM-SD] the card was busy for %u ms (state %d)%s\n", (uint32_t)(us / 1000u), s_state, ok ? "" : " - given up");
+    bm_sd_busy = 0;
+}
 static uint32_t s_sectors;                  /* the card's size (CSD), 0 = unknown */
 uint32_t bm_sd_sectors(void) { return s_sectors; }
 
@@ -205,14 +224,23 @@ static int wait_tran(void)
 {
     uint64_t t0 = now_us();
     uint64_t heard = t0;
+    uint32_t stops = 0;
+    s_state = -1;
     for (;;) {
         uint32_t st;
         if (card_status(&st) == 0) {
-            if (((st >> 9) & 0xf) == 4 && (st & (1u << 8))) return 0;
             heard = now_us();
+            s_state = (int)((st >> 9) & 0xf);
+            if (s_state == 4 && (st & (1u << 8))) { busy_over(heard - t0, 1); return 0; }
+            /* still in the middle of a transfer that is over here: told to stop, once a second */
+            if ((s_state == 5 || s_state == 6) && heard - t0 > (stops + 1) * 1000000ull) { stops++; cmd(12, 0, 0, 0); }
         }
-        if (now_us() - t0 > SD_BUSY_US || now_us() - heard > 1000000) return -1;    /* busy for too long, or silent */
-        delay_us(50);
+        uint64_t us = now_us() - t0;
+        int lost = s_state >= 0 && s_state < 4;                                    /* not selected any more: no use waiting */
+        if (us > SD_BUSY_US || now_us() - heard > 1000000 || (lost && us > 1000000)) { busy_over(us, 0); return -1; }
+        busy_note(us);
+        us /= 8;                                                                   /* asked less often the longer it takes, as Linux does */
+        delay_us(us < 50 ? 50 : us > 10000 ? 10000 : (uint32_t)us);
     }
 }
 
@@ -374,9 +402,10 @@ static void unhook(void)
 /* ---- several blocks in one command (v1.95, issue #62) -----------------------
    Until v1.94 every 512-byte block was a command of its own here, up to a
    thousand writes a second: slow, and hard work for a card, which writes much
-   larger pages inside. As Linux's bcm2835-sdhost does: the number of blocks
-   first (CMD23), then CMD18 / CMD25, and no stop command. A card that does not
-   know CMD23 is stopped with CMD12. When it goes wrong the same blocks go one
+   larger pages inside. As Linux's bcm2835-sdhost does: reading, the number of
+   blocks first (CMD23), then CMD18, and no stop command; a card that does not
+   know CMD23 is stopped with CMD12. Writing (v1.97), always CMD25 and CMD12:
+   Linux does not use CMD23 for writing with this controller. When it goes wrong the same blocks go one
    by one as before, after three failures in a row for good. */
 #define MULTI_MAX 128u              /* blocks per command (64 KB) */
 static int s_multi_off;             /* 1 = this card or controller will not: one block per command */
@@ -386,7 +415,7 @@ static int xfer_multi(uint32_t lba, uint32_t count, uint8_t *buf, int is_read)
 {
     uint32_t addr = s_hc ? lba : lba * 512u;
     int counted = 0;
-    if (s_cmd23 >= 0) {
+    if (is_read && s_cmd23 >= 0) {
         int rc = cmd(23, count, 0, 0);
         if (!rc && !(rd(SDRSP0) & (1u << 22))) { s_cmd23 = 1; counted = 1; }      /* bit 22: illegal command */
         else if (s_cmd23) return -10;                                            /* it knew it before: trouble */
@@ -443,7 +472,7 @@ static int xfer_multi(uint32_t lba, uint32_t count, uint8_t *buf, int is_read)
 /* after a transfer that went wrong: the controller from scratch, with nothing
    left of the transfer, the card told to stop (an error here only means it had
    stopped already), back to "tran" */
-static void multi_recover(void)
+static int multi_recover(void)
 {
     ctl_reset();
     wr(SDHCFG, s_hcfg);
@@ -451,7 +480,7 @@ static void multi_recover(void)
     unhook();
     cmd(12, 0, 0, 0);
     unhook();
-    wait_tran();
+    return wait_tran();
 }
 
 static int xfer(uint32_t lba, uint32_t count, uint8_t *buf, int is_read)
@@ -465,11 +494,12 @@ static int xfer(uint32_t lba, uint32_t count, uint8_t *buf, int is_read)
         if (m > 1 && !s_multi_off && !s_shared) {
             int rc = xfer_multi(lba + i, m, buf + i * 512u, is_read);
             if (!rc) { s_multi_fails = 0; i += m; continue; }
-            multi_recover();
+            int away = multi_recover();
             /* the same blocks again, one by one (writing them twice does no harm) */
             if (++s_multi_fails >= 3) s_multi_off = 1;
             kprintf("[BM-SD] %s of %u blocks at LBA %u in one command failed (%d)%s\n", is_read ? "read" : "write",
                     m, lba + i, rc, s_multi_off ? " - from now on one block per command" : " - one by one");
+            if (away) return rc;                             /* it had its time: started again (bm_sd_again.h) */
         }
         for (uint32_t k = 0; k < m; k++, i++) {
             uint8_t *b = buf + i * 512u;
@@ -479,6 +509,7 @@ static int xfer(uint32_t lba, uint32_t count, uint8_t *buf, int is_read)
             for (int tries = 0; tries < 3 && rc; tries++) {
                 rc = xfer_block(lba + i, aligned ? b : (uint8_t *)tmp, is_read);
                 if (rc) unhook();
+                if (rc == -6) break;                             /* waited for already, for long enough */
                 if (rc && !s_shared && wait_tran()) break;       /* it does not answer: no use asking twice more */
             }
             if (rc) {

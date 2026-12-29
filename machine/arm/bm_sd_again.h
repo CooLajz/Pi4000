@@ -65,7 +65,7 @@ static int sda_xfer(uint32_t lba, uint32_t count, uint8_t *buf, int is_read)
     if (sda_restart()) return rc;
     rc = xfer(lba, count, buf, is_read);
     if (!rc) kprintf("[BM-SD] done at the second go\n");
-    else sda_bad = lba + 1;
+    else if (s_state == 4) sda_bad = lba + 1;       /* v1.97: only if the card is fine apart from that */
     return rc;
 }
 #endif
