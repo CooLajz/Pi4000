@@ -40,6 +40,7 @@ PKG="${NEW%.img}-update.zip"
 BASE="$ROOT/scripts/update-base"
 die() { echo "make-update: $*" >&2; exit 1; }
 [[ -f "$NEW" ]] || die "$NEW missing (scripts/make-image.sh first)"
+NEW="$(cd "$(dirname "$NEW")" && pwd)/$(basename "$NEW")"; PKG="${NEW%.img}-update.zip"      # zip runs in another folder
 command -v mcopy >/dev/null || die "mcopy missing (mtools)"
 command -v zip >/dev/null || die "zip missing (apt install zip)"
 
