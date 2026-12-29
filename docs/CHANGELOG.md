@@ -2,6 +2,10 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## Next version
+
+- **Disk images with long names can be inserted** (issue #77, thanks to Whirlinurd; all models). The F12 list kept only the first 63 characters of a name and then looked for a file of that shorter name: "Could not read the image". It now keeps the name as the card has it, up to 95 characters, in folders as well. The same limit is gone from the lists of hard disk and CD images and from what is written to the `.uae`, so such a disk is there again after a restart. Test: `tests/test_long_names.c`.
+
 ## v1.99
 
 - **Copies of the Switch Pro Controller that paired, but whose buttons did nothing** (Bluetooth, all models; seen with one on a Pi 400). The log shows that it answered both commands of the start and then never sent a report. If a Switch controller sends nothing for a second, it now gets the longer start that Linux uses; if it still sends nothing, the simple report mode is set and its state is asked for again and again, as every answer carries the buttons. Controllers that send at once get exactly the commands they got before. Tested on the PC with made-up controllers (`tests/test_bt_switch.c`). **Which of the steps helps this one is not known before it is tried on the Pi; the log says it.**

@@ -28,7 +28,7 @@ extern void *tlsf;
 #define RUN_MAX 4096            /* folder files; images get exactly what they need */
 
 struct unit {
-    char      file[96];       /* "amiga/hdf/work.hdf", or the folder "amiga/hdd/Work" */
+    char      file[224];      /* "amiga/hdf/work.hdf", or the folder "amiga/hdd/Work" */
     int       folder;
     uint32_t  blocks;
     int       readonly;
@@ -92,7 +92,7 @@ static int add_unit(const char *dos, int dosn, const char *path, int pathn, int 
     memset(u, 0, sizeof *u);
     int bn;
     const char *b = base_of(path, pathn, &bn);
-    char name[64];
+    char name[96];
     scopy(name, b, bn, sizeof name);
     if (!name[0]) return -2;
     if (pathn > 10 && ieqn(path, "amiga/hdf/", 10)) scopy(u->file, path, pathn, sizeof u->file);
