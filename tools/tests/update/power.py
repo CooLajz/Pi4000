@@ -41,7 +41,7 @@ def boot(p): return tree(p, 1048576)
 def data(p): return tree(p, 133120 * 512)
 def fsck(path, at, size):                       # clusters nobody owns are allowed, two owners never
     with open(path, 'rb') as f, open(w + '/p', 'wb') as o: f.seek(at); o.write(f.read(size))
-    r = subprocess.run(['fsck.fat', '-n', w + '/p'], capture_output=True, text=True).stdout
+    r = subprocess.run(['fsck.fat', '-n', w + '/p'], capture_output=True, text=True).stdout.replace(w, '')   # the folder's random name may hold a 'Bad'
     assert 'share clusters' not in r and 'chain length is < ' not in r and 'Bad' not in r, r
 
 def package(name, ini, boot_files=neu, tools=tools_new, extra=()):
