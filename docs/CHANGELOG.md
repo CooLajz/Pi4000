@@ -8,6 +8,7 @@ Newest version at the top. Each section can be copied as it is into the text of 
 - **Floppy images have memory of their own** (all models): 12 MB of the Pi's RAM outside the kernel's 16 MB. With four floppies in at power-on, v1.94 on a Pi 500 had 2,744 KB left for everything else: WLAN found no room for its firmware, and after an Amiga reset there was no hard disk ("[BM-HD] no memory for the page", 297 KB free). In return the Amiga has 12 MB less of the Pi's memory. New PC test `test_disk_memory.c`. Tested on a Pi 500 with four floppies in at power-on: WLAN connects, and the hard disk is there after an Amiga reset. **Not tested on the other models.**
 - **Screenshots of the Amiga's own screen work with little memory free** (all models; seen on a Pi 500 with four floppies in: "Screenshot: no picture"). The picture was copied whole first, 1.3 MB. If that does not fit, it is now read line by line while the file is written, as Picasso96 screens have been since v1.45. New PC test `test_shot_memory.c`. Tested on a Pi 500 with four floppies in; **not tested on the other models.**
 - **WLAN says "Not enough memory" when that is the reason** (all models): the menu showed "Firmware missing (amiga/wlan)" although the file was there; the log now names the file and its size. New PC test `test_wlan_memory.c`.
+- **The USB test in QEMU builds again** (`scripts/test-pi500-usb-qemu.sh`, for developers): since v1.92 the Pi 500's USB driver includes `pi500_fan.h`, and the script did not copy that file. Nothing changes in the kernels.
 
 ## v1.95
 
