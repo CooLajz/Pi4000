@@ -4,7 +4,7 @@ Newest version at the top. Each section can be copied as it is into the text of 
 
 ## v1.99
 
-- **A folder with only the Mac's own files left in it can be deleted.** The Mac leaves files such as `._name` and `.DS_Store` in folders. Pi4000 did not list them, but counted them when the folder was to go: "not empty", with nothing to be seen in it. They go with the folder now. Any other file or folder in there still keeps it, and nothing is touched then. The network share also shows other names with a dot in front (`.backdrop`), so that nothing invisible is in the way. Tested on the PC on FAT32 and exFAT and over the network with smbclient (`tools/tests/smb/macdir.sh`); before, the same test failed. Not tested with a Mac.
+- **A folder with only the Mac's own files left in it can be deleted.** The Mac leaves files such as `._name` and `.DS_Store` in folders. Pi4000 did not list them, but counted them when the folder was to go: "not empty", with nothing to be seen in it. They go with the folder now. Any other file or folder in there still keeps it, and nothing is touched then. The network share also shows other names with a dot in front (`.backdrop`), so that nothing invisible is in the way. This is very likely why the Mac Finder said "in use" every other time when a folder on the share was replaced: the first try emptied the folder and failed at the folder itself, the next one copied into the empty folder. The log names what keeps a folder from going. Tested on the PC on FAT32 and exFAT and over the network with smbclient (`tools/tests/smb/macdir.sh`); before, the same test failed. Not tested with a Mac.
 
 ## v1.98
 

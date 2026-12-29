@@ -1157,7 +1157,7 @@ struct junk_ctx { bm_file_t f; int junk, other; };
 static int junk_cb(const bm_file_t *f, void *v)
 {
     struct junk_ctx *c = v;
-    if (!mac_junk(f)) { c->other = 1; return 1; }
+    if (!mac_junk(f)) { c->other = 1; c->f = *f; return 1; }
     if (!c->junk++) c->f = *f;
     return 0;
 }
@@ -1167,8 +1167,13 @@ static int drop_junk(const bm_file_t *dir)
         struct junk_ctx c;
         memset(&c, 0, sizeof c);
         if (walk_all(dir, junk_cb, &c, 1) < 0) return BM_FAT_E_IO;
-        if (c.other) return BM_FAT_E_NOTEMPTY;
-        if (!c.junk) return dir_empty(dir) ? 0 : BM_FAT_E_NOTEMPTY;
+        if (c.other) { kprintf("[BM-FAT] %s: not empty, \"%s\" is in it\n", dir->name, c.f.name); return BM_FAT_E_NOTEMPTY; }
+        if (!c.junk) {
+            if (dir_empty(dir)) return 0;
+            kprintf("[BM-FAT] %s: not empty, a damaged entry is in it\n", dir->name);
+            return BM_FAT_E_NOTEMPTY;
+        }
+        kprintf("[BM-FAT] %s: \"%s\" goes with the folder\n", dir->name, c.f.name);
         int r = mark_deleted(&c.f);
         if (r) return r;
         if (c.f.clus >= 2) { chain_t ch = chain_of_file(&c.f); free_chain(&ch); }
