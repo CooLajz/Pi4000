@@ -10,8 +10,10 @@ Newest version at the top. Each section can be copied as it is into the text of 
 - **A warning in red** if a version makes the settings useless, or if it needs the full image.
 - Only GitHub is contacted, over an encrypted connection with checked certificates, and only when the window is opened. Nothing about the Pi or its user is sent.
 - **The update package is a ZIP now** instead of 7z (`Pi4000vX.XX-update.zip`): the same file for the menu and by hand, and every PC opens it without an extra program. It holds everything that changed since v1.93, so versions may be skipped.
+- **The log has a switch in the menu** (F11 → System → Log): on and off at once, no Save needed, and it stays that way for the next starts. The file `amiga/sys/log.txt` is made by Pi4000. Switched off, a file that is there stays and is left alone. If the switch was never used, an empty file switches the log on, as before – for a Pi without a picture.
+- F11 → System: a line sets the update's rows apart.
 - FAT32 cards: a file deleted at the moment the power went could come back under its short name (`KERNEL~1.IMG`). The short entry goes first now.
-- New tests: `tools/tests/update` (the update with power cuts, the connection on the PC and in the kernel's big-endian, all of it in QEMU). **Not tested on a real Pi yet: the update over WLAN.**
+- New tests: `tools/tests/update` (the update with power cuts, the connection on the PC and in the kernel's big-endian, all of it in QEMU). Looking for a new version works on a real Pi 400 over WLAN. **Not tested on a real Pi yet: the installation.**
 
 ## v1.93
 

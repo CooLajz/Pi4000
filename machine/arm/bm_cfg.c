@@ -943,6 +943,8 @@ static void card_load(void)
         }
         kv_get(ini_text, "usbauto", c, sizeof c);     /* v1.57: mount a USB stick when plugged in */
         { extern volatile int bm_usb_auto; bm_usb_auto = ieq(c, "on") || ieq(c, "an") || ieq(c, "1"); }
+        kv_get(ini_text, "log", c, sizeof c);         /* v1.94: F11 -> System -> Log; not there: log.txt decides */
+        { extern volatile int bm_log_want; if (c[0]) bm_log_want = ieq(c, "on") || ieq(c, "an") || ieq(c, "1"); }
         kv_get(ini_text, "smoothscroll", c, sizeof c);   /* v1.75: the Amiga follows the display (bm_follow.h); v1.81: hdmi = the other way round */
         { extern volatile int bm_follow_on; bm_follow_on = ieq(c, "hdmi") ? 2 : ieq(c, "on") || ieq(c, "an") || ieq(c, "1");
 #ifdef AGA_PI5
@@ -2259,6 +2261,21 @@ static int kbjoy_from_text(const char *t)
     if (ieq(v, "kbd1")) return 2;
     if (ieq(v, "kbd3")) return 3;
     return 0;                                   /* none, joy0 ...: no keyboard joystick */
+}
+
+/* v1.94: F11 -> System -> Log. At once, and noted without "Save": whoever looks
+   for a fault restarts next. Only this line changes in the file - ini_text is
+   what is on the card. Runs where Save runs. */
+void bm_osd_log_set(int on)
+{
+    extern volatile int bm_log_want;
+    bm_file_t f;
+    bm_log_want = !!on;
+    if (!sd_ok || !ini_text) return;
+    kv_set(ini_text, &ini_len, INI_CAP, "log", on ? "on" : "off");
+    bm_fat_invalidate();
+    if (bm_fat_find("amiga/dat/bm-amiga.ini", &f) || bm_fat_rewrite(&f, ini_text, ini_len))
+        kprintf("[BM-CFG] log=%s not written to bm-amiga.ini\n", on ? "on" : "off");
 }
 
 void bm_osd_defaults(void)

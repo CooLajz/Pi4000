@@ -12,19 +12,20 @@
 > tried it on a real one so far**. It is only for the **newer board, "Rev 1.1"** (chip BCM2712 D0); the older "Rev 1.0" is not
 > supported.
 >
-> **Do you own a Pi 5? I would be very happy about your `log.txt`** – whether it works or not! Write the full image, make an
-> empty file `log.txt` in the folder `amiga/sys` on the drive PI4000, start again and send the file in an
-> [issue](https://github.com/simplemusic-repo/Pi4000/issues). No picture, or no such drive after the first start? Then a
-> photo of the screen, or how the green LED flashes, helps just as much. [More about the Pi 5](#raspberry-pi-5-beta)
+> **Do you own a Pi 5? I would be very happy about your `log.txt`** – whether it works or not! Write the full image, switch on
+> **F11 → System → Log**, start again and send the file `amiga/sys/log.txt` from the drive PI4000 in an
+> [issue](https://github.com/simplemusic-repo/Pi4000/issues). No picture? Then make an empty file with that name
+> on the drive yourself, that switches the log on too. No such drive either? A photo of the screen, or how the green
+> LED flashes, helps just as much. [More about the Pi 5](#raspberry-pi-5-beta)
 
 > **Thank you** to **hrwath** and **nobody**, both from the
 > [English Amiga Board](https://eab.abime.net/), for their patches: the Pi 500, the A4000 Kickstarts,
 > a much faster chipset core and sprites, and many fixes. Details [below](#origins-thanks-and-licences).
 
-> **Coming from an earlier test image?** If there is a file `log.txt` in the
-> folder `amiga/sys` on the SD card, Pi4000 keeps a diagnostic log. It is only
-> meant for tests and slows the Amiga down a little. Delete it unless you are
-> asked for a log. Since v1.30 Pi4000 no longer makes this file by itself.
+> **Having a problem?** Switch on **F11 → System → Log** (since v1.94), repeat what
+> goes wrong and send the file `amiga/sys/log.txt` from the drive PI4000 with your
+> report. Switch it off again afterwards, as it slows the Amiga down a little.
+> Before v1.94: an empty file with this name switches the log on.
 
 > **Do games stutter while scrolling?** Out of the box Pi4000 uses the
 > resolution your monitor likes best – often at 60 Hz. For silky-smooth
@@ -209,7 +210,7 @@ No Kickstart ROMs, no AmigaOS and no games are included.
 | `amiga/dat` | Pi4000's own files (`amiga/` holds only folders): |
 | `amiga/dat/bm-amiga.ini` | Menu language, floppy turbo, Pi clock, mouse speed, sound (output, CD music, floppy sounds, stereo, filter), Bluetooth on/off, welcome window |
 | `amiga/dat/uhr.txt` | The Amiga's clock at the last power-off – Pi4000 makes it by itself |
-| `amiga/sys/log.txt` | The only file in `amiga/sys`, which is also on the network share. For troubleshooting: only while this file exists, Pi4000 collects a log and writes it into it. Make an empty file with this name to switch the log on, delete it to switch it off |
+| `amiga/sys/log.txt` | The only file in `amiga/sys`, which is also on the network share. For troubleshooting: Pi4000 writes its log into it while **F11 → System → Log** is on. Switched off, the file stays but nothing more is written. If that was never switched, an empty file with this name switches the log on, as before v1.94 – handy without a picture |
 | `amiga/dat/monitor.txt`, `bluetooth.txt` | Screen size and paired controllers – Pi4000 makes them by itself |
 | `amiga/dat/wlan.txt` | WLAN on/off, the last chosen network with its password and the password of the network share (`smb_password=`, default `amiga`), all in plain text – Pi4000 makes it by itself |
 | `amiga/bt`, `amiga/wlan` | Firmware for the Pi's radio chip (Bluetooth and WLAN), with licence |
@@ -250,7 +251,7 @@ menu), **F11**/**F12** close at once. Held arrow keys repeat.
 
 | Area | Contents |
 |---|---|
-| System | Kickstart, CPU (always 68040 JIT), CPU speed (full or like a real 68000 to 68060; also from the Shell with `CPUSpeed`), Chip RAM speed (real 7 MHz like an A4000, or fast like Amiberry/WinUAE), Pi clock, measured clock and temperature, chipset AGA/ECS, video standard PAL/NTSC, Quick start, Amiga reset |
+| System | Kickstart, CPU (always 68040 JIT), CPU speed (full or like a real 68000 to 68060; also from the Shell with `CPUSpeed`), Chip RAM speed (real 7 MHz like an A4000, or fast like Amiberry/WinUAE), Pi clock, measured clock and temperature, chipset AGA/ECS, video standard PAL/NTSC, Quick start, Amiga reset, Log (writes `amiga/sys/log.txt`, for reports), Pi4000 update |
 | Memory | Chip RAM, Fast RAM (Max, or 8 MB Zorro II for old programs with 24-bit addresses), Zorro III RAM (128 MB), Emu68 RAM (the Pi's RAM, about 880 MB) – each free / total |
 | Display | Scanlines, shape, CRT mask, look, size, scale, brightness, gamma, flicker fixer, softening (Soft H/V), HDMI output, Smooth scrolling (no picture shown twice; the Amiga follows the display, or HDMI lockstep), Monitor (the Pi's temperature and frames per second in the top right corner: green, yellow at the temperature limit, red while the Pi throttles or gets too little voltage) |
 | Drives | Number of floppy drives, floppy turbo, hard disks DH0–DH3, the CD drive CD0 (the disc changes at once), the USB stick (mount / eject, automatic), make a new hard disk (an .hdf or a folder) |

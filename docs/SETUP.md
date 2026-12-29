@@ -375,8 +375,12 @@ first and copy your files back after the first start.
 | A Pi 5 shows "does not run on this Raspberry Pi", or nothing | Only the newer Pi 5 ("Rev 1.1") is supported, and that is experimental. It needs the full image of v1.92 or later: [README](../README.md#raspberry-pi-5-beta) |
 | Scrolling stutters | HDMI output to `720p` or `1080p`, as above. Some monitors turn 50 Hz into 60 Hz themselves |
 
-**Make a log:** put an empty file `log.txt` into `amiga/sys` on the drive
-PI4000, start the Pi and repeat the problem. The file then holds what
-happened. Delete it afterwards, as logging slows the Amiga down a little.
+**Make a log:** switch on **F11 → System → Log** and repeat the problem. It works
+at once and stays on for the next starts, no Save needed. What happened is then in
+`amiga/sys/log.txt` on the drive PI4000. Switch it off afterwards, as logging
+slows the Amiga down a little; the file stays, but nothing more is written.
+
+No picture, so no menu? If the switch was never used, an empty file `log.txt`
+in `amiga/sys` turns the log on too. Before v1.94 that is the only way.
 
 More known limits: [KNOWN_ISSUES.md](../KNOWN_ISSUES.md).
