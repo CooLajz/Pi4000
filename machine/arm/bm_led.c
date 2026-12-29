@@ -1,5 +1,5 @@
 /* bm_led.c — Pi4000 v1.54: LEDs on the Pi's GPIO pins, for a case with its
- * own lights (issue #30). Three, each set in amiga/dat/bm-amiga.ini by its
+ * own lights (issue #30). Four, each set in amiga/dat/bm-amiga.ini by its
  * GPIO number, power defaults to auto on Pi 400:
  *
  *   led_power=23   on while the Amiga runs; dimmed when the audio filter is
@@ -7,11 +7,13 @@
  *                  led_power_dim=off keeps it bright
  *   led_disk=24    the Amiga's drives: hard disks (HDF and folder), CD - like
  *                  the drive LED on the front of an A3000 / A4000
+ *   led_floppy=8   a floppy drive, while its motor turns. The same number as
+ *                  led_disk: one LED for both
  *   led_wlan=25    on while the Pi's WLAN is connected, out for a moment at
  *                  traffic (like Linux's netdev trigger with link, rx, tx)
  *   led_active_low=on   for LEDs wired from 3.3 V to the pin
  *
- * Pi 400 power or disk on GPIO 42. Header pins 2-27, not 14/15 (the serial port). Pi 3, 4, 400; on the
+ * Pi 400 power, disk or floppy on GPIO 42. Header pins 2-27, not 14/15 (the serial port). Pi 3, 4, 400; on the
  * Pi 500 the pins are behind the RP1 chip - not yet there. Core 2, every
  * round of its loop (start.c).
  *
@@ -21,13 +23,14 @@
 
 extern void kprintf(const char *fmt, ...);
 
-volatile int bm_led_pin[3] = { -1, -1, -1 };    /* power, disk, WLAN (bm_cfg.c) */
+volatile int bm_led_pin[4] = { -1, -1, -1, -1 };    /* power, disk, WLAN, floppy (bm_cfg.c) */
 volatile int bm_led_active_low;
 volatile int bm_led_power_dim = 1;
 
 /* what the lights show, from the rest of Pi4000 */
 extern void frf_vcia_peek(uint32_t out[9]);      /* vectors.c: CIA-A's PRA in out[8] - bit 1 /LED, low = lit */
 extern volatile uint64_t bm_hd_last_req;         /* bm_hd.c: the Amiga's last drive request */
+extern int frf_floppy_lit(void);                 /* aga_glue.c */
 extern int bm_osd_off_state(void);               /* bm_cfg.c: 2 = safe to switch off */
 extern int bm_wlan_state(void);
 extern void bm_wlan_stats(uint32_t *rx, uint32_t *tx, uint32_t *errs);
@@ -35,20 +38,20 @@ extern void bm_wlan_stats(uint32_t *rx, uint32_t *tx, uint32_t *errs);
 int bm_led_pin_ok(int p) { return p >= 2 && p <= 27 && p != 14 && p != 15; }
 
 /* -2 selects automatic power, -1 disables a channel. */
-void bm_led_configure(uint32_t rev, int power, int disk, int wlan)
+void bm_led_configure(uint32_t rev, int power, int disk, int wlan, int floppy)
 {
     int pi400 = (rev & (1u << 23)) && ((rev >> 4) & 0xffu) == 0x13u;
-    if (power == -2) power = pi400 && disk != 42 ? 42 : -1;
-    int pins[] = { power, disk, wlan };
-    static const char *const names[] = { "power", "drives", "WLAN" };
-    for (int i = 0; i < 3; i++) {
+    if (power == -2) power = pi400 && disk != 42 && floppy != 42 ? 42 : -1;
+    int pins[] = { power, disk, wlan, floppy };
+    static const char *const names[] = { "power", "drives", "WLAN", "floppy" };
+    for (int i = 0; i < 4; i++) {
         int p = pins[i];
-        if (p >= 0 && !bm_led_pin_ok(p) && !(pi400 && i < 2 && p == 42)) {
+        if (p >= 0 && !bm_led_pin_ok(p) && !(pi400 && i != 2 && p == 42)) {
             kprintf("[LED] %s: GPIO %d unavailable - left off\n", names[i], p);
             p = -1;
         }
         for (int j = 0; j < i; j++) {
-            if (p >= 0 && bm_led_pin[j] == p) {
+            if (p >= 0 && bm_led_pin[j] == p && !(i == 3 && j == 1)) {     /* drives and floppy may share one */
                 kprintf("[LED] %s: GPIO %d already used - left off\n", names[i], p);
                 p = -1;
             }
@@ -109,6 +112,11 @@ int bm_led_disk_level(uint64_t last_req, uint64_t t, uint64_t f)
 {
     return last_req && t - last_req < f / 16;   /* 60 ms after each request */
 }
+/* one LED for hard disks and floppies: lit by either */
+void bm_led_share(const volatile int pin[4], int lv[4])
+{
+    if (pin[3] >= 0 && pin[3] == pin[1]) lv[1] = lv[3] = lv[1] || lv[3];
+}
 /* WLAN: on with the link; out for 40 ms when frames moved in the last 80 */
 int bm_led_wlan_level(int connected, uint32_t frames, uint64_t t, uint64_t f)
 {
@@ -126,20 +134,20 @@ void bm_led_service(void)
 {
 #ifdef AGA_PI5
     static int said;
-    if (!said && (bm_led_pin[0] >= 0 || bm_led_pin[1] >= 0 || bm_led_pin[2] >= 0)) {
+    if (!said && (bm_led_pin[0] >= 0 || bm_led_pin[1] >= 0 || bm_led_pin[2] >= 0 || bm_led_pin[3] >= 0)) {
         said = 1;
         kprintf("[LED] the GPIO LEDs are not there on the Pi 500 and Pi 5 yet\n");
     }
 #else
-    static int ready, last[3] = { -1, -1, -1 };
+    static int ready, last[4] = { -1, -1, -1, -1 };
     static uint64_t next;
     uint64_t t = now_ticks(), f = freq();
     if (t < next) return;
     next = t + f / 4000;                         /* a look every 250 us */
     if (!ready) {
         ready = 1;
-        static const char *const nm[3] = { "power", "drives", "WLAN" };
-        for (int i = 0; i < 3; i++) {
+        static const char *const nm[4] = { "power", "drives", "WLAN", "floppy" };
+        for (int i = 0; i < 4; i++) {
             int p = bm_led_pin[i];
             if (p < 0) continue;
             pin_out(p);
@@ -153,14 +161,16 @@ void bm_led_service(void)
         frf_vcia_peek(ci);
         lit = !(ci[8] & 2u);
     }
-    int lv[3];
+    int lv[4];
     lv[0] = bm_led_power_level(bm_osd_off_state() != 2, lit, bm_led_power_dim, t, f);
     lv[1] = bm_led_disk_level(bm_hd_last_req, t, f);
     uint32_t rx = 0, tx = 0;
     int con = bm_wlan_state() == 4;              /* BM_WLAN_CONNECTED */
     if (con && bm_led_pin[2] >= 0) bm_wlan_stats(&rx, &tx, 0);
     lv[2] = bm_led_wlan_level(con, rx + tx, t, f);
-    for (int i = 0; i < 3; i++) {
+    lv[3] = bm_led_pin[3] >= 0 && frf_floppy_lit();
+    bm_led_share(bm_led_pin, lv);
+    for (int i = 0; i < 4; i++) {
         int p = bm_led_pin[i];
         if (p < 0 || lv[i] == last[i]) continue;
         last[i] = lv[i];

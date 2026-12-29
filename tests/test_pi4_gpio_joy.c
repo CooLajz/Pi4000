@@ -29,7 +29,7 @@ static void aga_virtual_joy_set(int port, uint16_t data, int fire)
     fire_state[port] = fire;
 }
 volatile int bm_gpio_joy_mode;
-volatile int bm_led_pin[3] = { -1, -1, -1 };
+volatile int bm_led_pin[4] = { -1, -1, -1, -1 };
 #include "bm_gpio_joy.c"
 
 /* v1.57: off (the default) touches no pin and publishes nothing */
@@ -56,12 +56,12 @@ int main(void)
     for (unsigned i = 0; i < 10; ++i) mask |= 1u << pins[i];
     off_test();
     /* an LED on a joystick pin is left off, others stay */
-    bm_led_pin[0] = 23; bm_led_pin[1] = 9; bm_led_pin[2] = 5;
+    bm_led_pin[0] = 23; bm_led_pin[1] = 9; bm_led_pin[2] = 5; bm_led_pin[3] = 22;
     bm_gpio_joy_req = 2;
     for (unsigned i = 0; i < 64; ++i) regs[i] = UINT32_MAX;
     bm_gpio_joy_init();
     assert(writes == 5 && reads == 0 && bm_gpio_joy_mode == 2);
-    assert(bm_led_pin[0] == -1 && bm_led_pin[1] == 9 && bm_led_pin[2] == -1);
+    assert(bm_led_pin[0] == -1 && bm_led_pin[1] == 9 && bm_led_pin[2] == -1 && bm_led_pin[3] == -1);
     for (unsigned pin = 0; pin < 32; ++pin) {
         int selected = !!(mask & (1u << pin));
         if (pin < 30)

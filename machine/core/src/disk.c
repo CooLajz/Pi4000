@@ -404,6 +404,12 @@ uint8_t aga_disk_cia_prb_mask(const aga_t *a)
    with the chipset lock held */
 void (*aga_disk_step_hook)(int drive, int inserted);
 /* bit 0-3 motor on, 4-7 disk in */
+/* the light on a floppy drive: on while its motor turns, a real one's as well */
+int aga_disk_lit(const aga_t *a)
+{
+    if (a && a->dsk) for (int i = 0; i < AGA_MAX_DRIVES; i++) if (a->dsk->drv[i].motor) return 1;
+    return 0;
+}
 unsigned aga_disk_drives(const aga_t *a)
 {
     unsigned m = 0;

@@ -1037,12 +1037,12 @@ void bm_cfg_boot(void)
 #endif
         rev = frf_get_board_revision();
     {
-        extern void bm_led_configure(uint32_t, int, int, int);
+        extern void bm_led_configure(uint32_t, int, int, int, int);
         extern volatile int bm_led_active_low, bm_led_power_dim;
-        static const char *const keys[] = { "led_power", "led_disk", "led_wlan" };
+        static const char *const keys[] = { "led_power", "led_disk", "led_wlan", "led_floppy" };
         char c[32];
-        int pins[3];
-        for (int i = 0; i < 3; i++) {
+        int pins[4];
+        for (int i = 0; i < 4; i++) {
             kv_get(ini_text, keys[i], c, sizeof c);
             int v = -1;
             if (!i && (!kv_has(ini_text, keys[i]) || ieq(c, "auto"))) v = -2;
@@ -1053,7 +1053,7 @@ void bm_cfg_boot(void)
             }
             pins[i] = v;
         }
-        bm_led_configure(rev, pins[0], pins[1], pins[2]);
+        bm_led_configure(rev, pins[0], pins[1], pins[2], pins[3]);
         kv_get(ini_text, "led_active_low", c, sizeof c);
         bm_led_active_low = ieq(c, "on") || ieq(c, "an") || ieq(c, "1") || ieq(c, "yes");
         kv_get(ini_text, "led_power_dim", c, sizeof c);

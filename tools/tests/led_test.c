@@ -15,8 +15,10 @@ int bm_wlan_state(void) { return 0; }
 void bm_wlan_stats(uint32_t *a, uint32_t *b, uint32_t *c) { (void)a; (void)b; (void)c; }
 void frf_vcia_peek(uint32_t o[9]) { (void)o; }
 
-extern volatile int bm_led_pin[3], bm_led_active_low;
-void bm_led_configure(uint32_t rev, int power, int disk, int wlan);
+extern volatile int bm_led_pin[4], bm_led_active_low;
+void bm_led_configure(uint32_t rev, int power, int disk, int wlan, int floppy);
+void bm_led_share(const volatile int pin[4], int lv[4]);
+int frf_floppy_lit(void) { return 0; }
 void test_pin_set(int p, int on);
 static uint32_t reg, mask;
 void gw(uint32_t off, uint32_t v) { reg = off; mask = v; }
@@ -31,25 +33,38 @@ int main(void)
     check(!bm_led_pin_ok(0) && !bm_led_pin_ok(1) && !bm_led_pin_ok(14) && !bm_led_pin_ok(15) && !bm_led_pin_ok(28) && !bm_led_pin_ok(34) && !bm_led_pin_ok(-1),
           "Pins 0, 1, 14, 15, 28, 34 gesperrt");
     const uint32_t pi400 = 0xc03130;
-    bm_led_configure(pi400, -2, -1, -1);
+    bm_led_configure(pi400, -2, -1, -1, -1);
     check(bm_led_pin[0] == 42, "Pi 400 auto");
-    bm_led_configure(0x1c03131, 42, 42, 42);
+    bm_led_configure(0x1c03131, 42, 42, 42, -1);
     check(bm_led_pin[0] == 42 && bm_led_pin[1] == -1 && bm_led_pin[2] == -1,
           "Pi 400 revision flags, explicit power wins");
-    bm_led_configure(pi400, -2, 42, 42);
+    bm_led_configure(pi400, -2, 42, 42, -1);
     check(bm_led_pin[0] == -1 && bm_led_pin[1] == 42, "disk overrides auto");
-    bm_led_configure(pi400, -1, 41, 42);
+    bm_led_configure(pi400, -1, 41, 42, -1);
     check(bm_led_pin[0] == -1 && bm_led_pin[1] == -1 && bm_led_pin[2] == -1,
           "off, reserved GPIO, no native WLAN");
-    bm_led_configure(pi400, 10, 10, 11);
+    bm_led_configure(pi400, 10, 10, 11, -1);
     check(bm_led_pin[0] == 10 && bm_led_pin[1] == -1 && bm_led_pin[2] == 11,
           "external overrides auto, duplicate disabled");
+    bm_led_configure(pi400, 10, 9, 11, 8);
+    check(bm_led_pin[3] == 8, "floppy on its own pin");
+    bm_led_configure(pi400, 10, 9, 11, 9);
+    check(bm_led_pin[1] == 9 && bm_led_pin[3] == 9, "one LED for hard disk and floppy");
+    for (int k = 0; k < 4; k++) {
+        int lv[4] = { 0, k & 1, 0, k >> 1 };
+        bm_led_share(bm_led_pin, lv);
+        check(lv[1] == !!k && lv[3] == !!k && !lv[0] && !lv[2], "... lit by either");
+    }
+    bm_led_configure(pi400, 10, 9, 11, 11); check(bm_led_pin[3] == -1, "not with the WLAN's");
+    bm_led_configure(pi400, -2, -1, -1, 42); check(bm_led_pin[0] == -1 && bm_led_pin[3] == 42, "floppy on the built-in light");
+    {   int own[4] = { 10, 9, 11, 8 }, lv[4] = { 0, 0, 0, 1 };
+        bm_led_share(own, lv); check(!lv[1] && lv[3], "two LEDs stay apart"); }
     uint32_t others[] = { 0, 0x130, 0xa02082, 0xc03111, 0x902120, 0xd04190 };
     for (unsigned i = 0; i < sizeof others / sizeof others[0]; i++) {
-        bm_led_configure(others[i], -2, 9, 11);
+        bm_led_configure(others[i], -2, 9, 11, -1);
         check(bm_led_pin[0] == -1 && bm_led_pin[1] == 9 && bm_led_pin[2] == 11,
               "other board, no automatic power");
-        bm_led_configure(others[i], 42, 42, -1);
+        bm_led_configure(others[i], 42, 42, -1, -1);
         check(bm_led_pin[0] == -1 && bm_led_pin[1] == -1, "GPIO 42 blocked");
     }
     for (int low = 0; low <= 1; low++) {

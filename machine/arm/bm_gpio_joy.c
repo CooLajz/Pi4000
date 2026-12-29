@@ -47,7 +47,7 @@ static const struct bm_joy_pins sticks[2] = {
 
 volatile int bm_gpio_joy_req;          /* bm-amiga.ini gpiojoy= (bm_cfg.c): 0, 1, 2 */
 extern volatile int bm_gpio_joy_mode;  /* aga_glue.c: what is running, set here once */
-extern volatile int bm_led_pin[3];     /* bm_led.c */
+extern volatile int bm_led_pin[4];     /* bm_led.c */
 
 static int nsticks = -1;               /* -1: not looked at yet */
 static uint64_t period, deadline;
@@ -79,8 +79,8 @@ void bm_gpio_joy_init(void)
     if (!n) return;
     /* An LED on a joystick pin would drive the line the switch pulls to
        ground: that LED stays off. Runs before bm_led_service sets its pins. */
-    static const char *const nm[3] = { "power", "drives", "WLAN" };
-    for (int i = 0; i < 3; ++i)
+    static const char *const nm[4] = { "power", "drives", "WLAN", "floppy" };
+    for (int i = 0; i < 4; ++i)
         if (bm_led_pin[i] >= 0 && stick_pin(n, bm_led_pin[i])) {
 #ifndef BM_GPIO_JOY_HOST_TEST
             kprintf("[JOY] LED %s on GPIO %d is a joystick pin - LED left off\n", nm[i], bm_led_pin[i]);

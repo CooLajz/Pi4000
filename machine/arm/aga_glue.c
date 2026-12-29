@@ -4048,6 +4048,7 @@ const char *aga_disk_slot_name(int slot)
     return (slot >= 0 && slot < DSK_SLOTS) ? dsk_slot_name[slot] : "";
 }
 static volatile uint8_t frf_disk_present[AGA_MAX_DRIVES];
+int frf_floppy_lit(void) { return aga_disk_lit(aga); }        /* bm_led.c */
 int aga_disk_drive_present(int drive)
 {
     return (drive>=0 && drive<AGA_MAX_DRIVES) ?
