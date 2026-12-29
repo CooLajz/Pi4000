@@ -2204,7 +2204,7 @@ enum { OI_SCAN, OI_SHAPE, OI_MASK, OI_LOOK, OI_SIZE, OI_SCALE, OI_BRIGHT, OI_GAM
        OI_PAD_INFO, OI_PAD_PORT, OI_PAD_FIRE, OI_PAD_FIRE2, OI_PAD_UP, OI_PAD_AUTO, OI_PAD_RATE, OI_KB_AUTO, OI_PAD_HELD, OI_PI_TEMP, OI_STEREO, OI_MOUSE_SPEED, OI_AFILTER, OI_HDFNEW, OI_PI_MHZ, OI_AUDCH, OI_EMURAM, OI_CPUSPEED, OI_CD0, OI_RCTRL,
        OI_BT_STATE, OI_BT_SCAN, OI_BT_DEV0, OI_BT_DEV1, OI_BT_DEV2, OI_BT_DEV3, OI_BT_PAIRED,
        OI_WLAN_ON, OI_WLAN_NET, OI_WLAN_STATE, OI_WLAN_ADDR, OI_WLAN_SMB, OI_WLAN_SMBPW, OI_WLAN_AMIGA, OI_CD0AUTO, OI_PAD_MENU, OI_CHIPSPEED, OI_USB, OI_USBAUTO, OI_FLSOUND, OI_CDMUSIC, OI_FOLLOW, OI_PAD_DEF, OI_PP_SET, OI_PP_SAVE, OI_PP_DEL, OI_QUICK,
-       OI_PAD_CD32, OI_PSEUDO, OI_PSDELAY, OI_Z2RAM, OI_UPDATE, OI_LOG,
+       OI_PAD_CD32, OI_PSEUDO, OI_PSDELAY, OI_Z2RAM, OI_UPDATE, OI_LOG, OI_FAKEID,
        OI_PS_DEV, OI_PS_ALL, OI_PS_UP, OI_PS_DOWN, OI_PS_LEFT, OI_PS_RIGHT, OI_PS_S, OI_PS_E, OI_PS_W, OI_PS_N,
        OI_PS_L1, OI_PS_R1, OI_PS_L2, OI_PS_R2, OI_PS_L3, OI_PS_R3, OI_PS_SELECT, OI_PS_START, OI_PS_HOME, OI_PS_RESET,
        OI_ACT_SAVE, OI_ACT_DEFAULT, OI_ACT_RESTART, OI_ACT_OFF, OI_HELP,
@@ -2221,7 +2221,7 @@ static const char *const osd_label[OI_N] = {
     "Controller", "Amiga port", "Fire", "Fire 2", "Jump", "Autofire", "Autofire rate", "Keyboard autofire", "Buttons held", "Temperature", "Stereo", "Mouse speed", "Audio filter", "New hard disk", "Clock (measured)", "Sound channels", "Emu68 RAM", "CPU speed", "CD0", "Right Ctrl",
     "Bluetooth", "Search controllers", "Found 1", "Found 2", "Found 3", "Found 4", "Paired",
     "WLAN", "Network", "Status", "File page", "Share", "Share password", "Amiga in network", "CD0 automatic", "Menu button", "Chip RAM speed", "USB stick", "USB automatic", "Floppy sounds", "CD music", "Smooth scrolling", "Set to default", "My setup", "Save setup as", "Delete my setup", "Quick start",
-    "CD32 pad", "Pseudo stereo", "Stereo delay", "Fast RAM", "Pi4000 update", "Log",
+    "CD32 pad", "Pseudo stereo", "Stereo delay", "Fast RAM", "Pi4000 update", "Log", "Fake identity",
     "Device", "Assign all", "Up", "Down", "Left", "Right", "Cross / A", "Circle / B", "Square / X", "Triangle / Y",
     "L1", "R1", "L2", "R2", "L3 (stick)", "R3 (stick)", "Select", "Start", "Home / PS", "Remove setup",
     "Save", "Defaults", "Restart", "Power off", "Help",
@@ -2239,7 +2239,7 @@ static const char *const osd_label_de[OI_N] = {
     "Controller", "Amiga-Port", "Feuer", "Feuer 2", "Springen", "Dauerfeuer", "Dauerfeuer-Rate", "Tastatur-Dauerfeuer", "Gedrueckt", "Temperatur", "Stereo", "Maus-Tempo", "Audiofilter", "Neue Festplatte", "Takt (gemessen)", "Tonkanaele", "Emu68-RAM", "CPU-Tempo", "CD0", "Rechte Strg",
     "Bluetooth", "Controller suchen", "Gefunden 1", "Gefunden 2", "Gefunden 3", "Gefunden 4", "Gekoppelt",
     "WLAN", "Netzwerk", "Status", "Dateiseite", "Freigabe", "Freigabe-Passwort", "Amiga im Netz", "CD0 automatisch", "Menue-Taste", "Chip-RAM-Tempo", "USB-Stick", "USB automatisch", "Floppy-Geraeusche", "CD-Musik", "Ruhiges Scrollen", "Standard setzen", "Mein Setup", "Setup speichern", "Mein Setup weg", "Schnellstart",
-    "CD32-Pad", "Pseudo-Stereo", "Stereo-Verzoeg.", "Fast-RAM", "Pi4000-Update", "Log",
+    "CD32-Pad", "Pseudo-Stereo", "Stereo-Verzoeg.", "Fast-RAM", "Pi4000-Update", "Log", "Fake-Kennung",
     "Geraet", "Alle zuweisen", "Hoch", "Runter", "Links", "Rechts", "Kreuz / A", "Kreis / B", "Quadrat / X", "Dreieck / Y",
     "L1", "R1", "L2", "R2", "L3 (Stick)", "R3 (Stick)", "Select", "Start", "Home / PS", "Setup loeschen",
     "Speichern", "Standard", "Neustart", "Ausschalten", "Hilfe",
@@ -2255,7 +2255,7 @@ static const uint8_t osd_list_system[] = { OI_KICK, OI_CPU, OI_CPUSPEED, OI_CHIP
 #ifndef AGA_PI5
                                            OI_QUICK,
 #endif
-                                           OI_AMIGA_RESET, OI_LOG, OI_UPDATE };
+                                           OI_FAKEID, OI_AMIGA_RESET, OI_LOG, OI_UPDATE };
 /* like BMCA's "Controller": what each pad button does, autofire, keys */
 /* v1.76: the same rows for every controller. The other buttons (green, yellow,
    shoulders, Start, Select, Home) go by their names (pm_rows): which one is
@@ -3086,6 +3086,12 @@ static void osd_value_text(int item, char *buf)
         s = st == BM_UPD_NONE ? (osd_en() ? "Newest version" : "Neueste Version") : (osd_en() ? "Enter: look for one" : "Enter: suchen");
         break;
     }
+    case OI_FAKEID: {    /* what Amiga software takes Pi4000 for (boards/frf_fakeid.c) */
+        int on = bm_osd_fakeid();
+        s = !bm_osd_fakeid_changed() ? (on ? "UAE" : osd_en() ? "Off" : "Aus")
+          : on ? (osd_en() ? "UAE (restart)" : "UAE (Neustart)") : (osd_en() ? "Off (restart)" : "Aus (Neustart)");
+        break;
+    }
     case OI_QUICK: {     /* v1.77 (bm_quick.h) */
         extern int bm_osd_quick(void), bm_quick_fast(void);
         int on = bm_osd_quick();
@@ -3430,6 +3436,7 @@ static void osd_change(int item, int dir)
     case OI_VIDEO:   bm_osd_ntsc_set(!bm_osd_ntsc()); return;
     case OI_CHIPRAM: bm_osd_chip_step(dir); return;
     case OI_Z2RAM:   bm_osd_z2_step(dir); return;
+    case OI_FAKEID:  bm_osd_fakeid_step(dir); return;
     case OI_FASTRAM: case OI_EMURAM: return;    /* Pi4000: only shown - always the most */
     case OI_LANG:    bm_osd_lang_set(!bm_osd_lang_en()); return;
     case OI_AUDIO_OUT: {   /* v1.22: HDMI, Klinke, USB - USB only with a USB sound device there */

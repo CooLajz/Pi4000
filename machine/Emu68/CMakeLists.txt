@@ -374,7 +374,7 @@ endif()
 # FRF standalone USB: TinyUSB/DWC2 is the distribution-supported host
 # (Pi3 CPU1). USPi is legacy only and must not be used for release builds.
 if(FRF_VIRTUAL_AGA)
-    target_sources(Emu68.elf PRIVATE ${CMAKE_SOURCE_DIR}/src/boards/frf_z3ram.c ${CMAKE_SOURCE_DIR}/src/boards/frf_z2ram.c)
+    target_sources(Emu68.elf PRIVATE ${CMAKE_SOURCE_DIR}/src/boards/frf_z3ram.c ${CMAKE_SOURCE_DIR}/src/boards/frf_z2ram.c ${CMAKE_SOURCE_DIR}/src/boards/frf_fakeid.c)
 endif()
 
 if(FRF_WIFI_GUEST_COMPAT)

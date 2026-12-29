@@ -86,6 +86,9 @@ for src in tests/*.c; do
             sed -n '/^void aga_hdmi_ahi_nibble/p; /^static int ahi_mapped/,/^}/p; /^void aga_hdmi_ahi(int on)/,/^}/p' machine/arm/aga_hdmi.c |
                 sed 's/__asm__ volatile("sev");//' > "$T/ahi_ring_host.c"
             extra="-I$T" ;;
+        test_fakeid)                                                            # the real frf_fakeid.c
+            sed '/^#include </d' machine/Emu68/src/boards/frf_fakeid.c > "$T/frf_fakeid_host.c"
+            extra="-I$T" ;;
         test_v185_lecrypt) extra="-Imachine/arm machine/arm/bm_crypto.c" ;;
         test_p256sig) extra="-Imachine/arm machine/arm/bm_crypto.c" ;;
         test_v184_waitnet)                                                      # the real bm_anet.c
