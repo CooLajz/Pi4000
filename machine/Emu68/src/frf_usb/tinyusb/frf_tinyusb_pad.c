@@ -354,7 +354,7 @@ void frf_tinyusb_pad_mount(uint8_t addr,uint8_t idx,
     if(!have_vidpid || vid!=0x2dc8u) return;
     {   /* #82: 8BitDo makes keyboards too, those are no controllers */
         struct bm_kbd k; uint8_t none[8];
-        if(descriptor && bm_kbd_parse(&k,descriptor,descriptor_len)) return;
+        if(desc && bm_kbd_parse(&k,desc,desc_len)) return;
         k.ok=0; (void)bm_kbd_read(&k,none,0,none);
     }
     const int slot=first_free();

@@ -31,6 +31,16 @@ static int sda_restart(void)
     memcpy(cid, s_cid, sizeof cid);
     for (int i = 0; i < 3; i++) {
         delay_us(pause[i]);
+#if !defined(AGA_PI3) && !defined(AGA_PI5)
+        if (i) {    /* Pi 4, 400: it did not come back - its power off for a moment (SD_PWR_ON, line 6 of the firmware's expander; the Pi 500 does it every time) */
+            extern int aga_fw_gpio_set(uint32_t gpio, uint32_t state) __attribute__((weak));
+            if (aga_fw_gpio_set && !aga_fw_gpio_set(134, 0)) {
+                delay_us(200000);
+                aga_fw_gpio_set(134, 1);
+                delay_us(50000);
+            }
+        }
+#endif
         int rc = sd_init();
         if (rc) { kprintf("[BM-SD] start again: %d\n", rc); continue; }
         if (cid[0] != s_cid[0] || cid[1] != s_cid[1] || cid[2] != s_cid[2] || cid[3] != s_cid[3]) {
