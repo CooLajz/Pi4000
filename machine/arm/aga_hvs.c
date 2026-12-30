@@ -3704,7 +3704,7 @@ static int toast_on(void)
    folders, images (Up/Down), Enter inserts / opens, Backspace one folder up.
    Floppies come from amiga/adf and go in at once; a hard disk image from
    amiga/hdf is written into the .uae and the Pi restarts with it. */
-static int flp_drive, flp_row, flp_msg;
+static int flp_drive, flp_row, flp_msg, flp_rows = 10;
 enum { FLP_NEW = -4, FLP_EJECT = -3, FLP_UP = -2 };
 /* tabs: DF0 .. DFn-1 (the drives connected this start), then RESET */
 #define FT_RESET (bm_osd_nfloppy_boot())
@@ -3785,6 +3785,25 @@ static void flp_enter(void)
         return;
     }
     flp_msg = rc == -2 ? -2 : rc == -20 ? -20 : rc == -5 ? -5 : -1;
+}
+/* a long list (#84): a page on (Shift and an arrow); a letter or a digit goes to the next name with it */
+static void flp_page(int d)
+{
+    int r = flp_row + d * (flp_rows - 1), n = flp_n();
+    flp_row = r < 0 ? 0 : r >= n ? n - 1 : r;
+    if (flp_msg != -20) flp_msg = 0;
+}
+static void flp_letter(const char *c)
+{
+    int n = flp_n(), l = *c >= 'A' && *c <= 'Z' ? *c + 32 : *c;
+    if (flp_drive == FT_RESET || l <= ' ' || l > '~') return;
+    for (int i = 1; i <= n; i++) {
+        int r = (flp_row + i) % n, e = flp_entry(r);
+        if (e < 0) continue;
+        int x = bm_flp_name(e)[0];
+        if (x >= 'A' && x <= 'Z') x += 32;
+        if (x == l) { flp_row = r; if (flp_msg != -20) flp_msg = 0; return; }
+    }
 }
 static void flp_back(void)
 {
@@ -4195,7 +4214,7 @@ static void osd_lr(int d)
 }
 
 /* key repeat for the arrows (USB keyboards send no repeats themselves) */
-static int osd_rep_code;
+static int osd_rep_code, osd_shift;
 static uint64_t osd_rep_from;
 static uint32_t osd_keys_seen;          /* key presses that reached the menu (diagnosis) */
 static uint64_t osd_rep_at;
@@ -4251,8 +4270,8 @@ void aga_osd_tick(void)
     osd_rep_at = osd_now() + osd_hz() * 3 / 25;   /* every 0.12 s */
     { extern void bm_log_ev(int, int, int, uint32_t); bm_log_ev(3, osd_rep_code, 0, 0); }
     switch (osd_rep_code) {
-    case 0x4C: osd_move(-1); break;
-    case 0x4D: osd_move(+1); break;
+    case 0x4C: if (osd_shift && osd_direct == 1) flp_page(-1); else osd_move(-1); break;
+    case 0x4D: if (osd_shift && osd_direct == 1) flp_page(+1); else osd_move(+1); break;
     case 0x4F: osd_lr(-1); break;
     case 0x4E: osd_lr(+1); break;
     }
@@ -4269,8 +4288,8 @@ int aga_osd_key(int code, int up)
     if (code == 0x63) { lctrl = !up; return 0; }  /* Left Ctrl only; RCtrl translated afterward */
     if (code == 0x64) { lalt = !up; return 0; }    /* Left Alt only */
     if (code == 0x65) { osd_ralt = !up; return 0; }   /* Right Alt is not a shortcut modifier (AltGr when typing) */
-    if (code == 0x60) { lshift = !up; return 0; }
-    if (code == 0x61) { rshift = !up; return 0; } /* Right Shift */
+    if (code == 0x60) { lshift = !up; osd_shift = lshift || rshift; return 0; }
+    if (code == 0x61) { rshift = !up; osd_shift = lshift || rshift; return 0; } /* Right Shift */
     if (bm_upd_busy()) {                          /* v1.94: an update runs - nothing but its last question */
         if (!up && (code == 0x44 || code == 0x43 || code == 0x40)) upd_enter();
         osd_rep_code = 0;
@@ -4349,8 +4368,8 @@ int aga_osd_key(int code, int up)
     }
     if (up) return 1;
     switch (code) {
-    case 0x4C: osd_move(-1); break;                              /* Up */
-    case 0x4D: osd_move(+1); break;                              /* Down */
+    case 0x4C: if (osd_shift && osd_direct == 1) flp_page(-1); else osd_move(-1); break;   /* Up */
+    case 0x4D: if (osd_shift && osd_direct == 1) flp_page(+1); else osd_move(+1); break;   /* Down */
     case 0x4F: osd_lr(-1); break;                                /* Left */
     case 0x4E: osd_lr(+1); break;                                /* Right */
     case 0x44: case 0x43: case 0x40: osd_enter(); break;         /* Return, Enter, Space */
@@ -4363,6 +4382,7 @@ int aga_osd_key(int code, int up)
         if (osd_direct == 1 && code - 1 < FT_RESET) { flp_drive = code - 1; flp_open(); }
         break;
     case 0x7e: case 0x7f: osd_set_open(0); break;                /* F12, F11 close */
+    default: if (osd_direct == 1) flp_letter(wlan_char(code, 0, 0)); break;
     }
     return 1;
 }
@@ -4707,6 +4727,7 @@ static void flp_draw(const struct osd_fb *f)
     int cols = w / cw - 2;
     int rows = h / ch - 6;
     if (rows < 3) rows = 3;
+    flp_rows = rows;
 
     osd_fill(f, x - 2, y - 2, w + 4, h + 4, white);
     osd_fill(f, x, y, w, h, back);

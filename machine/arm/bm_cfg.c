@@ -1116,12 +1116,12 @@ void bm_cfg_boot(void)
 
 /* ---- floppies --------------------------------------------------------- */
 
-#define FLP_MAX 256
+#define FLP_MAX 8192        /* of one folder (#84); the room for them grows as they come */
 #define NAME_N  (int)sizeof(((bm_file_t *)0)->name)     /* a name as bm_fat.c gives it (#77: 64 here cut long ones) */
 #define PATH_N  256                                     /* a whole path in the lists, the .uae and the drives */
 typedef struct { char name[NAME_N]; uint8_t dir; } flp_ent_t;
 static flp_ent_t *flp;
-static int    nflp;
+static int    nflp, flp_room;
 static char   flp_dir[PATH_N] = "amiga/adf";
 static int    flp_hdf;                      /* browsing amiga/hdf (DH0/DH1) */
 static uint8_t *flp_buf;                    /* one image, 1.76 MB */
@@ -1133,10 +1133,21 @@ static int is_adf(const char *n)
     return l > 4 && ieq(n + l - 4, ".adf");
 }
 
+static int flp_more(void)
+{
+    int n = flp ? flp_room * 2 : 256;
+    if (n > FLP_MAX) return -1;
+    flp_ent_t *p = bm_alloc((uint32_t)n * sizeof *p);
+    if (!p) return -1;
+    if (flp) { memcpy(p, flp, (uint32_t)nflp * sizeof *p); bm_free(flp); }
+    flp = p; flp_room = n;
+    return 0;
+}
+
 static int flp_cb(const bm_file_t *f, void *v)
 {
     int vol = v != NULL;                        /* listing amiga/hdd: folders are drives */
-    if (nflp >= FLP_MAX) return 1;
+    if (nflp >= flp_room && flp_more()) { kprintf("[BM-CFG] %s: only the first %d entries are listed\n", flp_dir, nflp); return 1; }
     if (f->name[0] == '_' || f->name[0] == '.') return 0;   /* _info.txt, hidden */
     if (vol) {
         if (!f->is_dir) return 0;
@@ -1165,6 +1176,17 @@ static int flp_less(const flp_ent_t *a, const flp_ent_t *b)
     }
 }
 
+static void flp_sift(int i, int n)
+{
+    flp_ent_t e = flp[i];
+    for (int k; (k = 2 * i + 1) < n; i = k) {
+        if (k + 1 < n && flp_less(&flp[k], &flp[k + 1])) k++;
+        if (!flp_less(&e, &flp[k])) break;
+        flp[i] = flp[k];
+    }
+    flp[i] = e;
+}
+
 int bm_flp_list(void)
 {
     if (!sd_ok || !flp) return -1;
@@ -1176,12 +1198,8 @@ int bm_flp_list(void)
         rc = 0;
     }
     if (rc < 0) return rc;
-    for (int i = 1; i < nflp; i++) {                         /* insertion sort */
-        flp_ent_t e = flp[i];
-        int k = i - 1;
-        while (k >= 0 && flp_less(&e, &flp[k])) { flp[k + 1] = flp[k]; k--; }
-        flp[k + 1] = e;
-    }
+    for (int i = nflp / 2; i-- > 0;) flp_sift(i, nflp);      /* heap sort: thousands of names in a moment */
+    for (int i = nflp; i-- > 1;) { flp_ent_t e = flp[0]; flp[0] = flp[i]; flp[i] = e; flp_sift(0, i); }
     return nflp;
 }
 int  bm_flp_count(void) { return nflp; }
@@ -1856,7 +1874,7 @@ void bm_cfg_boot_late(void)
     bm_osd_floppyvol_step(0);
     bm_osd_cdmusic_step(0);
     if (!sd_ok) return;
-    flp = bm_alloc(FLP_MAX * sizeof *flp);
+    flp_more();
     flp_buf = bm_alloc(1802240u);
     wb_buf = bm_alloc(1802240u);
     if (real_flp_boot >= 0) {

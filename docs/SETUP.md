@@ -121,7 +121,8 @@ drive PI4000, with a plain text editor. **F11 → Defaults** sets it back to ARO
 Copy `.adf` files into `amiga/adf`, also in subfolders. A normal disk is exactly
 901120 bytes, an HD disk 1802240 bytes; other sizes are not shown.
 
-**F12** opens the menu. Left/Right chooses the drive (DF0 to DF3), Up/Down the disk, Enter
+**F12** opens the menu. In a long list a letter jumps to the next name that starts with it, and
+Shift + Up/Down turns a page. Left/Right chooses the drive (DF0 to DF3), Up/Down the disk, Enter
 inserts it. `< new blank disk >` makes an empty one.
 
 Whatever the Amiga writes goes into the `.adf` file a few seconds later. Keep

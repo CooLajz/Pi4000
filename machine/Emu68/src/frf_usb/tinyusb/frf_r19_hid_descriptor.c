@@ -280,6 +280,7 @@ static struct {
   int32_t c[CAL_AXES],lo[CAL_AXES],hi[CAL_AXES],prev[CAL_AXES];
   int8_t dir[CAL_AXES];            /* direction now held, for the hysteresis */
   uint8_t seen[CAL_AXES];
+  uint8_t still[CAL_AXES];         /* at an end since the first report: no direction until it leaves */
 } cal[CAL_MAPS];
 static void cal_forget(const struct frf_hid_map *m) {
   for(unsigned i=0;i<CAL_MAPS;++i) if(cal[i].m==m) cal[i].m=0;
@@ -295,11 +296,20 @@ static int axis_direction(const struct frf_hid_map *m,int a,int32_t v,int32_t mi
     if(!cal[i].m) { s=i; cal[i].m=m; for(int k=0;k<CAL_AXES;++k) cal[i].seen[k]=0; }
   if(s==CAL_MAPS) return scale_direction(v,min,max);
   if(!cal[s].seen[a]) {
-    cal[s].c[a]=cal[s].lo[a]=cal[s].hi[a]=cal[s].prev[a]=v; cal[s].seen[a]=1; cal[s].dir[a]=0;
+    /* a rest at the very end of X or Y is no rest - the DragonRise
+       0079:0011 (a SNES-style pad, its cross on X/Y as 0/127/255) sends X = 1
+       in its first report, and with that as the centre left and right were
+       lost. Then the middle of the range is the centre. Not for Z/Rx: those of
+       a gameport adapter sit at an end for good when nothing is on them. */
+    int32_t c0=v,edge=range/16;
+    if(a<2 && (v<=min+edge || v>=max-edge)) c0=min+range/2;
+    cal[s].still[a]=c0!=v;
+    cal[s].c[a]=cal[s].lo[a]=cal[s].hi[a]=cal[s].prev[a]=c0; cal[s].seen[a]=1; cal[s].dir[a]=0;
     extern void kprintf(const char*,...) __attribute__((weak));   /* host tests have none */
     static const char *const nm[CAL_AXES]={"X","Y","Z","Rx"};
-    if(kprintf) kprintf("[PAD] axis %s: rest %d, range %d..%d\n",nm[a],(int)v,(int)min,(int)max);
+    if(kprintf) kprintf("[PAD] axis %s: rest %d%s, range %d..%d\n",nm[a],(int)c0,c0!=v?" (first report at an end: the middle)":"",(int)min,(int)max);
   }
+  if(cal[s].still[a]) { if(v<=min+range/16 || v>=max-range/16) return 0; cal[s].still[a]=0; }
   /* the ends from two reports in a row: a gameport reading is a timed
      charge and jitters, and one spike set the right-hand threshold past
      where the stick really sits - right then dropped in and out */

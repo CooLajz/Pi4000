@@ -3,13 +3,18 @@
 #include "bm_cfg_host.c"
 #include <assert.h>
 #include <stdio.h>
-static struct { const char *dir, *name; uint32_t size; int isdir; } c[40]; static int nc;
+static struct { const char *dir, *name; uint32_t size; int isdir; } c[40]; static int nc, many;
 static char last[512], cfgtext[CFG_CAP], cd_now[300];
 static void put(const char *d, const char *n, uint32_t s, int dir) { c[nc].dir = d; c[nc].name = n; c[nc].size = s; c[nc++].isdir = dir; }
 static void fill(bm_file_t *f, int i) { memset(f, 0, sizeof *f); strncpy(f->name, c[i].name, sizeof f->name - 1); f->size = c[i].size; f->is_dir = (uint8_t)c[i].isdir; }
 int bm_fat_list(const char *p, int (*cb)(const bm_file_t *, void *), void *v)
 {
     int n = 0;
+    for (int i = 0; i < many; i++) {
+        bm_file_t f; memset(&f, 0, sizeof f); f.size = 901120;
+        snprintf(f.name, sizeof f.name, "%c%c game %d.adf", (i & 1 ? 'a' : 'A') + i * 7 % 26, 'a' + i * 11 % 26, i); if (cb(&f, v)) return n; n++;
+    }
+    if (many) return n;
     for (int i = 0; i < nc; i++) if (!strcmp(c[i].dir, p)) { bm_file_t f; fill(&f, i); n++; if (cb(&f, v)) break; }
     return n;
 }
@@ -45,7 +50,7 @@ int main(void)
 
     sd_ok = 1; cur_cfg = 0; ncfg = 1; cfgs[0].text = cfgtext; scopy(cfgs[0].file, "A4000.uae", sizeof cfgs[0].file);
     strcpy(cfgtext, "floppy0=\r\nhardfile2=rw,DH1:amiga/hdf/b.hdf,0,0,0,512,-1,,uae1\r\n"); cfgs[0].len = (uint32_t)strlen(cfgtext);
-    flp = bm_alloc(FLP_MAX * sizeof *flp); flp_buf = bm_alloc(1802240); wb_buf = bm_alloc(1802240);
+    assert(!flp_more()); flp_buf = bm_alloc(1802240); wb_buf = bm_alloc(1802240);
 
     /* the six Workbench disks of the report, and what the .uae then says starts with it again */
     assert(bm_flp_list() == 7 && bm_flp_is_dir(0));
@@ -69,6 +74,15 @@ int main(void)
     /* a CD image in a folder */
     assert(bm_osd_cd_choices() == 2 && bm_osd_cd_set(1) == 0 && bm_osd_cd_get() == 1);
     { char l[400]; snprintf(l, sizeof l, "%s/%s", isub, iso); assert(!strcmp(cd_now, l)); strcat(l, ",image"); assert(strstr(cfgtext, l)); }
+    /* #84: a folder with thousands of ADFs is listed whole, in order; more than there is room for: what fits */
+    bm_flp_root(0);
+    for (int want = 5321; want; want = want == 5321 ? 9000 : 0) {
+        many = want;
+        int n = bm_flp_list(), all = want < FLP_MAX ? want : FLP_MAX;
+        assert(n == all && bm_flp_count() == all);
+        for (int i = 1; i < n; i++) assert(flp_less(&flp[i - 1], &flp[i]));
+    }
+    many = 0; assert(bm_flp_list() == 7);
     puts("ok");
     return 0;
 }

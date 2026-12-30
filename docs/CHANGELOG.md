@@ -2,6 +2,11 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## Next version
+
+- **F12 lists all floppies of a folder** (issue #84, apaczi; all models). The list ended after 256 entries, in the order of the card, so a folder with thousands of ADFs showed some of them only. It holds 8192 now. New for long lists: a letter jumps to the next name that starts with it, Shift + Up/Down turns a page. Test: `tests/test_long_names.c`.
+- **DragonRise SNES-style USB pads (0079:0011): left and right work** (issue #81, found and fixed by katrav2; all models). The pad's first report has X at the very end, and that was taken for the middle. An axis that never leaves the end gives no direction. Test: `tests/test_usb_pad_dragonrise.c`.
+
 ## v2.00
 
 - **An LED for the floppy drives** (a user's wish; Pi 3, 4 and 400). `led_floppy=` with a GPIO number in `amiga/dat/bm-amiga.ini`: lit while a floppy drive's motor turns, like the light on a real one. With the same number as `led_disk=` one LED shows hard disks and floppies. [LEDS.md](LEDS.md).
