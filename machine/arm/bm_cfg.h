@@ -59,7 +59,8 @@ int  bm_osd_z2_mb(void);     void bm_osd_z2_step(int dir);
 int  bm_osd_fakeid(void);    void bm_osd_fakeid_step(int dir);
 int  bm_osd_fakeid_changed(void);
 int  bm_osd_z3_mb(void);     void bm_osd_z3_step(int dir);
-int  bm_osd_lang_en(void);   void bm_osd_lang_set(int en);
+int  bm_osd_lang_en(void);   void bm_osd_lang_step(void);   const char *bm_osd_lang_name(void);
+const char *bm_lang_tr(const char *s);   /* the menu's text in the language from a file (bm_lang.h) */
 int  bm_osd_sd_ok(void);                   /* settings can be saved        */
 int  bm_osd_sd_err(void);                  /* why not (diagnosis)          */
 int  bm_osd_pause(void);   void bm_osd_pause_set(int on);   /* Amiga pauses in menus */

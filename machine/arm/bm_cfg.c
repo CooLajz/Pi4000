@@ -28,6 +28,8 @@ extern void *tlsf;
 #endif
 
 #include "bm_default_cfg.h"
+#include "bm_lang.h"
+#include "bm_lang_files.h"
 
 #ifdef BM_CFG_HOST_TEST
 static void frf_boot_progress(unsigned pct) { (void)pct; }
@@ -79,7 +81,11 @@ static int    ncfg, cur_cfg = -1, sel_cfg = -1;
 static rom_t  roms[ROM_MAX];
 static int    nrom, aros_idx = -1, aros_pair_ext = -1;
 static msys_t  msys, msys_boot;   /* edited / what this boot runs with */
-static int    lang_en = 1;              /* English unless bm-amiga.ini says lang=de */
+static int    lang_sel;                 /* 0 English, 1 German (built in), 2 on: amiga/sys/lang/<code>.txt */
+#define lang_en (lang_sel != 1)               /* a language from a file: the menu runs in English, its texts are looked up */
+static struct bm_lang langs[BM_LANG_FILES];      /* those of the kernel (image/lang), then the files */
+static int nlangs;
+static char lang_want[16] = "en";             /* bm-amiga.ini lang=, kept also when its file is gone */
 static int    pause_on = 1;     /* Amiga stands still while a menu is open */
 /* Pi4000: controller (like BMCA's): which USB pad button is what. Button
    numbers are 1.. (the pad's own numbering, bit n-1), 0 = none. Autofire:
@@ -859,6 +865,60 @@ static void sys_migrate(void)
     }
 }
 
+/* ---- the menu's languages from amiga/sys/lang (bm_lang.h) ---------------- */
+static void *lang_alloc(uint32_t n) { return bm_alloc(n); }
+static void lang_release(void *p) { bm_free(p); }
+/* 0 kept, else why not. One of the same code is replaced: a file goes before what the kernel has */
+static int lang_add(const char *code, const char *t, uint32_t len)
+{
+    struct bm_lang n;
+    memset(&n, 0, sizeof n);
+    scopy(n.code, code, sizeof n.code);
+    if (bm_lang_parse(&n, t, len, 0, lang_alloc, lang_release)) return 1;
+    if (!n.name[0]) scopy(n.name, code, sizeof n.name);
+    int k = 0;
+    while (k < nlangs && strcmp(langs[k].code, code)) k++;
+    if (!n.n || k == BM_LANG_FILES) { lang_release(n.text); lang_release(n.slot); return 2; }       /* no text in it, or all places taken */
+    if (k < nlangs) { lang_release(langs[k].text); lang_release(langs[k].slot); } else nlangs++;
+    langs[k] = n;
+    return 0;
+}
+static int lang_cb(const bm_file_t *f, void *ctx)
+{
+    (void)ctx;
+    size_t n = strlen(f->name);
+    if (f->is_dir || f->name[0] == '.' || f->name[0] == '_' || n < 5 || n > 4 + 15 || !f->size || f->size > BM_LANG_MAXFILE) return 0;
+    if (!ieq(f->name + n - 4, ".txt")) return 0;
+    char code[16];
+    for (size_t i = 0; i < n - 4; i++) code[i] = lc(f->name[i]);
+    code[n - 4] = 0;
+    if (!strcmp(code, "en") || !strcmp(code, "de")) return 0;                        /* those are built in */
+    char path[48] = "amiga/sys/lang/";
+    strcat(path, f->name);
+    uint32_t sz = 0;
+    uint8_t *t = load_file(path, &sz);
+    if (!t) return 0;
+    int r = lang_add(code, (const char *)t, sz);
+    bm_free(t);
+    kprintf("[BM-CFG] %s: %s\n", path, r == 1 ? "out of memory" : r ? "no texts in it, or too many languages" : "a language for the menu");
+    return 0;
+}
+static void lang_load(void)
+{
+    static int done;
+    if (done) return;
+    done = 1;
+    for (unsigned i = 0; i < sizeof bm_lang_files / sizeof *bm_lang_files; i++) lang_add(bm_lang_files[i].code, bm_lang_files[i].text, (uint32_t)strlen(bm_lang_files[i].text));
+    bm_fat_list("amiga/sys/lang", lang_cb, NULL);
+}
+static void lang_pick(const char *c)          /* bm-amiga.ini lang= */
+{
+    int k;
+    if (c[0]) { strncpy(lang_want, c, sizeof lang_want - 1); lang_want[sizeof lang_want - 1] = 0; }
+    for (k = 0; lang_want[k]; k++) if (lang_want[k] >= 'A' && lang_want[k] <= 'Z') lang_want[k] += 32;
+    lang_sel = !strcmp(lang_want, "de");
+    for (k = 0; k < nlangs; k++) if (!strcmp(lang_want, langs[k].code)) lang_sel = 2 + k;
+}
 /* the data partition is there: clock, bm-amiga.ini, configs, ROMs */
 static void card_load(void)
 {
@@ -871,6 +931,7 @@ static void card_load(void)
             kprintf("[BM-CFG] amiga/iso angelegt\n");
     }
     { extern void bm_rtc_boot(void); bm_rtc_boot(); }   /* the Amiga's clock goes on */
+    lang_load();                                        /* before bm-amiga.ini says which one */
     uint32_t n = 0;
     uint8_t *ini = load_file("amiga/dat/bm-amiga.ini", &n);
     if (ini) {
@@ -884,7 +945,7 @@ static void card_load(void)
         bm_free(ini);
         char c[64];
         kv_get(ini_text, "lang", c, sizeof c);
-        lang_en = !ieq(c, "de");
+        lang_pick(c);
         kv_get(ini_text, "pause", c, sizeof c);
         if (c[0]) pause_on = !(ieq(c, "off") || ieq(c, "0") || ieq(c, "false"));
         kv_get(ini_text, "audio", c, sizeof c);
@@ -2006,7 +2067,15 @@ void bm_osd_z3_step(int dir)
     msys.z3_mb = v[i < 0 ? 0 : i > 6 ? 6 : i];
 }
 int  bm_osd_lang_en(void) { return lang_en; }
-void bm_osd_lang_set(int en) { lang_en = !!en; }
+void bm_osd_lang_step(void)                    /* English, Deutsch, the others */
+{
+    int k = (lang_sel + 1) % (2 + nlangs);
+    scopy(lang_want, k == 0 ? "en" : k == 1 ? "de" : langs[k - 2].code, sizeof lang_want);
+    lang_sel = k;
+}
+const char *bm_osd_lang_name(void) { return lang_sel == 0 ? "English" : lang_sel == 1 ? "Deutsch" : langs[lang_sel - 2].name; }
+/* a text of the menu in the language from a file; else as it is */
+const char *bm_lang_tr(const char *s) { return lang_sel >= 2 ? bm_lang_find(&langs[lang_sel - 2], s) : s; }
 int  bm_osd_sd_ok(void) { return sd_ok && !first_start_pending; }
 int  bm_first_start_busy(void) { return first_start_pending; }   /* v1.11: aga_hvs.c keeps the start picture */   /* v0.93: not while the first start makes the card */
 int  bm_osd_sd_err(void) { return sd_err; }
@@ -2454,7 +2523,7 @@ int bm_osd_save_restart(const int disp[BMD_N])
         if (!ini_text) return -2;
         ini_len = 0;
     }
-    kv_set(ini_text, &ini_len, INI_CAP, "lang", lang_en ? "en" : "de");
+    kv_set(ini_text, &ini_len, INI_CAP, "lang", lang_want);       /* of a file that is not there now, too */
     kv_set(ini_text, &ini_len, INI_CAP, "pause", pause_on ? "on" : "off");
     {   char b[16]; itoa_s(b, cdmusic_vol); kv_set(ini_text, &ini_len, INI_CAP, "cdmusic", b); }
     {   char b[16]; itoa_s(b, floppy_vol); kv_set(ini_text, &ini_len, INI_CAP, "floppysound", b); }

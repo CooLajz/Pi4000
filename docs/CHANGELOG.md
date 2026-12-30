@@ -2,6 +2,10 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## Next version
+
+- **The menu in French, Italian and Spanish** (issue #85; by katrav2; all models), and in any language from a text file in `amiga/sys/lang`: F11 → Menu → Language. Changed while taking it over: the three languages are in the kernel, so that an update from the menu brings them; values such as "On" are translated between their arrows too; names of disks, networks, controllers and setups are never translated; a long text cannot write past its room; a language whose file is missing for once stays chosen. A few words were corrected. Limits: western European letters only, the keyboard for passwords stays US, some texts with numbers stay English. [LANGUAGES.md](LANGUAGES.md). Tests: `tests/test_lang.c`, `tests/test_lang_cfg.c`.
+
 ## v2.01
 
 - **Pi 4 and 400: an SD card that does not come back after an error has its power switched off and on** (issue #62, VelocityNL: one of five cards, a 128 GB one, stops answering while software is installed). Until now it was only started again, which a card that hangs does not hear. Not tested with such a card.

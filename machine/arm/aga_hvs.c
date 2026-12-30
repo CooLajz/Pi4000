@@ -2139,15 +2139,51 @@ static void osd_fill(const struct osd_fb *f, int x, int y, int w, int h, uint32_
     }
 }
 
+/* letters beyond ASCII for the languages from files (bm_lang.h), Latin-1: the
+   accent in the two rows above a small letter, the cedilla in the last one */
+static const struct { uint8_t c, g[8]; } osd_font_l1[] = {
+    { 0xE0, {0x60,0x30,0x78,0x0C,0x7C,0xCC,0x76,0x00} },   /* a grave */
+    { 0xE2, {0x30,0x48,0x78,0x0C,0x7C,0xCC,0x76,0x00} },   /* a circumflex */
+    { 0xE4, {0x6C,0x00,0x78,0x0C,0x7C,0xCC,0x76,0x00} },   /* a diaeresis */
+    { 0xE7, {0x00,0x00,0x78,0xCC,0xC0,0xCC,0x78,0x30} },   /* c cedilla */
+    { 0xE8, {0x60,0x30,0x78,0xCC,0xFC,0xC0,0x78,0x00} },   /* e grave */
+    { 0xE9, {0x0C,0x18,0x78,0xCC,0xFC,0xC0,0x78,0x00} },   /* e acute */
+    { 0xEA, {0x30,0x48,0x78,0xCC,0xFC,0xC0,0x78,0x00} },   /* e circumflex */
+    { 0xEB, {0x6C,0x00,0x78,0xCC,0xFC,0xC0,0x78,0x00} },   /* e diaeresis */
+    { 0xEE, {0x30,0x48,0x70,0x30,0x30,0x30,0x78,0x00} },   /* i circumflex */
+    { 0xEF, {0x6C,0x00,0x70,0x30,0x30,0x30,0x78,0x00} },   /* i diaeresis */
+    { 0xF1, {0x76,0xDC,0xF8,0xCC,0xCC,0xCC,0xCC,0x00} },   /* n tilde */
+    { 0xF3, {0x0C,0x18,0x78,0xCC,0xCC,0xCC,0x78,0x00} },   /* o acute */
+    { 0xF4, {0x30,0x48,0x78,0xCC,0xCC,0xCC,0x78,0x00} },   /* o circumflex */
+    { 0xF6, {0x6C,0x00,0x78,0xCC,0xCC,0xCC,0x78,0x00} },   /* o diaeresis */
+    { 0xF9, {0x60,0x30,0xCC,0xCC,0xCC,0xCC,0x76,0x00} },   /* u grave */
+    { 0xFA, {0x0C,0x18,0xCC,0xCC,0xCC,0xCC,0x76,0x00} },   /* u acute */
+    { 0xFB, {0x30,0x48,0xCC,0xCC,0xCC,0xCC,0x76,0x00} },   /* u circumflex */
+    { 0xFC, {0x6C,0x00,0xCC,0xCC,0xCC,0xCC,0x76,0x00} },   /* u diaeresis */
+    { 0xE1, {0x0C,0x18,0x78,0x0C,0x7C,0xCC,0x76,0x00} },   /* a acute */
+    { 0xED, {0x0C,0x18,0x70,0x30,0x30,0x30,0x78,0x00} },   /* i acute */
+    { 0xDF, {0x78,0xCC,0xCC,0xF8,0xCC,0xCC,0xF8,0xC0} },   /* sharp s */
+    { 0xEC, {0x60,0x30,0x70,0x30,0x30,0x30,0x78,0x00} },   /* i grave */
+    { 0xF2, {0x60,0x30,0x78,0xCC,0xCC,0xCC,0x78,0x00} },   /* o grave */
+    { 0xBF, {0x30,0x00,0x30,0x60,0xC0,0xCC,0x78,0x00} },   /* inverted question mark */
+    { 0xA1, {0x18,0x00,0x18,0x18,0x3C,0x3C,0x18,0x00} },   /* inverted exclamation mark */
+    { 0xC0, {0x60,0x30,0x78,0xCC,0xFC,0xCC,0xCC,0x00} },   /* A grave */
+    { 0xC8, {0x30,0xFE,0x62,0x78,0x68,0x62,0xFE,0x00} },   /* E grave */
+    { 0xD1, {0x76,0x00,0xC6,0xE6,0xF6,0xDE,0xCE,0x00} },   /* N tilde */
+    { 0xC9, {0x0C,0xFE,0x62,0x78,0x68,0x62,0xFE,0x00} },   /* E acute */
+};
+extern const char *bm_lang_tr(const char *s);        /* bm_cfg.c: the text in a language from a file */
 #define OSD_CW 8       /* character cell: 8 hires columns */
 #define OSD_CH 10      /* ...and 10 lines, 8 of them glyph */
 
-static void osd_text(const struct osd_fb *f, int x, int y, const char *s, uint32_t col)
+/* as it is: names of files, networks, controllers. A disk called "Monitor" keeps its name in every language */
+static void osd_text_raw(const struct osd_fb *f, int x, int y, const char *s, uint32_t col)
 {
     for (; *s; s++, x += OSD_CW) {
         unsigned c = (unsigned char)*s;
-        if (c < 0x20 || c > 0x7e) c = '?';
-        const uint8_t *g = osd_font[c - 0x20];
+        const uint8_t *g = c >= 0x20 && c <= 0x7e ? osd_font[c - 0x20] : 0;
+        for (unsigned k = 0; !g && k < sizeof osd_font_l1 / sizeof osd_font_l1[0]; k++) if (osd_font_l1[k].c == c) g = osd_font_l1[k].g;
+        if (!g) g = osd_font['?' - 0x20];
         for (int r = 0; r < 8; r++) {
             uint8_t b = g[r];
             for (int k = 0; k < 8 && b; ) {            /* runs of set pixels, one fill each */
@@ -2161,7 +2197,9 @@ static void osd_text(const struct osd_fb *f, int x, int y, const char *s, uint32
     }
 }
 
-static int osd_len(const char *s) { int n = 0; while (s[n]) n++; return n; }
+static void osd_text(const struct osd_fb *f, int x, int y, const char *s, uint32_t col) { osd_text_raw(f, x, y, bm_lang_tr(s), col); }
+static int osd_rawlen(const char *s) { int n = 0; while (s[n]) n++; return n; }
+static int osd_len(const char *s) { return osd_rawlen(bm_lang_tr(s)); }    /* as it is drawn: what places it, fits it */
 
 /* broj kao tekst, bez biblioteke */
 static char *osd_num(char *p, int v)
@@ -2421,6 +2459,9 @@ static int osd_act_result;          /* last action: 1 ok, <0 error    */
 #include "bm_update.h"
 static int osd_en(void) { return bm_osd_lang_en(); }
 static void osd_bt_refresh(void);
+/* a row's name as it is drawn */
+static const char *osd_lbl(int item);
+static const char *osd_row_name(int item) { const char *s = osd_lbl(item); return item >= OI_BT_DEV0 && item <= OI_BT_DEV3 ? s : bm_lang_tr(s); }
 static const char *osd_lbl(int item)
 {
     if (item >= OI_BT_DEV0 && item <= OI_BT_DEV3) {       /* Pi4000: the controller's own name */
@@ -2654,7 +2695,7 @@ static const char *wlan_char(int code, int shift, int altgr)
 static void wlan_type(int code, int shift)
 {
     const char *c = wlan_char(code, shift, osd_ralt);
-    int l = osd_len(c);
+    int l = osd_rawlen(c);
     if (!l || wl_pwlen + l > 63) return;
     for (int i = 0; i < l; i++) wl_pw[wl_pwlen++] = c[i];
     wl_pw[wl_pwlen] = 0;
@@ -2690,7 +2731,7 @@ static void pn_done(void)
 static void pn_type(int code, int shift)
 {
     const char *c = wlan_char(code, shift, osd_ralt);
-    int l = osd_len(c);
+    int l = osd_rawlen(c);
     if (!l || pn_len + l > PN_MAX) return;
     for (int i = 0; i < l; i++) pn_name[pn_len++] = c[i];
     pn_name[pn_len] = 0; pn_err = 0;
@@ -2716,10 +2757,10 @@ static void pn_draw(const struct osd_fb *f)
     ly += rh + ch / 2;
     char b[2 * PN_MAX + 4];
     wlan_shown(b, pn_name, 2 * PN_MAX + 2);
-    int n = osd_len(b);
+    int n = osd_rawlen(b);
     b[n] = '_'; b[n + 1] = 0;
     osd_fill(f, x + 2 * cw, ly - 2, w - 4 * cw, ch + 4, white);
-    osd_text(f, x + 3 * cw, ly, b, back);
+    osd_text_raw(f, x + 3 * cw, ly, b, back);
     ly += 2 * rh;
     const char *t = pn_err == -1 ? (en ? "Please type a name" : "Bitte einen Namen eingeben")
                   : pn_err == -2 ? (en ? "All 8 places are taken - delete one first" : "Alle 8 Plaetze belegt - erst eins loeschen")
@@ -2748,17 +2789,17 @@ static void wlan_draw(const struct osd_fb *f)
         char sh[40];
         wlan_shown(sh, wl_ssid, 34);
         osd_text(f, x + 2 * cw, ly, en ? "Network:" : "Netzwerk:", dim);
-        osd_text(f, x + 12 * cw, ly, sh, white);
+        osd_text_raw(f, x + 12 * cw, ly, sh, white);
         ly += 2 * rh;
         osd_text(f, x + 2 * cw, ly, en ? "Password:" : "Passwort:", dim);
         ly += rh + ch / 2;
         int n = 0;
         if (wl_hide) { for (int i = 0; i < wl_pwlen && n < 64; i++) if (((unsigned char)wl_pw[i] & 0xC0) != 0x80) b[n++] = '*'; b[n] = 0; }
         else wlan_shown(b, wl_pw, 66);
-        n = osd_len(b);
+        n = osd_rawlen(b);
         b[n] = '_'; b[n + 1] = 0;
         osd_fill(f, x + 2 * cw, ly - 2, w - 4 * cw, ch + 4, white);
-        osd_text(f, x + 3 * cw, ly, b, back);
+        osd_text_raw(f, x + 3 * cw, ly, b, back);
         ly += 2 * rh;
         osd_text(f, x + 2 * cw, ly, en ? "Keyboard: US layout" : "Tastatur: deutsche Belegung (AltGr+Q = @)", dim);
         ly += rh;
@@ -2780,7 +2821,8 @@ static void wlan_draw(const struct osd_fb *f)
                 const char *t = bm_wlan_scanning() ? (en ? "[ searching ... ]" : "[ suche ... ]") : (en ? "[ search again ]" : "[ neu suchen ]");
                 if (sel) osd_fill(f, x + cw, ly - 1, w - 2 * cw, ch + 1, white);
                 osd_text(f, x + 2 * cw, ly, t, sel ? back : white);
-                osd_text(f, x + 2 * cw + 20 * cw, ly, st, sel ? back : dim);
+                int tl = osd_len(t) + 1;
+                osd_text(f, x + 2 * cw + (tl > 20 ? tl : 20) * cw, ly, st, sel ? back : dim);
                 continue;
             }
             const bm_wlan_net_t *nt = bm_wlan_net(i - 1);
@@ -2791,13 +2833,15 @@ static void wlan_draw(const struct osd_fb *f)
             int k = 0;
             for (int q = 0; q < 4; q++) b[k++] = q < bars ? '#' : '.';
             b[k++] = ' ';
-            const char *o = nt->secure ? "        " : (en ? "(open)  " : "(offen) ");
-            while (*o) b[k++] = *o++;
+            const char *o = nt->secure ? "       " : bm_lang_tr(en ? "(open)  " : "(offen) ");
+            while (*o && k < 20) b[k++] = *o++;
+            while (b[k - 1] == ' ') k--;
+            do b[k++] = ' '; while (k < 13);
             for (int q = 0; sh[q]; q++) b[k++] = sh[q];
             b[k] = 0;
             if (sel) osd_fill(f, x + cw, ly - 1, w - 2 * cw, ch + 1, white);
             int cur = !strcmp(nt->ssid, bm_wlan_ssid()) && bm_wlan_state() == BM_WLAN_CONNECTED;
-            osd_text(f, x + 2 * cw, ly, b, sel ? back : cur ? orange : white);
+            osd_text_raw(f, x + 2 * cw, ly, b, sel ? back : cur ? orange : white);
         }
         if (!n && !bm_wlan_scanning() && bm_wlan_state() == BM_WLAN_READY)
             osd_text(f, x + 2 * cw, y_top + ch / 2 + 2 * rh, en ? "No network found." : "Kein Netzwerk gefunden.", dim);
@@ -2821,6 +2865,7 @@ static void osd_mem_text(char *buf, uint32_t fr, uint32_t tot)
     p = osd_dots(p, (tot + (1u << 19)) >> 20);
     p[0] = ' '; p[1] = 'M'; p[2] = 'B'; p[3] = 0;
 }
+static int osd_own_name;          /* the value is a name the user gave: never translated */
 static void osd_value_text(int item, char *buf)
 {
     int v = osd_value(item);
@@ -2892,6 +2937,7 @@ static void osd_value_text(int item, char *buf)
     }
     case OI_AMIGA_RESET: s=osd_reset_confirm ? (osd_en() ? "Confirm" : "Enter = ja") : ""; break;
     case OI_MODEL: {
+        osd_own_name = 1;
         const char *n = bm_osd_model_name(bm_osd_model());
         int i = 0;
         for (; n[i] && i < 16; i++) buf[i] = n[i];
@@ -2934,6 +2980,7 @@ static void osd_value_text(int item, char *buf)
         if (!c[0] && bm_wlan_cfg_saved(sv, pw)) c = sv;
         if (!c[0]) { s = osd_en() ? "choose ..." : "waehlen ..."; break; }
         wlan_shown(buf, c, 30);
+        osd_own_name = 1;
         return;
     }
     case OI_WLAN_STATE: wlan_state_text(buf); return;
@@ -2987,7 +3034,7 @@ static void osd_value_text(int item, char *buf)
         *p = 0;
         return;
     }
-    case OI_LANG: s = osd_en() ? "English" : "Deutsch"; break;
+    case OI_LANG: s = bm_osd_lang_name(); break;         /* English, Deutsch, the files in amiga/sys/lang */
     case OI_AUDIO_OUT: {
         extern int bm_osd_audio_out(void);
         int o = bm_osd_audio_out();
@@ -3067,7 +3114,8 @@ static void osd_value_text(int item, char *buf)
         if (!bm_pp_count()) { s = osd_en() ? "none saved" : "keins gespeichert"; break; }
         if (bm_pp_current() < 0) { s = osd_en() ? "none" : "keins"; break; }
         wlan_shown(buf, bm_pp_name(bm_pp_current()), 24);
-        if (bm_pp_changed()) { char *p = buf + osd_len(buf); const char *t = osd_en() ? " (changed)" : " (anders)"; while (*t) *p++ = *t++; *p = 0; }
+        osd_own_name = 1;
+        if (bm_pp_changed()) { char *p = buf + osd_rawlen(buf); const char *t = bm_lang_tr(osd_en() ? " (changed)" : " (anders)"); while (*t && p < buf + 46) *p++ = *t++; *p = 0; }
         return;
     }
     case OI_PP_SAVE: case OI_PP_DEL: {
@@ -3300,9 +3348,10 @@ static void osd_value_text(int item, char *buf)
         static const char *const de[6] = { "nicht gefunden", "startet", "Firmware alt", "kein Laufwerk", "leer", "Diskette drin" };
         const char *x = v != b ? (e ? "restart" : "Neustart") : v < 0 ? "" : (e ? en : de)[st >= 0 && st < 6 ? st : 0];
         const char *a = v < 0 ? (e ? "Off" : "Aus") : v ? "DF1" : "DF0";
+        x = bm_lang_tr(x); a = bm_lang_tr(a);           /* put together below: each piece in a language from a file */
         int k = 0;
-        while (*a) t[k++] = *a++;
-        if (*x) { t[k++] = ' '; t[k++] = '('; while (*x) t[k++] = *x++; t[k++] = ')'; }
+        while (*a && k < 20) t[k++] = *a++;                /* a file may say anything, t has 48 */
+        if (*x) { t[k++] = ' '; t[k++] = '('; while (*x && k < 46) t[k++] = *x++; t[k++] = ')'; }
         t[k] = 0;
         s = t;
         break;
@@ -3459,7 +3508,7 @@ static void osd_change(int item, int dir)
     case OI_Z2RAM:   bm_osd_z2_step(dir); return;
     case OI_FAKEID:  bm_osd_fakeid_step(dir); return;
     case OI_FASTRAM: case OI_EMURAM: return;    /* Pi4000: only shown - always the most */
-    case OI_LANG:    bm_osd_lang_set(!bm_osd_lang_en()); return;
+    case OI_LANG:    bm_osd_lang_step(); return;
     case OI_AUDIO_OUT: {   /* v1.22: HDMI, Klinke, USB - USB only with a USB sound device there */
         extern int bm_osd_audio_out(void);
         extern void bm_osd_audio_out_set(int v);
@@ -3769,7 +3818,7 @@ static void flp_enter(void)
         if (aga_disk_drive_dirty(flp_drive)) { flp_msg = -2; return; }
         bm_flp_eject(flp_drive);
         osd_set_open(0);
-        toast(df[flp_drive], osd_en() ? "ejected" : "ausgeworfen");
+        toast(df[flp_drive], bm_lang_tr(osd_en() ? "ejected" : "ausgeworfen"));
         return;
     }
     if (e == FLP_UP) { bm_flp_up(); flp_row = 0; flp_msg = 0; return; }
@@ -3921,7 +3970,7 @@ static int upd_line_rows(const struct osd_fb *f, const char *l, int cols, int x,
     l++;
     if (cols > 98) cols = 98;
     for (;;) {
-        int len = osd_len(l), k = len;
+        int len = osd_rawlen(l), k = len;
         if (k > cols - in) {
             for (k = cols - in; k > cols / 2 && l[k] != ' '; k--) {}
             if (l[k] != ' ') k = cols - in;
@@ -3930,7 +3979,7 @@ static int upd_line_rows(const struct osd_fb *f, const char *l, int cols, int x,
             for (int i = 0; i < k; i++) b[i] = l[i];
             b[k] = 0;
             if (kind == '-' && !row) osd_text(f, x, y + (row - from) * rh, "-", orange);
-            osd_text(f, x + in * OSD_CW, y + (row - from) * rh, b, kind == '-' ? white : orange);
+            osd_text_raw(f, x + in * OSD_CW, y + (row - from) * rh, b, kind == '-' ? white : orange);
         }
         row++;
         l += k;
@@ -4753,10 +4802,10 @@ static void flp_draw(const struct osd_fb *f)
     }
     if (!reset_tab) {   /* the folder, right; its end if it is long */
         const char *d = bm_flp_dir();
-        int l = osd_len(d), room = cols - (ndf * 5 + 8);
+        int l = osd_rawlen(d), room = cols - (ndf * 5 + 8);
         if (room > 4) {
             if (l > room) d += l - room, l = room;
-            osd_text(f, x + w - cw - l * cw, ty, d, dim);
+            osd_text_raw(f, x + w - cw - l * cw, ty, d, dim);
         }
     }
 
@@ -4765,11 +4814,11 @@ static void flp_draw(const struct osd_fb *f)
     {
         char info[80]; int k = 0;
         const char *v;
-        if (reset_tab) v = en ? "Restart the Amiga (reset)" : "Amiga neu starten (Reset)";
+        if (reset_tab) v = bm_lang_tr(en ? "Restart the Amiga (reset)" : "Amiga neu starten (Reset)");
         else { const char *in = flp_in(); v = in[0] ? in : "-"; }
         for (; *v && k < cols && k < 79; v++) info[k++] = *v;
         info[k] = 0;
-        osd_text(f, x + cw, y0, info, white);
+        osd_text_raw(f, x + cw, y0, info, white);
     }
     osd_fill(f, x + cw, y0 + ch + 1, w - 2 * cw, 1, dim);
 
@@ -4797,7 +4846,7 @@ static void flp_draw(const struct osd_fb *f)
             } else {
                 const char *v = bm_flp_name(e);
                 int dir = bm_flp_is_dir(e), vol = bm_flp_is_vol(e);
-                int l = osd_len(v);
+                int l = osd_rawlen(v);
                 if (!dir && !vol && l > 4) l -= 4;                  /* no ".adf" */
                 if (dir || vol) t[m++] = '[';
                 for (int i = 0; i < l && m < cols - 1 && m < 78; i++) t[m++] = v[i] == '_' ? ' ' : v[i];
@@ -4849,7 +4898,7 @@ static void pick_draw(const struct osd_fb *f)
     char t[40] = "DH0";
     t[2] = (char)('0' + osd_pick);
     if (osd_pick == PICK_CD) { t[0] = 'C'; t[1] = 'D'; t[2] = '0'; }
-    const char *a = en ? " - choose" : " - auswaehlen";
+    const char *a = bm_lang_tr(en ? " - choose" : " - auswaehlen");
     int k = 3;
     while (*a && k < 38) t[k++] = *a++;
     t[k] = 0;
@@ -4859,23 +4908,24 @@ static void pick_draw(const struct osd_fb *f)
         int i = first + j, ly = y + 4 + (j + 2) * OSD_CH;
         char v[136], full[208];
         pick_text(i, full, sizeof full);
+        const char *ft = i ? full : bm_lang_tr(full);        /* 0: "Off", "Empty"; the others are names */
         int room = (w - 20) / OSD_CW - 4;                   /* "* " in front, the scroll mark behind */
         if (room < 8) room = 8;
         if (room > (int)sizeof v - 3) room = (int)sizeof v - 3;
-        int l = osd_len(full), m = 2;
-        if (l <= room) { for (int q = 0; q < l; q++) v[m++] = full[q]; }
+        int l = osd_rawlen(ft), m = 2;
+        if (l <= room) { for (int q = 0; q < l; q++) v[m++] = ft[q]; }
         else {
-            int tail = full[0] == '[' ? 4 : 8, head = room - 3 - tail;   /* the end stays: ".hdf", "]" */
-            for (int q = 0; q < head; q++) v[m++] = full[q];
+            int tail = ft[0] == '[' ? 4 : 8, head = room - 3 - tail;   /* the end stays: ".hdf", "]" */
+            for (int q = 0; q < head; q++) v[m++] = ft[q];
             v[m++] = '.'; v[m++] = '.'; v[m++] = '.';
-            for (int q = l - tail; q < l; q++) v[m++] = full[q];
+            for (int q = l - tail; q < l; q++) v[m++] = ft[q];
         }
         v[m] = 0;
         v[0] = i == cur ? '*' : ' ';
         v[1] = ' ';
         int sel = i == osd_pick_row;
         if (sel) osd_fill(f, x + 4, ly - 1, w - 8, OSD_CH, white);
-        osd_text(f, x + 10, ly, v, sel ? blue : (v[2] == '[' ? orange : white));
+        osd_text_raw(f, x + 10, ly, v, sel ? blue : (v[2] == '[' ? orange : white));
     }
     if (first > 0) osd_text(f, x + w - 22, y + 4 + 2 * OSD_CH, "<", orange);
     if (first + visible < n) osd_text(f, x + w - 22, y + 4 + (visible + 1) * OSD_CH, ">", orange);
@@ -5272,7 +5322,7 @@ static void osd_draw(const struct osd_fb *f)
         const uint8_t *rows = osd_level ? osd_list : osd_cat_list(left_item, &n);
         if (osd_level) { osd_bt_refresh(); rows = osd_list; n = osd_list_n; }
         int lab = 0;
-        for (int r = 0; r < n; r++) { int l = osd_len(osd_lbl(rows[r])); if (l > lab) lab = l; }
+        for (int r = 0; r < n; r++) { int l = osd_rawlen(osd_row_name(rows[r])); if (l > lab) lab = l; }
         lab += 2;
         /* v1.94: a line before what belongs to the update */
         int part = -1, pgap = 0;
@@ -5294,9 +5344,11 @@ static void osd_draw(const struct osd_fb *f)
             }
             int sel = osd_level && r == osd_row;
             if (sel) osd_fill(f, xr - cw / 2, ly - 1, x + w - cw / 2 - (xr - cw / 2), ch, white);
-            osd_text(f, xr, ly, osd_lbl(it), osd_pad_grey(it) ? (sel ? 0xFF8090A8u : 0xFF90A8C8u) : sel ? sel_fg : dim);
+            osd_text_raw(f, xr, ly, osd_row_name(it), osd_pad_grey(it) ? (sel ? 0xFF8090A8u : 0xFF90A8C8u) : sel ? sel_fg : dim);
             char v[48], vv[56];
+            osd_own_name = 0;
             osd_value_text(it, v);
+            const char *vt = osd_own_name ? v : bm_lang_tr(v);       /* before the < > come around it */
             if (v[0]) {
                 /* v1.10: values the menu only shows (temperature, clock, CPU,
                    Fast RAM, ...) greyed and without the < > */
@@ -5308,11 +5360,11 @@ static void osd_draw(const struct osd_fb *f)
                 int k = 0, maxv = rcols - lab - 4;
                 if (maxv < 4) maxv = 4;
                 if (!ro) { vv[k++] = '<'; vv[k++] = ' '; }
-                for (int i = 0; v[i] && i < maxv && k < 52; i++) vv[k++] = v[i];
+                for (int i = 0; vt[i] && i < maxv && k < 52; i++) vv[k++] = vt[i];
                 if (!ro) { vv[k++] = ' '; vv[k++] = '>'; }
                 vv[k] = 0;
                 const uint32_t grey = sel ? 0xFF8090A8u : 0xFF90A8C8u;
-                osd_text(f, xr + lab * cw + (ro ? 2 * cw : 0), ly, vv, ro ? grey : (sel ? sel_fg : white));
+                osd_text_raw(f, xr + lab * cw + (ro ? 2 * cw : 0), ly, vv, ro ? grey : (sel ? sel_fg : white));
             }
         }
     }
@@ -6316,7 +6368,7 @@ static void rtg_build(uint32_t block, uint32_t phys, uint32_t w, uint32_t h, uin
 void aga_osd_toast(const char *a, const char *b) { toast(a, b); }
 void bm_upd_say_restart(void)                 /* v1.94: a change of version the power had interrupted is finished */
 {
-    if (osd_en()) toast("Update finished", "Please restart the Pi");
+    if (osd_en()) toast(bm_lang_tr("Update finished"), bm_lang_tr("Please restart the Pi"));
     else toast("Update fertig", "Bitte den Pi neu starten");
 }
 /* v1.39, core 2: a screenshot asks for a frame without menu and messages.

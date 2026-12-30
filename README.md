@@ -66,8 +66,8 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   The Pi's own firmware needs a few seconds before that. The first start
   looks at your Pi and takes a little longer, later ones are quick
   (F11 → System → Quick start)
-- Runs on **Raspberry Pi 3A+, 3B, 3B+, Zero 2 W, 4, 400 and 500** (the image picks
-  the right kernel by itself; what works on the Pi 500:
+- Runs on **Raspberry Pi 3A+, 3B, 3B+, Zero 2 W, 4, 400 and 500** (Pi 500 by hrwath, Zero 2 W
+  on a TV by nobody; the image picks the right kernel by itself; what works on the Pi 500:
   [Raspberry Pi 500](#raspberry-pi-500)). The **Raspberry Pi 5** is
   **beta and experimental** (v1.92, runs on a first real one), and only for the newer
   board, "Rev 1.1": [Raspberry Pi 5](#raspberry-pi-5-beta). The **Compute Module 4** has USB
@@ -80,9 +80,9 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   with **F12** or **Ctrl + Tab**; whatever the Amiga writes to a floppy (saved
   games …) ends up in the `.adf` file
 - **Real floppy disks** (beta, read only; Pi 4, 400, 500, 3 and Zero 2 W): a PC floppy drive on a
-  Greaseweazle or DrawBridge – [docs/REAL-FLOPPY.md](docs/REAL-FLOPPY.md)
+  Greaseweazle or DrawBridge – by katrav2, first tests by xinteksik; [docs/REAL-FLOPPY.md](docs/REAL-FLOPPY.md)
 - **Floppy drive sounds** (v1.67): the head, the motor, a disk going in and out –
-  F11 → Sound → Floppy sounds, 0 to 100 % (off by default)
+  F11 → Sound → Floppy sounds, 0 to 100 % (off by default; recorded by asie)
 - Up to 4 hard disks DH0–DH3: `.hdf` images from `amiga/hdf` (also with RDB,
   PFS3/SFS from the image, also over 4 GB) and subfolders of `amiga/hdd`
   (read and write); DH0 boots
@@ -95,12 +95,15 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
 - Data partition **exFAT** (drive PI4000, readable on a PC with Windows, macOS
   and Linux) – Pi4000 makes it by itself on the first start, across the whole card
 - Sound over the headphone jack (default, Pi 3), HDMI or – on Pi 4/400 – a USB
-  sound card (appears in the menu under Sound → Sound output once one is found),
+  sound card (appears in the menu under Sound → Sound output once one is found; on the Pi 3 and
+  Zero 2 W by nobody), AHI sound straight on HDMI (by xinteksik, driver by Astair86),
   keyboard joystick (arrows + Ctrl, also with button 2 on Alt, and others)
 - Settings menu **F11** (Pi 400: **Ctrl + Esc**) like BMCA: areas on the left
   (System, Memory, Display, Drives, Controller, Bluetooth, WLAN, Sound, Menu),
   settings on the right; floppy menu **F12** (Pi 400: **Ctrl + Tab**)
-- Menus in **English** (default) or **German** (F11 → Menu → Language)
+- Menus in **English** (default), **German**, **French**, **Italian** and **Spanish** (F11 → Menu → Language), or in
+  a language of your own from a text file – by katrav2; [docs/LANGUAGES.md](docs/LANGUAGES.md)
+- **A faster chipset core and faster sprites** with exactly the same picture – by nobody
 - Chip RAM 512 KB / 1 MB / 2 MB, about 1 GB Fast RAM (128 MB Zorro III plus the
   Pi's RAM that Emu68 adds), AGA or ECS
 - PAL at 50 Hz (default), NTSC at 60 Hz – the HDMI rate follows the setting;
@@ -110,11 +113,12 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
 - Correct aspect ratio also on 4:3 and 5:4 monitors (from the monitor's EDID);
   scanlines, CRT mask, flicker fixer, brightness, gamma
 - USB keyboard, wheel mouse and controllers on Pi 3, 4 and 400; on the Pi 500
-  and Pi 5 since v1.96, not confirmed there yet
+  and Pi 5 since v1.96, confirmed on a Pi 5. The first ones on the Pi 4 and 400 by mcgurk
   ([supported controllers](docs/SETUP.md#usb-controllers-on-pi-4-and-pi-400))
 - Pair Bluetooth controllers (F11 → Bluetooth), also those with Bluetooth LE
   such as the Xbox Series ones (new in v1.85); paired ones connect by
-  themselves on the next start (on the Pi 500 and Pi 5 one controller at a time)
+  themselves on the next start (on the Pi 500 and Pi 5 one controller at a time, by hrwath;
+  Xbox beside a 2.4 GHz WLAN by CooLajz)
 - **WLAN** (F11 → WLAN): pick a network from the list, enter the password
   (WPA2), done. Then files can be uploaded from a PC, Mac, tablet or phone in the
   browser to `amiga/rom`, `adf`, `hdf`, `hdd`, `iso`, `config` and `scr` (`http://pi4000.local`,
@@ -122,7 +126,7 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   appears as **PI4000** under "Network" in Windows Explorer and the Mac Finder:
   share `\\PI4000\amiga` (Mac: `smb://pi4000.local/amiga`), any user name,
   password `amiga`. The A4000's battery clock is set from the internet time.
-  Works on the [Pi 500](#raspberry-pi-500) too
+  Works on the [Pi 500](#raspberry-pi-500) too (by hrwath)
 - **Update from the menu** (v1.94; F11 → System → Pi4000 update, needs WLAN): looks for a newer
   version on GitHub, shows what is new or fixed, and installs it when you say so. Your files and settings stay
   ([how it works](docs/SETUP.md#updating)). Nothing is looked for or sent on its own
@@ -139,7 +143,7 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   (`ExecuteStartup=CPUSpeed A1200`, `ExecuteCleanup=CPUSpeed RESTORE`): a game
   runs like on an A1200, Workbench stays at full speed. In
   `amiga/hdd/tools/cpuspeed`, copy it to `C:` once. Since v1.66 it sets the Chip
-  RAM speed too: `CPUSpeed A1200 CHIP=REAL`
+  RAM speed too: `CPUSpeed A1200 CHIP=REAL` (by mcgurk)
 - **WaitNet** (v1.54): waits in `S:User-Startup` until the Pi's WLAN is
   connected, so an SMB share mounted at the start no longer comes too early.
   In `amiga/hdd/tools/waitnet`, copy it to `C:` once
@@ -147,16 +151,17 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   Workbench as its own drive `USB0:` – mounted and ejected in F11 → Drives →
   USB stick, or by itself when plugged in. Read-only for now
   ([docs/USB-STICK.md](docs/USB-STICK.md))
-- **Atari joysticks on the GPIO pins** (v1.57, Pi 4/400, contributed by
+- **Atari joysticks on the GPIO pins** (v1.57, Pi 4/400, by
   mcgurk): one or two Commodore/Atari joysticks through a BMC64-style adapter,
   switched on with `gpiojoy=1` or `gpiojoy=2` in `bm-amiga.ini`; the second
   stick shares port 1 with the mouse ([docs/GPIO_ATARI.md](docs/GPIO_ATARI.md))
-- **LEDs in your own case** (v1.54): power, drive and WLAN LEDs on the Pi's
+- **LEDs in your own case** (v1.54): power, drive, floppy and WLAN LEDs on the Pi's
   GPIO pins, set in `bm-amiga.ini` – the power LED dims with the audio filter,
-  as on the real Amiga ([docs/LEDS.md](docs/LEDS.md))
+  as on the real Amiga; the Pi 400's built-in light by mcgurk ([docs/LEDS.md](docs/LEDS.md))
 - RTG (Picasso96) with the built-in graphics card **uaegfx** (like WinUAE):
   install Picasso96, choose "uaegfx", done – modes up to 1920x1080 in 8, 16 and
-  32 bit, with a hardware mouse pointer (Pi 4/400). Picasso96 does not start next to
+  32 bit, with a hardware mouse pointer (Pi 4/400); 8 bit on the Pi 500 by ozdemir-mehmet, with ideas by
+  Foxxxxman. Picasso96 does not start next to
   CyberGraphX: remove that first
 - Floppy turbo and Pi clock (100–60 %) in the menu; make a new empty hard disk
   (`.hdf`) right from the menu
@@ -264,7 +269,7 @@ menu), **F11**/**F12** close at once. Held arrow keys repeat.
 | Bluetooth | On or off (at once, kept without Save), search for controllers, pair, remove all pairings (a removed controller stays out until it is paired again) |
 | WLAN | On/off, network (Enter: list of networks, then password), status, address of the file page, network share and its password |
 | Sound | Sound output (HDMI, jack, USB sound card), volume, CD music (0–100 %), floppy drive sounds (0–100 %), stereo, pseudo stereo (0–100 %, with delay), audio filter, sound channels |
-| Menu | Language English / Deutsch |
+| Menu | Language English / Deutsch / Español / Français / Italiano, or your own file |
 
 ![F11 > WLAN](docs/images/menu-wlan.png)
 
@@ -458,7 +463,9 @@ for the [faster chipset core](docs/CHIPSET-SPEED-NOTES.md), the
 USB sound and PC gameport sticks.
 
 Special thanks to **katrav2** for [real floppy disks](docs/REAL-FLOPPY.md) with a
-DrawBridge and a Greaseweazle F1, on the Pi 3 and Zero 2 W too, and to
+DrawBridge and a Greaseweazle F1, on the Pi 3 and Zero 2 W too, and for the
+[menu languages](docs/LANGUAGES.md), to **mcgurk** for the first USB controllers on
+the Pi 4 and 400, the GPIO joysticks and more, to **CooLajz** and **xinteksik**, and to
 **ozdemir-mehmet** for the 256-colour Picasso96 screens on the Pi 500.
 
 All licences and notices of the original projects are kept: see

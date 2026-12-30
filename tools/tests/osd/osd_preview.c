@@ -1,9 +1,19 @@
 /* osd_preview.c — Pi4000: draws the F11 menu with the real aga_hvs.c code
  * (aarch64, run under qemu-aarch64) into a picture. ./run_osd_preview.sh
- * args: lang (0 German, 1 English) level area/row row out.ppm. SPDX-License-Identifier: MIT */
+ * args: lang (0 German, 1 English) level area/row row out.ppm; OSD_LANGFILE=image/lang/fr.txt
+ * with 1: the menu in that language. SPDX-License-Identifier: MIT */
 #include "aga_hvs.c"
 #include <stdio.h>
 #include <stdlib.h>
+/* a language from a file, as bm_cfg.c has it: OSD_LANGFILE=image/lang/fr.txt */
+#include "bm_lang.h"
+static int g_en; static struct bm_lang pl; static int pl_on;
+static void *pl_al(uint32_t n){ return calloc(1,n); } static void pl_rel(void *p){ free(p); }
+const char *bm_lang_tr(const char *s){
+  if(!pl_on){ pl_on=1; const char *fn=getenv("OSD_LANGFILE"); FILE *f=fn?fopen(fn,"rb"):0;
+    if(f){ static char b[BM_LANG_MAXFILE]; size_t n=fread(b,1,sizeof b,f); fclose(f); bm_lang_parse(&pl,b,(uint32_t)n,0,pl_al,pl_rel); } }
+  return bm_lang_find(&pl,s); }
+const char *bm_osd_lang_name(void){ return pl.name[0] ? pl.name : g_en ? "English" : "Deutsch"; } void bm_osd_lang_step(void){}
 /* nicer stubs for text producers */
 uintptr_t mmu_virt2phys(uintptr_t a){ (void)a; return (uintptr_t)-1; }    /* no AmigaOS to look at */
 void bm_osd_kick_text(char *b, int n){ (void)n; strcpy(b,"Kickstart 3.1 (40.68)"); }
@@ -36,7 +46,7 @@ static int ev(const char*n,int d){ return getenv(n)?atoi(getenv(n)):d; }
 int bm_upd_state(void){ return ev("UPD_STATE",0); } int bm_upd_busy(void){ return bm_upd_state()>=BM_UPD_QUIET; } int bm_upd_percent(void){ return ev("UPD_PC",0); } int bm_upd_error(void){ return ev("UPD_ERR",0); }
 int bm_upd_going_back(void){return 0;} int bm_upd_settings_lost(void){ return ev("UPD_RED",0); } const char *bm_upd_version(void){return "1.95";} const char *bm_upd_previous(void){return "1.93";}
 const char *bm_upd_line(int i){ static const char *l[]={"Vv1.95","HBluetooth controllers on the Raspberry Pi 500 (by hrwath, thank you!)","-Pair a controller in F11 -> Bluetooth, as on the other models. It comes back by itself after a restart.","-One controller at a time for now. A second one is refused while the first is connected, and the menu says so.","HSound","-Pseudo stereo no longer crackles.","Vv1.94","-The update from the menu: look, read what is new, install.","-Copying to the share does not stop any more.","-A fifth thing.","-A sixth thing."}; return i<11?l[i]:0; }
-const char *bm_osd_cpuspeed_name(int en){return "Full";} static int g_en; int bm_osd_lang_en(void){return g_en;}
+const char *bm_osd_cpuspeed_name(int en){return "Full";} int bm_osd_lang_en(void){return g_en;}
 int main(int argc,char**argv){
   int lang=argc>1?atoi(argv[1]):0, lvl=argc>2?atoi(argv[2]):0, cat=argc>3?atoi(argv[3]):0, row=argc>4?atoi(argv[4]):0;
   g_en=lang; if(getenv("OSD_OWN")){ extern volatile int bm_pad_fire,bm_pad_fire2,bm_pad_auto,bm_pad_green,bm_pad_yellow,bm_pad_rew,bm_pad_ffw,bm_pad_play,bm_pad_l2,bm_pad_r2,bm_pad_sel,bm_pad_home; bm_pad_own=1; bm_pad_fire=1; bm_pad_fire2=2; bm_pad_auto=4; bm_pad_green=3; bm_pad_yellow=4; bm_pad_rew=5; bm_pad_ffw=6; bm_pad_play=10; bm_pad_l2=7; bm_pad_r2=8; bm_pad_sel=9; bm_pad_home=13; } if(getenv("OSD_CD32")){ extern volatile int bm_pad_green, bm_pad_yellow, bm_pad_menu; bm_pad_cd32=1; bm_pad_green=3; bm_pad_yellow=4; bm_pad_menu=4; }
