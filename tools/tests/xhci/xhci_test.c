@@ -391,6 +391,22 @@ int main(int argc, char **argv)
         SEND(9, 2, 0, 0, 0, 0, 0, 0, 0, 0); assert(keys == 6);
         SEND(9, 2, 0, 0); SEND(9, 7, 0, 0, 9, 9, 9, 9, 9, 9); assert(keys == 6 && mice == 1);       /* too short, unknown: nothing */
         unplug();
+        /* #82: 8BitDo's keyboards: a boot mouse, a second HID interface, and the keys beside them without the boot protocol,
+           under report ID 1, and once more as one bit a key under 12 and 10 */
+        {
+            static const uint8_t ed[] = DD(0, 0x2dc8, 0x5200, 1, 2, 3);
+            static const uint8_t eh[] = { 5, 1, 9, 6, 0xa1, 1, 0x85, 1, 5, 7, 0x19, 0xe0, 0x29, 0xe7, 0x15, 0, 0x25, 1, 0x75, 1, 0x95, 8, 0x81, 2, 0x95, 1, 0x75, 8, 0x81, 3,
+                0x95, 6, 0x75, 8, 0x15, 0, 0x26, 0xff, 0, 5, 7, 0x19, 0, 0x2a, 0xff, 0, 0x81, 0, 0xc0,
+                5, 1, 9, 6, 0xa1, 1, 0x85, 12, 5, 7, 0x19, 4, 0x29, 0x7b, 0x15, 0, 0x25, 1, 0x75, 1, 0x95, 120, 0x81, 2, 0xc0 };
+            static const uint8_t ec[] = { CH(84, 3), ITF(0, 1, 3, 1, 2), HD(52), EP(0x81, 8, 1), ITF(1, 1, 3, 0, 0), HD(30), EP(0x82, 32, 1), ITF(2, 1, 3, 0, 0), HD(sizeof eh), EP(0x83, 32, 1) };
+            struct mdev e8 = { ed, ec, sizeof ec, eh, sizeof eh, 0, 0, 0 };
+            int k0 = keys; memset(&native_keyboard, 0, sizeof native_keyboard);
+            plug(&e8, 1); assert(!bm_pad_refused && !frf_tinyusb_gamepad_count() && eps[neps - 1].kind == 1 && eps[neps - 1].k.id == 1);
+            SEND(7, 1, 0, 0, 4, 0, 0, 0, 0, 0); assert(keys == k0 + 1);
+            SEND(7, 1, 0, 0, 0, 0, 0, 0, 0, 0); assert(keys == k0 + 2);
+            SEND(7, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); assert(keys == k0 + 2);
+            unplug(); keys = k0; memset(&native_keyboard, 0, sizeof native_keyboard);
+        }
         /* with a joystick under ID 3: both work */
         struct mdev b2 = { ad_, asc, sizeof asc, as_, sizeof as_, 0, 0, 0 };
         plug(&b2, 1); assert(frf_tinyusb_gamepad_count() == 1);

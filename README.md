@@ -79,7 +79,7 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
 - Up to 4 floppy drives, floppies from `amiga/adf` with subfolders, inserted
   with **F12** or **Ctrl + Tab**; whatever the Amiga writes to a floppy (saved
   games …) ends up in the `.adf` file
-- **Real floppy disks** (beta, read only; Pi 4, 400 and 500): a PC floppy drive on a
+- **Real floppy disks** (beta, read only; Pi 4, 400, 500, 3 and Zero 2 W): a PC floppy drive on a
   Greaseweazle or DrawBridge – [docs/REAL-FLOPPY.md](docs/REAL-FLOPPY.md)
 - **Floppy drive sounds** (v1.67): the head, the motor, a disk going in and out –
   F11 → Sound → Floppy sounds, 0 to 100 % (off by default)
@@ -434,6 +434,8 @@ Pi4000 stands on the shoulders of these projects:
   BSD-2-Clause)
 - **AmiTCP_NG** – Andy Taylor (MW0MWZ), based on AmiTCP/IP 3.0b2 by the AmiTCP/IP
   Group (TCP/IP stack in `amiga/hdd/tools/wifi`, unchanged, with source, GPL-2.0)
+- **Greaseweazle** – Keir Fraser ([project](https://github.com/keirf/greaseweazle)) and **DrawBridge** –
+  Rob Smith ([project](https://amiga.robsmithdev.co.uk)): the USB adapters for real floppy drives
 - **Amiga 600 floppy drive sounds** – asie (the clicks of the floppy drives, CC0)
 
 Please support the original projects directly:
@@ -454,6 +456,10 @@ for the [faster chipset core](docs/CHIPSET-SPEED-NOTES.md), the
 [faster sprites](docs/SPRITE-SPEED-NOTES.md) ([sprite copies](docs/SPRITE-COPY-SPEED-NOTES.md)) and the
 [Pi Zero 2 W work](docs/ZERO2W-COMPOSITE-USB-AUDIO.md): composite TV output,
 USB sound and PC gameport sticks.
+
+Special thanks to **katrav2** for [real floppy disks](docs/REAL-FLOPPY.md) with a
+DrawBridge and a Greaseweazle F1, on the Pi 3 and Zero 2 W too, and to
+**ozdemir-mehmet** for the 256-colour Picasso96 screens on the Pi 500.
 
 All licences and notices of the original projects are kept: see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [LICENSE-FRF.md](LICENSE-FRF.md),

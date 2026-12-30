@@ -6,7 +6,8 @@
 
 #include "bm_pad_proto.h"
 
-enum pad_kind { PAD_RECEIVER = 3, PAD_WIRED, PAD_HID, PAD_XBOX, PAD_GIP, PAD_PS3, PAD_SWITCH };      /* v1.72: the last four */
+enum pad_kind { PAD_RECEIVER = 3, PAD_WIRED, PAD_HID, PAD_XBOX, PAD_GIP, PAD_PS3, PAD_SWITCH,      /* v1.72: the last four */
+                KBD_ONLY };                                          /* no controller: an interface beside a boot mouse, looked at for keys only (#82) */
 
 extern volatile int bm_pad_port1, bm_gpio_joy_mode;
 extern uint32_t bm_pad_map(uint32_t, int, int *, int *);

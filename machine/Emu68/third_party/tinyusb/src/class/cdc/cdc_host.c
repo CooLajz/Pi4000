@@ -688,9 +688,17 @@ bool cdch_xfer_cb(uint8_t daddr, uint8_t ep_addr, xfer_result_t event, uint32_t 
     if (p_cdc->serial_drid == SERIAL_DRIVER_FTDI) {
       // FTDI reserve 2 bytes for status
       // uint8_t status[2] = {p_cdc->stream.rx.ep_buf[0], p_cdc->stream.rx.ep_buf[1]};
-      if (xferred_bytes > 2) {
-        tu_edpt_stream_read_xfer_complete_with_buf(&p_cdc->stream.rx, p_cdc->stream.rx.ep_buf + 2, xferred_bytes - 2);
-
+      // Pi4000: in every packet - a transfer of several packets has them at each packet's start
+      const uint32_t mps = p_cdc->stream.rx.mps ? p_cdc->stream.rx.mps : 64;
+      bool any = false;
+      for (uint32_t off = 0; off < xferred_bytes; off += mps) {
+        const uint32_t len = tu_min32(mps, xferred_bytes - off);
+        if (len > 2) {
+          tu_edpt_stream_read_xfer_complete_with_buf(&p_cdc->stream.rx, p_cdc->stream.rx.ep_buf + off + 2, len - 2);
+          any = true;
+        }
+      }
+      if (any) {
         tuh_cdc_rx_cb(idx); // invoke receive callback
       }
     } else
@@ -733,8 +741,14 @@ static bool open_ep_stream_pair(cdch_interface_t *p_cdc, tusb_desc_endpoint_t co
   return true;
 }
 
+// Pi4000: only the adapters it has a use for (frf_tinyusb_floppy.c); any other serial device is left alone, as before
+extern bool frf_tusb_cdc_wanted(uint16_t vid, uint16_t pid);
 uint16_t cdch_open(uint8_t rhport, uint8_t daddr, const tusb_desc_interface_t *itf_desc, uint16_t max_len) {
   (void)rhport;
+  {
+    uint16_t v, p;
+    if (!tuh_vid_pid_get(daddr, &v, &p) || !frf_tusb_cdc_wanted(v, p)) return 0;
+  }
   // For CDC: only support ACM subclass
   // Note: Protocol 0xFF can be RNDIS device
   if (TUSB_CLASS_CDC == itf_desc->bInterfaceClass &&
@@ -1282,7 +1296,7 @@ static bool ftdi_process_set_config(cdch_interface_t *p_cdc, tuh_xfer_t *xfer) {
 static bool ftdi_determine_type(cdch_interface_t *p_cdc) {
   tusb_desc_device_t desc_dev;
   TU_VERIFY(tuh_descriptor_get_device_local(p_cdc->daddr, &desc_dev));
-  uint16_t const version = desc_dev.bcdDevice;
+  uint16_t const version = tu_le16toh(desc_dev.bcdDevice); // Pi4000: the descriptor is as on the wire (big-endian CPU)
   uint8_t const itf_num = p_cdc->bInterfaceNumber;
 
   p_cdc->ftdi.chip_type = FTDI_UNKNOWN;

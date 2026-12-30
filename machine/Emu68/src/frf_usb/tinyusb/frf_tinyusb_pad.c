@@ -8,6 +8,7 @@
 #include "tusb.h"
 #include "class/hid/hid_host.h"
 #include "frf_r19_hid_descriptor.h"
+#include "bm_kbd.h"
 #include "frf_r27_220d.h"
 #include "frf_r33_id02.h"
 #include "../frf_joymap.h"
@@ -351,6 +352,11 @@ void frf_tinyusb_pad_mount(uint8_t addr,uint8_t idx,
      * interface as a known controller CANDIDATE, but NEVER assume that
      * its unknown reports use the 11-byte standard layout. */
     if(!have_vidpid || vid!=0x2dc8u) return;
+    {   /* #82: 8BitDo makes keyboards too, those are no controllers */
+        struct bm_kbd k; uint8_t none[8];
+        if(descriptor && bm_kbd_parse(&k,descriptor,descriptor_len)) return;
+        k.ok=0; (void)bm_kbd_read(&k,none,0,none);
+    }
     const int slot=first_free();
     if(slot<0) return;
     struct pad_itf *p=&pads[slot];

@@ -449,9 +449,10 @@ static void own_kbd_mount(uint8_t addr,uint8_t idx,const uint8_t *descriptor,uin
     struct bm_kbd k;
     tusb_desc_device_t dev;
     if(!descriptor || !bm_kbd_parse(&k,descriptor,len))return;
-    /* a keyboard of the shop with a second interface for more keys: the first is enough */
+    /* a keyboard of the shop with a second interface for more keys: the first is enough.
+       A boot mouse beside it does not count: 8BitDo's keyboards have one (#82) */
     for(uint8_t i=0;i<tuh_hid_itf_get_count(addr);i++)
-        if(tuh_hid_interface_protocol(addr,i)!=HID_ITF_PROTOCOL_NONE)return;
+        if(tuh_hid_interface_protocol(addr,i)==HID_ITF_PROTOCOL_KEYBOARD)return;
     /* together with a controller only on such boards (device class EF) */
     if(pad && (!k.id || !tuh_descriptor_get_device_local(addr,&dev) || dev.bDeviceClass!=0xefu))return;
     for(unsigned i=0;i<2u;i++)if(!own_kbd[i].k.ok) {
@@ -898,6 +899,10 @@ void frf_tinyusb_host_main(void)
         {   /* 2W_Amiga: a USB sound card (frf_tinyusb_audio.c) */
             extern void frf_tinyusb_audio_task(void);
             frf_tinyusb_audio_task();
+        }
+        {   /* Pi4000: a real floppy drive, Greaseweazle or DrawBridge (frf_tinyusb_floppy.c) */
+            extern void frf_tinyusb_floppy_task(void);
+            frf_tinyusb_floppy_task();
         }
         /* UA-700 diagnostics: max once every 5 s, never from USB IRQ. */
         const uint32_t ua_now=tusb_time_millis_api();

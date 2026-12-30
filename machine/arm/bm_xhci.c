@@ -1367,11 +1367,11 @@ static void setup_device(int rport, uint32_t route, int speed, int tt_slot, int 
        watch what the host asks for: as every PC does, first the names (string
        0, then the maker, the product, the serial number). Without that they
        log off again and come back as something else, for ever */
-    int boot = 0, padlike = 0, padsure = 0;
+    int boot = 0, bootkbd = 0, padlike = 0, padsure = 0;
     for (uint32_t o = 0; o + 2 <= total && scratch[o] >= 2 && o + scratch[o] <= total; o += scratch[o]) {
         uint8_t *x = scratch + o;
         if (x[1] != 4 || x[0] < 9) continue;
-        if (x[5] == 3 && x[6] == 1 && (x[7] == 1 || x[7] == 2)) boot = 1;
+        if (x[5] == 3 && x[6] == 1 && (x[7] == 1 || x[7] == 2)) { boot = 1; if (x[7] == 1) bootkbd = 1; }
         if (pp_itf_xinput(x) || pp_itf_gip(x) || pp_itf_xbox(x) || pad_receiver(vid, pid, x)) padsure = 1;
         if (x[5] == 3) padlike = 1;
     }
@@ -1406,6 +1406,8 @@ static void setup_device(int rport, uint32_t route, int speed, int tt_slot, int 
             kind = (x[5] == 3 && x[6] == 1 && x[7] <= 2) ? x[7] : 0;
 #ifdef BM_USB_PAD
             if (!kind && !x[3]) kind = pad_candidate(vid, pid, x, boot);
+            /* #82: 8BitDo's keyboards have a boot mouse, and their keys beside it without the boot protocol */
+            if (!kind && !x[3] && x[5] == 3 && boot && !bootkbd) kind = KBD_ONLY;
             receiver_itf = !out_ep && (kind == PAD_RECEIVER || kind == PAD_WIRED || kind == PAD_GIP || kind == PAD_SWITCH);
 #endif
         }
@@ -1449,12 +1451,16 @@ static void setup_device(int rport, uint32_t route, int speed, int tt_slot, int 
         e->xfer = e->mps;
 #ifdef BM_USB_PAD
         if (e->kind >= PAD_RECEIVER) {
-            if (e->kind == PAD_HID) {
+            if (e->kind == PAD_HID || e->kind == KBD_ONLY) {
                 int len = want[i].rlen;
                 if (!len || len > 1024) continue;
                 control_try(&d, 0x21, 0x0A, 0, (uint16_t)want[i].itf, 0, 0);     /* v1.72: SET_IDLE, as every PC does before the descriptor */
                 memset(scratch, 0, len);
                 if (!control_try(&d, 0x81, 6, 0x2200, (uint16_t)want[i].itf, (uint16_t)len, scratch)) continue;
+            }
+            if (e->kind == KBD_ONLY) {
+                if (!bm_kbd_parse(&e->k, scratch, (uint32_t)want[i].rlen) || e->k.need > e->mps) { e->k.ok = 0; continue; }
+                goto keys_only;
             }
             int sure = e->kind != PAD_HID || padsure || pp_hid_is_pad(scratch, (unsigned)want[i].rlen);
             /* v1.97: a keyboard without the boot protocol (Arduino). With a
