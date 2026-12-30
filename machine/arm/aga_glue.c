@@ -1083,7 +1083,7 @@ static int aga_start_ntsc;   /* what this kernel was BUILT for; regs[] does not 
 int aga_glue_init(uint8_t *chipram_va, uint32_t size, uint8_t *fb_va, uintptr_t fb_phys, int ntsc, int enable)
 {
     aga_start_ntsc = ntsc;
-    aga_config_t cfg = { .ntsc = ntsc, .blit_immediate = 0,   /* blit se ne smije završiti unutar svog BLTSIZE writea */ .collisions = 0, .render = 1 };
+    aga_config_t cfg = { .ntsc = ntsc, .blit_immediate = 0,   /* blit se ne smije završiti unutar svog BLTSIZE writea */ .collisions = 0, .render = 1, .weave = weave_set   /* on, as the menu says (#80) */ };
     chip_va = chipram_va;
     chip_size = size;
     aga_diag_set_chip(chip_va, size);

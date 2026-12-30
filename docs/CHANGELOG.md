@@ -4,6 +4,8 @@ Newest version at the top. Each section can be copied as it is into the text of 
 
 ## Next version
 
+- **Raspberry Pi 500 (and Pi 5 D0): Picasso96 screens with 256 colours** (pull request #83 by ozdemir-mehmet, with ideas of Foxxxxman's patch from issue #80). They were refused, and the grey Amiga screen stayed. The kernel turns them into 32 bit now, only the lines that changed. ozdemir-mehmet tested it on a Pi 500: Workbench and Doom work; after quitting Duke Nukem 3D the Amiga stood still, cause not known yet. The other models are as before. Test: `tests/test_pi500_rtg8.c`.
+- **The flicker fixer is on when the menu says so** (issue #80, thanks to Foxxxxman; all models). Without its line in the `.uae` - so on every new card until the display settings were saved once - F11 showed "On", but the chipset did not know of it, and interlaced screens flickered.
 - **F12 lists all floppies of a folder** (issue #84, apaczi; all models). The list ended after 256 entries, in the order of the card, so a folder with thousands of ADFs showed some of them only. It holds 8192 now. New for long lists: a letter jumps to the next name that starts with it, Shift + Up/Down turns a page. Test: `tests/test_long_names.c`.
 - **DragonRise SNES-style USB pads (0079:0011): left and right work** (issue #81, found and fixed by katrav2; all models). The pad's first report has X at the very end, and that was taken for the middle. An axis that never leaves the end gives no direction. Test: `tests/test_usb_pad_dragonrise.c`.
 
