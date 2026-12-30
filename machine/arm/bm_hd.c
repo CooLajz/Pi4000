@@ -40,7 +40,7 @@ struct unit {
 static struct unit units[BMHD_UNITS + 1];   /* + v1.57 the USB stick (USBI) */
 #define USBI ((int)BMHD_UNITS)
 static void usbd_publish(volatile struct bmhd_shared *s);
-static int nunits;
+static int nunits, nfold;              /* of them folders */
 static int hd_lines;                 /* drive lines found in the .uae */
 static int hd_err, hd_err_unit = -1; /* why the last one could not be used */
 enum { HE_NOTFOUND = 1, HE_MAP, HE_MEM, HE_NOFOLDER, HE_SMALL };
@@ -85,6 +85,22 @@ static int hdgeom_rd(void *f, uint32_t block, uint8_t *b)
     return bm_fat_read_at(f, (uint64_t)block * 512u, b, 512) == 512 ? 0 : -1;
 }
 
+/* the n of "DHn", else (or without a name) the drive's place */
+static int dh_no(const char *dos, int dosn)
+{
+    int v = 0, i = 2;
+    for (; i < dosn && i < 4 && dos[i] >= '0' && dos[i] <= '9'; i++) v = v * 10 + (dos[i] - '0');
+    return i > 2 ? v : nunits;
+}
+static char *put_dh(char *p, int n)                  /* "DHn" */
+{
+    *p++ = 'D'; *p++ = 'H';
+    if (n > 9) *p++ = (char)('0' + n / 10 % 10);
+    *p++ = (char)('0' + n % 10);
+    *p = 0;
+    return p;
+}
+
 static int add_unit(const char *dos, int dosn, const char *path, int pathn, int ro,
                     int secs, int surf, int res, int bootpri)
 {
@@ -102,12 +118,20 @@ static int add_unit(const char *dos, int dosn, const char *path, int pathn, int 
         scopy(u->file + 10, name, (int)strlen(name), (int)sizeof u->file - 10);
     }
     bm_file_t f;
-    int dn = dosn > 2 && (dos[2] >= '0' && dos[2] <= '9') ? dos[2] - '0' : nunits;
+    int dn = dh_no(dos, dosn);
     if (bm_fat_find(u->file, &f) || f.is_dir) {
         kprintf("[BM-HD] %s: not found\n", u->file);
         hd_err = HE_NOTFOUND; hd_err_unit = dn;
         return -3;
     }
+    /* the same image twice would be two drives writing over one another: the
+       second is left out, as with folders (unless both may only read). More
+       than four lines were left out anyway, until there were 16 drives */
+    for (int i = 0; i < nunits; i++)
+        if (!units[i].folder && !(ro && units[i].readonly) && ieqn(units[i].file, u->file, (int)sizeof u->file)) {
+            kprintf("[BM-HD] %s is already %s - left out\n", u->file, units[i].info.dosname);
+            return 0;
+        }
     if (f.size < 512u * 64u) { hd_err = HE_SMALL; hd_err_unit = dn; return -3; }
     int nr = bm_fat_runs(&f, NULL, NULL, 0);          /* how many pieces, then room for them */
     if (nr <= 0) { kprintf("[BM-HD] %s: cannot map its sectors (%d)\n", u->file, nr); hd_err = HE_MAP; hd_err_unit = dn; return -5; }
@@ -136,7 +160,7 @@ static int add_unit(const char *dos, int dosn, const char *path, int pathn, int 
             kprintf("[BM-HD] %s: 1 GiB or more, geometry left as it was\n", u->file);
     }
     if (dosn > 0) scopy(u->info.dosname, dos, dosn, sizeof u->info.dosname);
-    else { memcpy(u->info.dosname, "DH0", 4); u->info.dosname[2] = (char)('0' + nunits); }
+    else put_dh(u->info.dosname, nunits);
     kprintf("[BM-HD] unit %d: %s as %s, %u sectors in %d run(s)%s\n", nunits, u->file,
             u->info.dosname, u->blocks, u->nrun, ro ? ", read-only" : "");
     nunits++;
@@ -161,7 +185,7 @@ static int add_folder(const char *dos, int dosn, const char *vol, int voln,
     if (bm_fat_find(u->file, &f) || !f.is_dir) {
         kprintf("[BM-HD] %s: no such folder\n", u->file);
         hd_err = HE_NOFOLDER;
-        hd_err_unit = dosn > 2 && dos[2] >= '0' && dos[2] <= '9' ? dos[2] - '0' : nunits;
+        hd_err_unit = dh_no(dos, dosn);
         return -3;
     }
     /* v1.33: the same folder twice (DH1 and DH2) gave two volumes of one
@@ -171,6 +195,7 @@ static int add_folder(const char *dos, int dosn, const char *vol, int voln,
             kprintf("[BM-HD] %s is already %s - left out\n", u->file, units[i].info.dosname);
             return 0;
         }
+    nfold++;
     u->folder = 1;
     u->readonly = ro;                        /* "ro" in the line: the Amiga may only read */
     u->info.present = 1;
@@ -178,7 +203,7 @@ static int add_folder(const char *dos, int dosn, const char *vol, int voln,
     u->info.flags = BMHD_UF_FOLDER;
     u->info.bootpri = bootpri;
     if (dosn > 0) scopy(u->info.dosname, dos, dosn, sizeof u->info.dosname);
-    else { memcpy(u->info.dosname, "DH0", 4); u->info.dosname[2] = (char)('0' + nunits); }
+    else put_dh(u->info.dosname, nunits);
     if (voln > 0) scopy(u->info.volname, vol, voln, sizeof u->info.volname);
     else scopy(u->info.volname, b, bn, sizeof u->info.volname);
     kprintf("[BM-HD] unit %d: folder %s as %s (%s:)%s\n", nunits, u->file, u->info.dosname, u->info.volname, ro ? ", read-only" : "");
@@ -238,7 +263,7 @@ static void parse_line(const char *v, int n, int old)
 
 void bm_hd_boot(const char *t)
 {
-    nunits = 0; hd_lines = 0; hd_err = 0;
+    nunits = 0; nfold = 0; hd_lines = 0; hd_err = 0;
     if (!t) return;
     for (const char *p = t; *p; ) {
         const char *le = p;
@@ -317,7 +342,7 @@ uint32_t bm_hd_map(uint32_t map_base, uint32_t off)
     s->units = (uint32_t)nunits;
     s->bufbytes = BMHD_BUF;
     for (int i = 0; i < nunits; i++)
-        memcpy((void *)&s->unit_info[i], &units[i].info, sizeof units[i].info);
+        memcpy((void *)bmhd_unit_at(s, (uint32_t)i), &units[i].info, sizeof units[i].info);
     s->state = BMHD_IDLE;
     usbd_publish(s);                     /* v1.57: USB0: (kept over an Amiga reset) */
     bm_cd_attach(&s->cd);                /* v1.42 */
@@ -507,9 +532,9 @@ static uint32_t obj_scan;           /* where the last free slot was */
    until v1.97 none went back before a restart: after 8192 of them - a list made
    of a few thousand WHDLoad games - everything else answered "not enough
    memory". Now the Amiga's side says which keys it still holds (fs_keep).
-   Each drive does that for its own keys only, so each has its share: one that
+   Each folder does that for its own keys only, so each has its share: one that
    filled the list would leave the others none. What it really holds may be more. */
-#define OBJ_SHARE (OBJ_MAX / (BMHD_UNITS + 1) - 32)
+#define OBJ_SHARE (OBJ_MAX / ((nfold > 4 ? (uint32_t)nfold : 4u) + 1u) - 32u)   /* + 1: the USB stick. Up to four folders as before there were 16 drives */
 static uint32_t obj_n[BMHD_UNITS + 1], obj_held[BMHD_UNITS + 1];       /* keys of each drive; held at the last look */
 static void obj_free(struct obj *o) { o->path[0] = 0; if (obj_n[o->unit]) obj_n[o->unit]--; }
 static int obj_full(int unit)
@@ -1029,7 +1054,7 @@ static void net_service(volatile struct bmhd_shared *s)
 /* v1.59: per drive, for amiga/sys/log.txt (bm_log.c, every second): bytes
    read and written, requests, and the time they took (issue #36) */
 volatile uint32_t bm_hd_st[BMHD_UNITS + 1][4];   /* read B, written B, requests, us */
-_Static_assert(BMHD_UNITS + 1 == 5, "bm_log.c: BMHD_LOG_UNITS");
+_Static_assert(BMHD_UNITS + 1 == 17, "bm_log.c: BMHD_LOG_UNITS");
 static void hd_count(int un, uint32_t rd, uint32_t wr)
 {
     if (un < 0 || un > (int)BMHD_UNITS) return;
@@ -1065,7 +1090,7 @@ void bm_hd_service(void)
     uint32_t seq = s->seq, cmd = s->cmd, un = s->unit, lba = s->lba, n = s->count;
     int32_t res;
     volatile struct bmhd_fsinfo *fi = (volatile struct bmhd_fsinfo *)s->data;
-    int usb = 0;                                 /* the stick's slot USBI has the CD drive's unit number: */
+    int usb = 0, cd = un == BMHD_CD_UNIT;        /* below un is the drive's place in units[], not its unit number */
     if ((un & 0xffu) == BMHD_USB_UNIT) {          /* v1.57: USB0:, for the mount it names */
         if (!usbd_mounted || (un >> 8) != (usbd_mgen & 0xffffffu)) {
             s->result = (uint32_t)-226;          /* ERROR_NO_DISK */
@@ -1076,8 +1101,9 @@ void bm_hd_service(void)
             return;
         }
         un = (uint32_t)USBI;
-        usb = 1;                                 /* v1.63 (issue #43): asked by unit 4 alone, CD0 read nothing */
+        usb = 1;
     }
+    else un = bmhd_unit_index(un);
     if ((un < (uint32_t)nunits || usb) && units[un].folder) {
         char lnm[48];                            /* the name, for the log */
         {
@@ -1166,7 +1192,7 @@ void bm_hd_service(void)
         __asm__ volatile("dsb ish; sev" ::: "memory");
         return;
     }
-    if (un == BMHD_CD_UNIT) {                    /* v1.42: the CD drive */
+    if (cd) {                                    /* v1.42: the CD drive */
         res = cmd == BMHD_CD_READ ? bm_cd_read(lba, n, s->data)
             : cmd == BMHD_CD_RAW ? bm_cd_raw(lba, n, s->data) : bm_cd_play(cmd, lba, n);
         if (res < 0) {
@@ -1200,8 +1226,8 @@ void bm_hd_status(char *buf, int n, int en)
     if (hd_err && hd_err_unit >= 0 && (!nunits || 1)) {
         static const char *const de[] = { "", "NICHT GEFUNDEN", "NICHT LESBAR", "KEIN SPEICHER", "ORDNER FEHLT", "ZU KLEIN" };
         static const char *const enm[] = { "", "NOT FOUND", "UNREADABLE", "NO MEMORY", "NO FOLDER", "TOO SMALL" };
-        int k = 0;
-        tmp[k++] = 'D'; tmp[k++] = 'H'; tmp[k++] = (char)('0' + (hd_err_unit & 7)); tmp[k++] = ':'; tmp[k++] = ' ';
+        int k = (int)(put_dh(tmp, hd_err_unit) - tmp);
+        tmp[k++] = ':'; tmp[k++] = ' ';
         const char *a = (en ? enm : de)[hd_err < 6 ? hd_err : 0];
         while (*a && k < 38) tmp[k++] = *a++;
         tmp[k] = 0;
@@ -1214,7 +1240,9 @@ void bm_hd_status(char *buf, int n, int en)
     else {
         unsigned m = s->reserved[1] & 0xffu;
         int k = 0;
-        tmp[k++] = (char)('0' + (m > 9 ? 9 : m));
+        if (m > 99) m = 99;
+        if (m > 9) tmp[k++] = (char)('0' + m / 10);
+        tmp[k++] = (char)('0' + m % 10);
         const char *a = en ? " MOUNTED" : " EINGEBUNDEN";
         while (*a && k < 38) tmp[k++] = *a++;
         tmp[k] = 0;

@@ -133,7 +133,8 @@ when the game asks.
 
 ## 5. Hard disks and Workbench
 
-Pi4000 takes up to four hard disks, DH0 to DH3, chosen in **F11 → Drives**.
+Pi4000 takes up to 16 hard disks, DH0 to DH15, chosen in **F11 → Drives**.
+DH4 and up appear there as soon as the one before is in use.
 **DH0 starts the system.** Each can be one of two kinds:
 
 | | Goes into | Shown as | Good for |
