@@ -353,6 +353,7 @@ struct hidep {
     uint8_t last[8];
     struct bm_mouse m;                                               /* v1.35: m.ok = reports in the mouse's own format */
     struct bm_kbd k;                                                 /* v1.97: k.ok = a keyboard without the boot protocol */
+    struct bm_kbd_wide w; uint8_t shown;                             /* #82: a boot keyboard that sends its own reports all the same */
     uint8_t odd;                                                     /* boot reports although we asked for the other */
     uint8_t halted, out_halted;                                      /* v1.78: stopped by an error, see hid_service */
     uint32_t errs;                                                   /* ... that many in a row */
@@ -1570,6 +1571,16 @@ endpoint:
             control(&d, 0x21, 0x0B, 1, (uint16_t)mouse_itf[i], 0, 0) == 1) e->m = m;
         LOG("[XHCI] mouse: descriptor %d bytes (%d), wheel %s\n", len, c, e->m.ok ? "on" : "off - boot protocol");
     }
+    /* #82: the same for a keyboard whose reports can be longer than the 8 bytes of the boot protocol */
+    for (int i = first; i < neps; i++) {
+        struct hidep *e = &eps[i];
+        int len = mouse_len[i];
+        if (e->kind != 1 || e->k.ok || e->mps <= 8) continue;
+        if (len < 12 || len > 1024) len = 0;
+        if (len) { memset(scratch, 0, (size_t)len); if (!control_try(&d, 0x81, 6, 0x2200, (uint16_t)mouse_itf[i], (uint16_t)len, scratch)) len = 0; }
+        bm_kbd_wide_init(&e->w, scratch, (uint32_t)len, vid);
+        LOG("[XHCI] keyboard: descriptor %d bytes, own reports %d and %d\n", len, e->w.k[0].ok ? e->w.k[0].id : 0, e->w.k[1].ok ? e->w.k[1].id : 0);
+    }
     for (int i = first; i < neps; i++) {
         LOG("[XHCI] %s on slot %d endpoint %d\n", eps[i].kind == 1 ? eps[i].k.ok ? "keyboard (own report format)" : "keyboard" : eps[i].kind == 2 ? "mouse" : "gamepad", d.slot, eps[i].dci / 2);
         hid_queue(&eps[i]);
@@ -1642,7 +1653,11 @@ static void hid_report(struct hidep *e, const uint8_t *d, uint32_t n)
 #endif
     if (e->kind == 1 && n >= 8) {
         uint8_t r[8];
-        memcpy(r, d, 8);
+        if (n > 8 && e->shown < 4) {                                 /* for the log: what an unusual keyboard sends */
+            e->shown++;
+            LOG("[XHCI] keyboard: %u bytes: %02x %02x %02x %02x %02x %02x %02x %02x %02x\n", n, d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7], d[8]);
+        }
+        if (!bm_kbd_wide_read(&e->w, d, n, r)) memcpy(r, d, 8);
         frf_native_usb_keyboard_boot_report(r);
     } else if (e->kind == 2 && e->m.ok) {                            /* v1.35: with the wheel */
         int o[4];

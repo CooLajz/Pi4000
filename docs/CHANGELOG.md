@@ -2,6 +2,10 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v2.03
+
+- **8BitDo's mechanical keyboards again, now over their wireless receiver** (issue #82, thanks to mardn1978 for the log; all models). The receiver (2dc8:5201) promises the simple "boot" protocol of keyboards, but sends its own reports all the same, with one bit for every key. Pi4000 read them as key numbers: few keys did anything, and the wrong thing. Now the report layout such a keyboard describes is read as well, and used when its reports are longer than the boot protocol's 8 bytes. Other keyboards are read as before. The log shows the first unusual reports of a keyboard. **Tested on the PC with the key presses from the log, not with the real keyboard.** Tests: `tests/test_kbd_report.c`, `tools/tests/xhci`.
+
 ## v2.02
 
 - **Sound with UAE's own AHI driver, `uae.audio`** (pull request #86 by xinteksik; all models). Systems made for UAE, such as Coffin R65, select it as soon as they take the machine for UAE, and it crashed here. With F11 → System → **Compatibility** on **UAE** it plays on HDMI now, in 16 bits and without installing anything on the Amiga. No recording; with the setting off nothing changes. xinteksik tested it on a Pi 400 on top of v1.97. Test: `tools/tests/uaeahi`.

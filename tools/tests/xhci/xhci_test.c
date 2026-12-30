@@ -406,6 +406,21 @@ int main(int argc, char **argv)
             SEND(7, 1, 0, 0, 0, 0, 0, 0, 0, 0); assert(keys == k0 + 2);
             SEND(7, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); assert(keys == k0 + 2);
             unplug(); keys = k0; memset(&native_keyboard, 0, sizeof native_keyboard);
+            /* its wireless receiver (2dc8:5201): a boot keyboard and a boot mouse, and the keyboard sends its own reports, one bit a key.
+               Once with its descriptor, once refused: the keys are the same, and the mouse beside it works */
+            static const uint8_t rd_[] = DD(0, 0x2dc8, 0x5201, 1, 2, 3);
+            static const uint8_t rh[] = { 5, 1, 9, 6, 0xa1, 1, 0x85, 12, 5, 7, 0x19, 0xe0, 0x29, 0xe7, 0x15, 0, 0x25, 1, 0x75, 1, 0x95, 8, 0x81, 2, 0x19, 0, 0x29, 0x77, 0x95, 120, 0x81, 2, 0xc0 };
+            static const uint8_t rc_[] = { CH(59, 2), ITF(0, 1, 3, 1, 1), HD(sizeof rh), EP(0x81, 32, 1), ITF(1, 1, 3, 1, 2), HD(sizeof rh), EP(0x82, 32, 1) };
+            for (int with = 0; with < 2; with++) {
+                struct mdev r8 = { rd_, rc_, sizeof rc_, with ? rh : 0, with ? sizeof rh : 0, 0, 0, 0 };
+                memset(&native_keyboard, 0, sizeof native_keyboard); k0 = keys; int m0 = mice;
+                plug(&r8, 1); assert(neps == 2 && eps[0].kind == 1 && !eps[0].k.ok && eps[1].kind == 2 && eps[0].w.k[0].ok == with);
+                SEND(3, 12, 0, 0, 0, 0, 0x40, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); assert(keys == k0 + 1 && native_keyboard.keys[0] == 0x1e && !native_keyboard.modifiers);
+                SEND(3, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); assert(keys == k0 + 2 && !native_keyboard.keys[0]);
+                SEND(3, 12, 2, 0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); assert(keys == k0 + 4 && native_keyboard.keys[0] == 4 && native_keyboard.modifiers == 2);
+                SEND(5, 1, 5, 5, 0); assert(mice == m0 + 1);
+                unplug(); keys = k0; mice = m0; memset(&native_keyboard, 0, sizeof native_keyboard);
+            }
         }
         /* with a joystick under ID 3: both work */
         struct mdev b2 = { ad_, asc, sizeof asc, as_, sizeof as_, 0, 0, 0 };

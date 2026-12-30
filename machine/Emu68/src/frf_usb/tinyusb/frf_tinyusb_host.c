@@ -444,6 +444,23 @@ static struct bm_kbd *own_kbd_of(uint8_t addr,uint8_t idx)
         if(own_kbd[i].k.ok && own_kbd[i].addr==addr && own_kbd[i].idx==idx)return &own_kbd[i].k;
     return 0;
 }
+/* #82: boot keyboards that send their own, longer reports all the same */
+static struct { struct bm_kbd_wide w; uint8_t addr,idx,used; } wide_kbd[2];
+static struct bm_kbd_wide *wide_kbd_of(uint8_t addr,uint8_t idx,int make)
+{
+    for(unsigned i=0;i<2u;i++)
+        if(wide_kbd[i].used && wide_kbd[i].addr==addr && wide_kbd[i].idx==idx)return &wide_kbd[i].w;
+    for(unsigned i=0;make && i<2u;i++)if(!wide_kbd[i].used) {
+        wide_kbd[i].used=1;wide_kbd[i].addr=addr;wide_kbd[i].idx=idx;
+        return &wide_kbd[i].w;
+    }
+    return 0;
+}
+static void wide_kbd_free(uint8_t addr,uint8_t idx)
+{
+    for(unsigned i=0;i<2u;i++)
+        if(wide_kbd[i].addr==addr && wide_kbd[i].idx==idx)wide_kbd[i].used=0;
+}
 static void own_kbd_mount(uint8_t addr,uint8_t idx,const uint8_t *descriptor,uint16_t len,int pad)
 {
     struct bm_kbd k;
@@ -531,6 +548,8 @@ void tuh_hid_mount_cb(uint8_t addr,uint8_t idx,
         if(v!=0x057eu || p!=0x2009u) {
             frf_usb_hid_keyboard++;
             frf_r23_keyboard_last_mount=((uint32_t)addr<<16)|idx;
+            struct bm_kbd_wide *w=wide_kbd_of(addr,idx,1);
+            if(w)bm_kbd_wide_init(w,descriptor,descriptor_len,v);
         } else ++frf_r23_gamepad_kbd_blocked;
     }
     else if(protocol==HID_ITF_PROTOCOL_MOUSE) {
@@ -565,6 +584,7 @@ void tuh_hid_get_report_complete_cb(uint8_t a,uint8_t idx,uint8_t id,uint8_t typ
 void tuh_hid_umount_cb(uint8_t addr,uint8_t idx)
 {
     frf_hid_watch_unmount(addr,idx);
+    wide_kbd_free(addr,idx);
     {
         struct bm_kbd *k=own_kbd_of(addr,idx);
         if(k) { k->ok=0; frf_native_usb_keyboard_force_release(); }
@@ -682,8 +702,11 @@ void tuh_hid_report_received_cb(uint8_t addr,uint8_t idx,
     if(protocol==HID_ITF_PROTOCOL_KEYBOARD) {
         uint16_t vid=0,pid=0;
         (void)tuh_vid_pid_get(addr,&vid,&pid);
-        if(frf_r23_keyboard_allowed(vid,pid,protocol,len)) {
-            frf_native_usb_keyboard_boot_report(data);
+        struct bm_kbd_wide *w=wide_kbd_of(addr,idx,0);
+        uint8_t boot[8];
+        const int wide=w && data && bm_kbd_wide_read(w,data,len,boot);
+        if(wide || frf_r23_keyboard_allowed(vid,pid,protocol,len)) {
+            frf_native_usb_keyboard_boot_report(wide?boot:data);
             frf_kbd_last_ms=tusb_time_millis_api();   /* Pi4000 keyboard watchdog */
             ++frf_usb_reports;
             ++frf_r23_keyboard_report_ok;
