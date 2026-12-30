@@ -223,6 +223,7 @@ void bm_xhci_main(void)
     extern volatile uint64_t bm_m68k_start_tick;
     while (!__atomic_load_n(&bm_m68k_start_tick, __ATOMIC_ACQUIRE)) mdelay(10);
     pi500_usb_start();
+    extern void bm_native_idle(uint32_t us) __attribute__((weak));   /* the tests on the PC have none */
     extern void bm_pi_reboot(void);
     uint64_t rescan = now() + hz() * 2;
     for (;;) {
@@ -245,7 +246,7 @@ void bm_xhci_main(void)
         }
         fan_service();
         if (bm_xhci_take_reboot()) bm_pi_reboot();
-        udelay(200);
+        if (bm_native_idle) bm_native_idle(200); else udelay(200);
     }
 }
 #endif

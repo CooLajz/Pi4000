@@ -1834,6 +1834,13 @@ void bm_usb_wait(void)                       /* core 0, just before the Amiga is
     while (!__atomic_load_n(&bm_usb_up, __ATOMIC_ACQUIRE) && now() < end) mdelay(5);
 }
 
+/* nothing to do here, but this core still helps a module (bm_native.c) */
+static void no_usb(void)
+{
+    extern void bm_native_idle(uint32_t us) __attribute__((weak));
+    for (;;) if (bm_native_idle) bm_native_idle(1000); else __asm__ volatile("wfe");
+}
+
 void bm_xhci_main(void)
 {
     /* a PCIe access that goes wrong raises an SError: on this core it stays
@@ -1849,8 +1856,8 @@ void bm_xhci_main(void)
     uintptr_t win = find_win();
     kprintf("[XHCI] Pi 4 USB: root complex at %p, window at %p, DMA %p\n", (void *)rc, (void *)win, (void *)dma_next);
     int cm4 = is_cm4();
-    if (!aga_chip_base || (vl805_start(win, cm4) && (!cm4 || !(xhci = cm4_xhci())))) { kprintf("[XHCI] no USB\n"); bm_usb_up = 1; for (;;) __asm__ volatile("wfe"); }
-    if (xhci_start()) { kprintf("[XHCI] controller did not start - no USB\n"); bm_usb_up = 1; for (;;) __asm__ volatile("wfe"); }
+    if (!aga_chip_base || (vl805_start(win, cm4) && (!cm4 || !(xhci = cm4_xhci())))) { kprintf("[XHCI] no USB\n"); bm_usb_up = 1; no_usb(); }
+    if (xhci_start()) { kprintf("[XHCI] controller did not start - no USB\n"); bm_usb_up = 1; no_usb(); }
     scratch = dma_alloc(1024, 64);
     for (uint32_t p = 1; p <= ports; p++) {                          /* power on */
         uintptr_t ps = op + 0x400 + 0x10u * (p - 1);
@@ -1863,6 +1870,7 @@ void bm_xhci_main(void)
     kprintf("[XHCI] ready: %u keyboard(s), %u mouse/mice\n", bm_xhci_keyboards, bm_xhci_mice);
     __atomic_store_n(&bm_usb_up, 1, __ATOMIC_RELEASE);
     bm_time("USB: devices ready");
+    extern void bm_native_idle(uint32_t us) __attribute__((weak));   /* the tests on the PC have none */
     extern void bm_pi_reboot(void);
     uint64_t rescan = now() + hz() * 2;
     for (;;) {
@@ -1879,7 +1887,7 @@ void bm_xhci_main(void)
             scan_ports();
             scan_hubs();
         }
-        udelay(200);
+        if (bm_native_idle) bm_native_idle(200); else udelay(200);
     }
 }
 #endif
