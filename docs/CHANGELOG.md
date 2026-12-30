@@ -4,6 +4,8 @@ Newest version at the top. Each section can be copied as it is into the text of 
 
 ## v2.03
 
+- **Game launchers made for UAE can set the CPU's speed** (pull request #87 by xinteksik; all models). With F11 → System → **Compatibility** on **UAE**, `C:uae-configuration` works; until now it ended with error 8000000B. Amiga Game Selector (AGS) calls it in many of its scripts. `cpu_speed real` with `cpu_multiplier` 2, 4 or 8 gives an A500, A1200 or A4000, `cpu_speed max` goes back to the speed set in F11. Other options are accepted without an effect. xinteksik tested it with AGS_UAE_v30 on a Pi 400. Test: `tools/tests/uaeahi`.
+- **UAE-Control no longer crashes with Compatibility on UAE** (also by xinteksik): since v2.02 it was given an address with nothing behind it. Found in the program's source, not tried on the Amiga. Its own buttons do nothing.
 - **8BitDo's mechanical keyboards again, now over their wireless receiver** (issue #82, thanks to mardn1978 for the log; all models). The receiver (2dc8:5201) promises the simple "boot" protocol of keyboards, but sends its own reports all the same, with one bit for every key. Pi4000 read them as key numbers: few keys did anything, and the wrong thing. Now the report layout such a keyboard describes is read as well, and used when its reports are longer than the boot protocol's 8 bytes. Other keyboards are read as before. The log shows the first unusual reports of a keyboard. **Tested on the PC with the key presses from the log, not with the real keyboard.** Tests: `tests/test_kbd_report.c`, `tools/tests/xhci`.
 
 ## v2.02
