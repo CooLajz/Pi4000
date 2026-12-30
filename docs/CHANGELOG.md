@@ -2,7 +2,7 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
-## Next version
+## v2.01
 
 - **Pi 4 and 400: an SD card that does not come back after an error has its power switched off and on** (issue #62, VelocityNL: one of five cards, a 128 GB one, stops answering while software is installed). Until now it was only started again, which a card that hangs does not hear. Not tested with such a card.
 - **Keyboards by 8BitDo, and others like them** (issue #82, mardn1978; all models). Their USB side has a simple mouse, and the keys beside it without the simple "boot" protocol; next to a mouse Pi4000 did not look for keys. On the Pi 3 and Zero 2 W they were also taken for a controller, as everything with 8BitDo's number. **Tested on the PC with a made-up keyboard after published descriptions, not with the real one.** Test: `tools/tests/xhci`.
