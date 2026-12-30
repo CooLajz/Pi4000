@@ -4,6 +4,8 @@ Newest version at the top. Each section can be copied as it is into the text of 
 
 ## v2.02
 
+- **Sound with UAE's own AHI driver, `uae.audio`** (pull request #86 by xinteksik; all models). Systems made for UAE, such as Coffin R65, select it as soon as they take the machine for UAE, and it crashed here. With F11 → System → **Compatibility** on **UAE** it plays on HDMI now, in 16 bits and without installing anything on the Amiga. No recording; with the setting off nothing changes. xinteksik tested it on a Pi 400 on top of v1.97. Test: `tools/tests/uaeahi`.
+- **"Fake identity" is called "Compatibility" now** (F11 → System; also by xinteksik), as it does more than show a card. Saved settings stay (`identify=` in `bm-amiga.ini`).
 - **The menu in French, Italian and Spanish** (issue #85; by katrav2; all models), and in any language from a text file in `amiga/sys/lang`: F11 → Menu → Language. Changed while taking it over: the three languages are in the kernel, so that an update from the menu brings them; values such as "On" are translated between their arrows too; names of disks, networks, controllers and setups are never translated; a long text cannot write past its room; a language whose file is missing for once stays chosen. A few words were corrected. **Italian and Spanish have not been checked by native speakers yet: better translations and new languages are welcome as an issue.** Limits: western European letters only, the keyboard for passwords stays US, some texts with numbers stay English. [LANGUAGES.md](LANGUAGES.md). Tests: `tests/test_lang.c`, `tests/test_lang_cfg.c`.
 
 ## v2.01
