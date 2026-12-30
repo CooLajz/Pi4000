@@ -2,7 +2,7 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
-## Next version
+## v2.00
 
 - **An LED for the floppy drives** (a user's wish; Pi 3, 4 and 400). `led_floppy=` with a GPIO number in `amiga/dat/bm-amiga.ini`: lit while a floppy drive's motor turns, like the light on a real one. With the same number as `led_disk=` one LED shows hard disks and floppies. [LEDS.md](LEDS.md).
 - **Real floppy disks from a Greaseweazle or a DrawBridge** (beta, read only; Pi 4, 400 and 500; issue #54, the wish of McCarthy83). F11 → Drives → **Real floppy** makes DF0 or DF1 a real 3.5" PC drive; it is off by default. The Greaseweazle part was tried by xinteksik (V4.1); **the DrawBridge driver and the support for the plain Greaseweazle F1 are by katrav2**, who tested 17 games and programs with both adapters on a Pi 4: 14 of them run. Guide and limits: [REAL-FLOPPY.md](REAL-FLOPPY.md). Changed while taking it over: a turn too long for its place in memory is refused (a drive far too slow), and saving the menu keeps the ADF noted for the drive. Tests: `tests/test_gw.c`, `tests/test_db.c`, `tools/tests/realdrive`.
