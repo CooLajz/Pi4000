@@ -4,7 +4,7 @@ Newest version at the top. Each section can be copied as it is into the text of 
 
 ## Next version
 
-- **The menu in French, Italian and Spanish** (issue #85; by katrav2; all models), and in any language from a text file in `amiga/sys/lang`: F11 → Menu → Language. Changed while taking it over: the three languages are in the kernel, so that an update from the menu brings them; values such as "On" are translated between their arrows too; names of disks, networks, controllers and setups are never translated; a long text cannot write past its room; a language whose file is missing for once stays chosen. A few words were corrected. Limits: western European letters only, the keyboard for passwords stays US, some texts with numbers stay English. [LANGUAGES.md](LANGUAGES.md). Tests: `tests/test_lang.c`, `tests/test_lang_cfg.c`.
+- **The menu in French, Italian and Spanish** (issue #85; by katrav2; all models), and in any language from a text file in `amiga/sys/lang`: F11 → Menu → Language. Changed while taking it over: the three languages are in the kernel, so that an update from the menu brings them; values such as "On" are translated between their arrows too; names of disks, networks, controllers and setups are never translated; a long text cannot write past its room; a language whose file is missing for once stays chosen. A few words were corrected. **Italian and Spanish have not been checked by native speakers yet: better translations and new languages are welcome as an issue.** Limits: western European letters only, the keyboard for passwords stays US, some texts with numbers stay English. [LANGUAGES.md](LANGUAGES.md). Tests: `tests/test_lang.c`, `tests/test_lang_cfg.c`.
 
 ## v2.01
 
