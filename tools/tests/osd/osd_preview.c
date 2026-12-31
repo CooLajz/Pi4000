@@ -35,7 +35,7 @@ static const char *hc[]={"Off","[Games]","[Mods]","MyOS39.hdf","[OS31]","ProTrac
 int bm_osd_hd_choices(void){return 9;} int bm_osd_hd_get(int u){(void)u;return 0;}
 void bm_osd_hd_choice_text(int i,char*b,int n){ int k=0; const char*s=hc[i%9]; while(s[k]&&k<n-1){b[k]=s[k];k++;} b[k]=0; }
 /* configurations (area 10, OI_CAT_CONF) */
-static const char *cfn[]={"A500 games","AGS","Workbench 3.2"}; void bm_cf_scan(const int d[BMD_N]){(void)d;} int bm_cf_count(void){return getenv("OSD_NOCF")?0:3;} const char *bm_cf_name(int i){return i>=0&&i<3?cfn[i]:"";}
+static const char *cfn[]={"A500 games","AGS","Workbench 3.2"}; void bm_cf_scan(const int d[BMD_N]){(void)d;} int bm_cf_count(void){return getenv("OSD_NOCF")?0:getenv("OSD_CF16")?16:3;} const char *bm_cf_name(int i){static char b[24]; if(i>=0&&i<3) return cfn[i]; if(i<0||i>15) return ""; strcpy(b,"Configuration no. 00"); b[18]=(char)('0'+(i+1)/10); b[19]=(char)('0'+(i+1)%10); return b;}
 int bm_cf_running(void){return 2;} int bm_cf_changed(void){return getenv("OSD_CFCH")!=0;} int bm_cf_find(const char*n){return strcmp(n,"Workbench 3.2")?-1:2;} int bm_cf_going(void){return getenv("OSD_CFGO")!=0;} int bm_cf_error(void){return 0;}
 const char *bm_cf_missing(void){return getenv("OSD_MISS")?getenv("OSD_MISS"):"";}
 static uint32_t img[800*286];

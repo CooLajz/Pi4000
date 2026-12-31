@@ -5,6 +5,7 @@ Newest version at the top. Each section can be copied as it is into the text of 
 ## v2.05
 
 - **RTG with AmigaVision: a new tool, RTG-Install** (`amiga/hdd/tools/rtg-amigavision`). AmigaVision's own startup file does not load Picasso96's driver, so after installing Picasso96 with "uaegfx" there were no RTG modes. A double-click adds it to `Saves:custom-startup`, which AmigaVision's updates leave alone; on other systems that do not load the driver, to `S:User-Startup`. Where the system loads it by itself, or it is in there already, nothing is changed. Tested in QEMU with Kickstart 3.1 and the commands of Workbench 3.1 (nine cases, AmigaVision's files made up after its sources); not with AmigaVision itself yet.
+- **F11 → Configurations is easier to read** (all models): a dot before each configuration, filled and orange for the one that runs, their names in white, and a line between them and Save as and Delete.
 
 ## v2.04
 

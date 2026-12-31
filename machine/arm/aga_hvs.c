@@ -5460,6 +5460,10 @@ static void osd_draw(const struct osd_fb *f)
         /* v1.94: a line before what belongs to the update */
         int part = -1, pgap = 0;
         for (int r = 1; r < n; r++) if (rows[r] == OI_UPDATE) { part = r; pgap = ch - 4; }
+        /* v2.05: the configurations stand apart from Save as and Delete: a line above
+           and below them, a dot before each, filled and orange for the one that runs */
+        const int conf = left_item == OI_CAT_CONF && n > 1, cgap = conf ? ch - 4 : 0;
+        if (conf) { pgap = 2 * cgap; lab += 2; }
         int vis = (y_bot - 4 - y_list - pgap) / rh;
         if (vis < 3) vis = 3;
         int cur = osd_level ? osd_row : 0;
@@ -5475,9 +5479,24 @@ static void osd_draw(const struct osd_fb *f)
                 ly += pgap;
                 if (r == part) osd_fill(f, xr, ly - pgap / 2 - 2, x + w - cw - xr, 1, dim);
             }
+            if (conf && r > 0 && !first) {
+                ly += cgap;
+                if (r == 1) osd_fill(f, xr, ly - cgap / 2 - 2, x + w - cw - xr, 1, dim);
+            }
+            if (conf && it == OI_CF_DEL && r > first) {
+                ly += cgap;
+                osd_fill(f, xr, ly - cgap / 2 - 2, x + w - cw - xr, 1, dim);
+            }
             int sel = osd_level && r == osd_row;
             if (sel) osd_fill(f, xr - cw / 2, ly - 1, x + w - cw / 2 - (xr - cw / 2), ch, white);
-            osd_text_raw(f, xr, ly, osd_row_name(it), osd_pad_grey(it) ? (sel ? 0xFF8090A8u : 0xFF90A8C8u) : sel ? sel_fg : dim);
+            const int cf = it >= OI_CF_0 && it <= OI_CF_LAST;
+            if (cf) {
+                const int on = it - OI_CF_0 == bm_cf_running();
+                const uint32_t c = sel ? sel_fg : on ? orange : dim;
+                osd_fill(f, xr + 2, ly + 1, 4, 6, c); osd_fill(f, xr + 1, ly + 2, 6, 4, c);
+                if (!on) osd_fill(f, xr + 2, ly + 2, 4, 4, sel ? white : back);
+            }
+            osd_text_raw(f, cf ? xr + 2 * cw : xr, ly, osd_row_name(it), osd_pad_grey(it) ? (sel ? 0xFF8090A8u : 0xFF90A8C8u) : sel ? sel_fg : cf ? white : dim);
             char v[48], vv[56];
             osd_own_name = 0;
             osd_value_text(it, v);
