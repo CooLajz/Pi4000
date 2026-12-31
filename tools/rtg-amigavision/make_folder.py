@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Pi4000: the folder amiga/hdd/tools/rtg of the image - switches the graphics
+"""Pi4000: the folder amiga/hdd/tools/rtg-amigavision of the image - switches the graphics
 card on at every start, for systems whose own startup does not load Picasso96's
 monitor driver (AmigaVision). An AmigaDOS script to double-click.
 
     make_folder.py OUT_DIR          (OUT_DIR: image/hdd/tools)
 
-Writes OUT_DIR/rtg/...  Amiga text files: LF only.
+Writes OUT_DIR/rtg-amigavision/...  Amiga text files: LF only.
 """
 import os, shutil, struct, sys
 
-out = os.path.join(sys.argv[1], "rtg")
+out = os.path.join(sys.argv[1], "rtg-amigavision")
 shutil.rmtree(out, ignore_errors=True)
 os.makedirs(out)
 
@@ -226,7 +226,8 @@ SO GEHT'S
 1. Picasso96 installieren, dabei die Karte "uaegfx" waehlen.
 2. Den Ordner "tools" als Laufwerk einbinden: F11 -> Laufwerke -> ein
    freies DH -> [tools], dann Speichern (Neustart).
-3. Auf der Workbench das Laufwerk "tools" oeffnen, darin "rtg".
+3. Auf der Workbench das Laufwerk "tools" oeffnen, darin
+   "rtg-amigavision".
 4. Doppelklick auf "RTG-Install", danach den Amiga neu starten.
 5. In Prefs/ScreenMode einen Pi4000-Modus waehlen und speichern.
 
@@ -258,7 +259,8 @@ HOW TO
 1. Install Picasso96 and choose the card "uaegfx".
 2. Make the folder "tools" a drive: F11 -> Drives -> a free DH -> [tools],
    then Save (restarts).
-3. On the Workbench, open the drive "tools", in it "rtg".
+3. On the Workbench, open the drive "tools", in it
+   "rtg-amigavision".
 4. Double-click "RTG-Install", then restart the Amiga.
 5. Choose a Pi4000 mode in Prefs/ScreenMode and save it.
 

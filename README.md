@@ -174,7 +174,7 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   32 bit, with a hardware mouse pointer (Pi 4/400); 8 bit on the Pi 500 by ozdemir-mehmet, with ideas by
   Foxxxxman. Picasso96 does not start next to
   CyberGraphX: remove that first. For systems that do not load the driver by themselves
-  (AmigaVision) there is an installer in `amiga/hdd/tools/rtg`
+  (AmigaVision) there is an installer in `amiga/hdd/tools/rtg-amigavision`
 - Floppy turbo and Pi clock (100–60 %) in the menu; make a new empty hard disk
   (`.hdf`) right from the menu
 - Screenshot with **Print** into `amiga/scr`, your own start picture from

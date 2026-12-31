@@ -11,7 +11,8 @@ HOW TO
 1. Install Picasso96 and choose the card "uaegfx".
 2. Make the folder "tools" a drive: F11 -> Drives -> a free DH -> [tools],
    then Save (restarts).
-3. On the Workbench, open the drive "tools", in it "rtg".
+3. On the Workbench, open the drive "tools", in it
+   "rtg-amigavision".
 4. Double-click "RTG-Install", then restart the Amiga.
 5. Choose a Pi4000 mode in Prefs/ScreenMode and save it.
 
