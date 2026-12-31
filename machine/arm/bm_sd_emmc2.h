@@ -345,7 +345,7 @@ static int xfer_multi(uint32_t lba, uint32_t count, uint8_t *buf, int is_read)
 
 /* after a transfer that went wrong: both lines reset, the card told to stop
    (CMD12; an error here only means it had stopped already), back to "tran" */
-static void multi_recover(void)
+static int multi_recover(void)
 {
     ewr(E_INTERRUPT, 0xffffffffu);
     for (uint32_t bit = 25; bit <= 26; bit++) {              /* CMD line, then DAT line - one at a time, as Linux does */
@@ -356,7 +356,7 @@ static void multi_recover(void)
     }
     cmd(12, 0, R_48B | F_CRC | F_INDEX | (3u << 6), 0);   /* command type "abort" */
     ewr(E_INTERRUPT, 0xffffffffu);
-    wait_tran();
+    return wait_tran();
 }
 
 static int xfer(uint32_t lba, uint32_t count, uint8_t *buf, int is_read)
@@ -370,11 +370,12 @@ static int xfer(uint32_t lba, uint32_t count, uint8_t *buf, int is_read)
         if (n > 1 && !s_multi_off) {
             int rc = xfer_multi(lba + i, n, buf + i * 512u, is_read);
             if (!rc) { s_multi_fails = 0; i += n; continue; }
-            multi_recover();
+            int away = multi_recover();
             /* the same blocks again, one by one (writing them twice does no harm) */
             if (++s_multi_fails >= 3) s_multi_off = 1;
             kprintf("[BM-SD] %s of %u blocks at LBA %u in one command failed (%d)%s\n", is_read ? "read" : "write",
-                    n, lba + i, rc, s_multi_off ? " - from now on one block per command" : " - one by one");
+                    n, lba + i, rc, s_multi_off ? " - from now on one block per command" : away ? "" : " - one by one");
+            if (away) return rc;                 /* v2.04: it had its time; asking for each block would wait once more */
         }
         for (uint32_t k = 0; k < n; k++, i++) {
             uint8_t *b = buf + i * 512u;

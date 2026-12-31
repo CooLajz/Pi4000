@@ -32,7 +32,7 @@ static int sda_restart(void)
     for (int i = 0; i < 3; i++) {
         delay_us(pause[i]);
 #if !defined(AGA_PI3) && !defined(AGA_PI5)
-        if (i) {    /* Pi 4, 400: it did not come back - its power off for a moment (SD_PWR_ON, line 6 of the firmware's expander; the Pi 500 does it every time) */
+        if (i || s_hung) {    /* Pi 4, 400: it did not come back, or hung (v2.04: then at once) - its power off for a moment (SD_PWR_ON, line 6 of the firmware's expander; the Pi 500 does it every time) */
             extern int aga_fw_gpio_set(uint32_t gpio, uint32_t state) __attribute__((weak));
             if (aga_fw_gpio_set && !aga_fw_gpio_set(134, 0)) {
                 delay_us(200000);
@@ -50,6 +50,7 @@ static int sda_restart(void)
         }
         sda_times++;
         sda_down = 0;
+        s_hung = 0;
         bm_sd_gone = 0;
         return 0;
     }

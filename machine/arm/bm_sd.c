@@ -24,7 +24,16 @@ static uint32_t s_cid[4];                   /* which card it is */
    they were reset in the middle of it and did not come back. As long as the
    card answers "busy" it is waited for; a minute, then something is wrong. At
    the start (not ready yet) five seconds, the Amiga shall come up. */
+#ifdef AGA_PI3
 #define SD_BUSY_US (s_ready ? 60000000u : 5000000u)
+#else
+/* v2.04 (issue #62): ten seconds where the card's power can be switched (Pi 4,
+   400, 5, 500). VelocityNL's log shows a card that says "I am writing" for the
+   whole minute, five times, does not even answer to being started again, and
+   works at once when its power was off. The SD standard allows half a second. */
+#define SD_BUSY_US (s_ready ? 10000000u : 5000000u)
+#endif
+static int s_hung;                          /* it was busy for all of that: only its power helps (bm_sd_again.h) */
 volatile uint32_t bm_sd_busy;               /* seconds the card has been busy, for the message on the screen (bm_trouble.h) */
 static int      s_state = -1;               /* the card's last answer: 4 ready, 5 sends, 6 receives, 7 writes; -1 none */
 static void busy_note(uint64_t us)
@@ -37,6 +46,7 @@ static void busy_note(uint64_t us)
 static void busy_over(uint64_t us, int ok)
 {
     if (us >= 1000000u) kprintf("[BM-SD] the card was busy for %u ms (state %d)%s\n", (uint32_t)(us / 1000u), s_state, ok ? "" : " - given up");
+    if (!ok && s_ready && s_state == 7) s_hung = 1;
     bm_sd_busy = 0;
 }
 static uint32_t s_sectors;                  /* the card's size (CSD), 0 = unknown */

@@ -2,6 +2,10 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v2.04
+
+- **Pi 4 and 400: an SD card that hangs while writing is back after about 12 seconds instead of one or two minutes** (issue #62, thanks to VelocityNL for the log). The log shows that the card says "I am writing" and never gets done; Pi4000 waited a minute for it, in one case twice, then started it again without success, and only then switched its power off and on, which helped at once every time. Now it waits ten seconds, once, and switches the power straight away. The block is written again afterwards, as before. The Pi 500 and Pi 5 wait ten seconds as well; the Pi 3 and Zero 2 W cannot switch the card's power and wait as long as before. **This makes the pause shorter; why this card hangs is not known, and it may still do so.** Tested on the PC with a made-up card that hangs as in the log (`tests/test_sd_hung.c`); the old code shows the same lines there as the log. Not tested with the real card.
+
 ## v2.03
 
 - **Up to 16 hard disks, DH0 to DH15** (pull request #88 by xinteksik; all models), in F11 → Drives and from an `.uae` file made for WinUAE with that many, such as the one of AGS_UAE_v30 with its twelve drives. Until now the first four were taken and the others left out. The first four stay units 0 to 3 of `bmhd.device`, the CD drive unit 4, the USB stick 5; the new ones are 6 to 17. Changed while taking it over: DH4 and up appear in F11 → Drives only when the one before is in use, so the list is no longer than before for everyone else; an image that is in the `.uae` twice becomes one drive, as two would write over one another; with up to four folder drives each keeps the same share of the list of files as before. xinteksik tested it with AGS on a Pi 400, without these changes. Here on the PC: twelve drives in QEMU with AROS, each written by the Amiga and read back. Tests: `tests/test_many_drives.c`, `tools/tests/hd`.
