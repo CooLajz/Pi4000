@@ -1,0 +1,30 @@
+GRAFIKKARTE (RTG) BEI JEDEM START (Pi4000)
+==========================================
+
+Picasso96 mit der Karte "uaegfx" ist installiert, aber in Prefs/ScreenMode
+fehlen die Pi4000-Modi? Dann laedt das System den Treiber beim Start nicht.
+So ist es bei AmigaVision, das eine eigene Startdatei hat. RTG-Install
+traegt den Treiber dort ein.
+
+SO GEHT'S
+---------
+1. Picasso96 installieren, dabei die Karte "uaegfx" waehlen.
+2. Den Ordner "tools" als Laufwerk einbinden: F11 -> Laufwerke -> ein
+   freies DH -> [tools], dann Speichern (Neustart).
+3. Auf der Workbench das Laufwerk "tools" oeffnen, darin "rtg".
+4. Doppelklick auf "RTG-Install", danach den Amiga neu starten.
+5. In Prefs/ScreenMode einen Pi4000-Modus waehlen und speichern.
+
+WAS ES TUT
+----------
+AmigaVision: ein kleiner Block in Saves:custom-startup. Den laesst auch ein
+Update von AmigaVision in Ruhe. Das Laufwerk Saves: (AmigaVision-Saves.hdf)
+muss eingebunden sein.
+Andere Systeme ohne eigenes Laden: derselbe Block in S:User-Startup.
+Workbench 3.1, 3.2 und andere laden den Treiber selbst: dann aendert es
+nichts.
+Zweimal starten schadet nicht.
+
+WIEDER WEG
+----------
+Die Zeilen von ";BEGIN Pi4000-RTG" bis ";END Pi4000-RTG" loeschen.

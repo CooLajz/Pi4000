@@ -2,6 +2,10 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v2.05
+
+- **RTG with AmigaVision: a new tool, RTG-Install** (`amiga/hdd/tools/rtg`). AmigaVision's own startup file does not load Picasso96's driver, so after installing Picasso96 with "uaegfx" there were no RTG modes. A double-click adds it to `Saves:custom-startup`, which AmigaVision's updates leave alone; on other systems that do not load the driver, to `S:User-Startup`. Where the system loads it by itself, or it is in there already, nothing is changed. Tested in QEMU with Kickstart 3.1 and the commands of Workbench 3.1 (nine cases, AmigaVision's files made up after its sources); not with AmigaVision itself yet.
+
 ## v2.04
 
 - **Whole configurations under names of your own: F11 → Configurations** (all models). **Save as** keeps the Amiga as it is set up now under a name - "Workbench", "A500 games" -, up to 16. Each is a row; Enter twice, and the Pi restarts with it, once the Amiga's drives are quiet and the floppies are written. **Delete** takes one away. A configuration holds Kickstart, chipset, PAL/NTSC, RAM, CPU and Chip RAM speed, Compatibility, DH0-DH15, the disks in the drives, floppy turbo, the display settings, stereo and filter, and what the controller's buttons do. WLAN, Bluetooth, language, sound output, volumes, mouse speed, Pi clock and the learned controllers stay as they are. It changes only when it is saved again under its name; "running (changed)" says that something is different now. When a Kickstart, a hard disk image or a folder it needs is not on the card, the menu names it before the restart. The files are `amiga/config/setups/NAME.uae` and can be copied; an `.uae` of WinUAE works there too. Pi4000 still starts with `A4000.uae` alone, so nothing changes for who does not use it. **Tested on the PC**, changing over also in QEMU from Kickstart 3.1 to 1.3 with the real kernel; not on a real Pi yet. [SETUP.md](SETUP.md#configurations). Test: `tests/test_configs.c`.

@@ -1,0 +1,111 @@
+; Pi4000: Picasso96's driver uaegfx at every start - double-click (IconX).
+; Most systems load it by themselves. AmigaVision has a startup of its own
+; that does not: there the line goes into Saves:custom-startup, which its
+; updates leave alone. Elsewhere into S:User-Startup.
+FailAt 21
+Echo "*NPi4000 RTG (Picasso96, uaegfx)*N"
+If NOT EXISTS DEVS:Monitors/uaegfx
+  If EXISTS SYS:Storage/Monitors/uaegfx
+    Copy SYS:Storage/Monitors/uaegfx DEVS:Monitors/uaegfx QUIET
+    If EXISTS SYS:Storage/Monitors/uaegfx.info
+      Copy SYS:Storage/Monitors/uaegfx.info DEVS:Monitors/uaegfx.info QUIET
+    EndIf
+  EndIf
+EndIf
+If NOT EXISTS DEVS:Monitors/uaegfx
+  Echo "DEVS:Monitors/uaegfx fehlt. Bitte zuerst Picasso96 installieren und"
+  Echo "dort die Karte uaegfx waehlen, dann das hier noch einmal starten."
+  Echo "*NDEVS:Monitors/uaegfx is missing. Please install Picasso96 first,"
+  Echo "choose the card uaegfx there, then start this again."
+  Skip ende
+EndIf
+If EXISTS S:avs-launch
+  Echo "AmigaVision gefunden / found."
+  Assign >NIL: EXISTS Saves:
+  If WARN
+    Echo "Das Laufwerk Saves: fehlt. Bitte AmigaVision-Saves.hdf einbinden"
+    Echo "(F11 -> Laufwerke -> DH1), dann das hier noch einmal starten."
+    Echo "*NThe drive Saves: is missing. Please add AmigaVision-Saves.hdf"
+    Echo "(F11 -> Drives -> DH1), then start this again."
+    Skip ende
+  EndIf
+  If EXISTS Saves:custom-startup
+    Search >NIL: Saves:custom-startup "Monitors/uaegfx"
+    If NOT WARN
+      Skip schon
+    EndIf
+  EndIf
+  If EXISTS Saves:custom-startup
+    Echo >>Saves:custom-startup ""
+  Else
+    Echo >Saves:custom-startup "; custom-startup"
+  EndIf
+  Echo >>Saves:custom-startup ";BEGIN Pi4000-RTG"
+  Echo >>Saves:custom-startup "If EXISTS DEVS:Monitors/uaegfx"
+  Echo >>Saves:custom-startup "  DEVS:Monitors/uaegfx >NIL:"
+  Echo >>Saves:custom-startup "EndIf"
+  Echo >>Saves:custom-startup ";END Pi4000-RTG"
+  Search >NIL: Saves:custom-startup "END Pi4000-RTG"
+  If WARN
+    Skip fehler
+  EndIf
+  Echo "Saves:custom-startup ok"
+  Skip fertig
+EndIf
+Search >NIL: S:Startup-Sequence "LoadMonDrvs"
+If NOT WARN
+  Skip selbst
+EndIf
+Search >NIL: S:Startup-Sequence "Monitors/~("
+If NOT WARN
+  Skip selbst
+EndIf
+Search >NIL: S:Startup-Sequence "Monitors/uaegfx"
+If NOT WARN
+  Skip schon
+EndIf
+If EXISTS S:User-Startup
+  Search >NIL: S:User-Startup "Monitors/uaegfx"
+  If NOT WARN
+    Skip schon
+  EndIf
+EndIf
+If EXISTS S:User-Startup
+  Echo >>S:User-Startup ""
+Else
+  Echo >S:User-Startup "; User-Startup"
+EndIf
+Echo >>S:User-Startup ";BEGIN Pi4000-RTG"
+Echo >>S:User-Startup "If EXISTS DEVS:Monitors/uaegfx"
+Echo >>S:User-Startup "  DEVS:Monitors/uaegfx >NIL:"
+Echo >>S:User-Startup "EndIf"
+Echo >>S:User-Startup ";END Pi4000-RTG"
+Search >NIL: S:User-Startup "END Pi4000-RTG"
+If WARN
+  Skip fehler
+EndIf
+Echo "S:User-Startup ok"
+Lab fertig
+Echo "*NFertig. Bitte den Amiga neu starten, dann in Prefs/ScreenMode"
+Echo "einen Pi4000-Modus waehlen und speichern."
+Echo "*NDone. Please restart the Amiga, then choose a Pi4000 mode in"
+Echo "Prefs/ScreenMode and save it."
+Skip ende
+Lab schon
+Echo "Ist schon eingetragen - nichts geaendert."
+Echo "It is in there already - nothing changed."
+Skip ende
+Lab selbst
+Echo "Dieses System laedt den Treiber schon selbst - nichts geaendert."
+Echo "Kein RTG-Modus in Prefs/ScreenMode? Dann hilft Picasso96 neu"
+Echo "installieren, Karte uaegfx."
+Echo "*NThis system loads the driver by itself - nothing changed."
+Echo "No RTG mode in Prefs/ScreenMode? Then install Picasso96 again,"
+Echo "card uaegfx."
+Skip ende
+Lab fehler
+Echo "FEHLER: die Startdatei konnte nicht geschrieben werden."
+Echo "ERROR: could not write the startup file."
+Lab ende
+Echo ""
+Ask "Return druecken / press Return"

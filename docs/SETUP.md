@@ -227,6 +227,8 @@ The ones most people need:
   - in Windows Explorer at `\\PI4000\amiga`, any user name, password `amiga`
 - **Graphics card (RTG):** install Picasso96, choose the card **uaegfx**, then
   a `Pi4000:` mode in Prefs/ScreenMode. Needs a real Kickstart 3.x, not AROS.
+  **No such modes there, for example with AmigaVision?** Its own startup does not load Picasso96's
+  driver. `amiga/hdd/tools/rtg` has **RTG-Install** to double-click, which adds it once and for all.
 - **RAM:** F11 → Memory. Chip RAM up to 2 MB. **Fast RAM: Max** is everything there
   is (Zorro III and the Pi's own memory) and right for nearly everything. **8 MB** is
   a Zorro II card alone, for old programs that only know 24-bit addresses.
