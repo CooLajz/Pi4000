@@ -1,6 +1,11 @@
 # Pi4000
 
 <p align="center">
+  <a href="https://www.youtube.com/watch?v=jId_QiiHemU"><img src="docs/images/trailer.jpg" alt="Watch the Pi4000 trailer on YouTube" width="640"></a><br>
+  <a href="https://www.youtube.com/watch?v=jId_QiiHemU"><b>▶&nbsp;Watch the trailer on YouTube</b></a>
+</p>
+
+<p align="center">
   <a href="https://pi4000.com/"><b>🌐&nbsp;pi4000.com</b></a> – the website with all guides:
   <a href="https://pi4000.com/download/">Download</a> ·
   <a href="https://pi4000.com/">Get started</a> ·
