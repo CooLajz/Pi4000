@@ -140,6 +140,14 @@ Licence: Apache-2.0 OR GPL-2.0-or-later; Pi4000 uses it under GPL-2.0-or-later. 
 
 miniz 3.0.2 by Rich Geldreich and others, https://github.com/richgel999/miniz: unpacks the update. MIT licence.
 
+## libchdr (`machine/arm/ext/libchdr`)
+
+libchdr by Romain Tisserand and others, after MAME's CHD code by Aaron Giles, https://github.com/rtissera/libchdr
+(commit 72db197, 2026-11-28): reads CD images as `.chd`. BSD-3-Clause, text: `machine/arm/ext/libchdr/LICENSE`.
+Its files are unchanged, except that it uses the miniz above. In it:
+dr_flac by David Reid (public domain or MIT No Attribution), the LZMA decoder of the LZMA SDK by Igor Pavlov
+(public domain) and the Zstandard decoder by Meta Platforms, Inc. and affiliates (BSD-3-Clause or GPL-2.0; used under BSD-3-Clause).
+
 ## Certificate authorities (`machine/arm/roots.bin`)
 
 The list of certificate authorities trusted by Mozilla, taken from the Python package `certifi` 2026.10.18 with

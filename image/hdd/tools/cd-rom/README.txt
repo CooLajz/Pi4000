@@ -2,7 +2,7 @@ CD DRIVE CD0 FOR THE AMIGA (Pi4000)
 ===================================
 
 Pi4000 has a CD-ROM drive: unit 4 of bmhd.device. The discs are images
-(.iso, .cue/.bin) in the folder amiga/iso on the SD card and are put in
+(.iso, .cue/.bin, .chd) in the folder amiga/iso on the SD card and are put in
 from the menu: F11 -> Drives -> CD0.
 
 To read the CD the Amiga needs, once, a CD file system and an entry CD0.

@@ -13,16 +13,30 @@ or file page), also one folder deeper:
 |---|---|
 | `.iso` | 2048-byte sectors (the usual CD image) |
 | `.cue` + `.bin` | a cue sheet with its `.bin` file(s): data and audio tracks, one or several files (Redump style). Keep them in one folder |
+| `.chd` | the whole disc in one packed file, with its audio tracks (v2.05) |
 | `.bin` alone | 2352-byte raw sectors (MODE1 or MODE2/XA) or 2048-byte sectors |
 
 **F11 → Drives → CD0**, Enter: a list of the images, Enter puts one in,
 "Empty" takes the disc out. A `.bin` that has its own `.cue` next to it is only
-listed as the `.cue`. The choice is kept in the `.uae` (`cdimage0=`, as in
+listed as the `.cue`, a `.chd` always. The choice is kept in the `.uae` (`cdimage0=`, as in
 WinUAE), so the disc is still in after a restart.
+
+### `.chd` files (v2.05)
+
+A `.chd` made from a CD, as MAME's `chdman createcd` writes it, with any of its
+ways of packing (LZMA, zlib, FLAC, Zstandard or none). From a `.cue`:
+
+```
+chdman createcd -i Game.cue -o Game.chd
+```
+
+and back again with `chdman extractcd -i Game.chd -o Game.cue`. Not usable:
+a `.chd` that needs another one (a "parent"), one of a hard disk or a DVD. A
+packed CD does not make CD32 games run, see [below](#what-the-drive-does).
 
 ## Music from the CD (v1.68)
 
-Audio tracks of a `.cue`/`.bin` image are played: by CD players on the
+Audio tracks of a `.cue`/`.bin` or `.chd` image are played: by CD players on the
 Workbench and by games that start their music with the usual SCSI commands.
 The music is mixed into the Amiga's sound, on HDMI, USB sound and the
 headphone jack. **F11 → Sound → CD music** sets how loud it is, 0 to 100 % in

@@ -54,6 +54,17 @@ static void cdda_unlock(void)  { __atomic_store_n(&cp.lock, 0u, __ATOMIC_RELEASE
    - a PREGAP - is silence. 0, or < 0 for a card error */
 static int cdda_read(uint32_t s, uint32_t n, uint8_t *dst)
 {
+    if (cf[0].chd) {                                   /* there the samples are big endian */
+        for (; n; s++, n--, dst += CDDA_SEC) {
+            int rc;
+            const struct cdtrack *o;
+            const uint8_t *p = chd_sector(s, &o, &rc);
+            if (rc) return rc;
+            if (!p || o->ctl) memset(dst, 0, CDDA_SEC);
+            else for (uint32_t i = 0; i < CDDA_SEC; i += 2) { dst[i] = p[i + 1]; dst[i + 1] = p[i]; }
+        }
+        return 0;
+    }
     while (n) {
         int t = 0;
         while (t + 1 < ntr && tr[t + 1].lba <= s) t++;

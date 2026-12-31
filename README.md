@@ -91,7 +91,7 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
 - Up to 16 hard disks DH0–DH15: `.hdf` images from `amiga/hdf` (also with RDB,
   PFS3/SFS from the image, also over 4 GB) and subfolders of `amiga/hdd`
   (read and write); DH0 boots (more than four by xinteksik)
-- A CD-ROM drive CD0 (v1.42): `.iso`, `.cue`/`.bin` images from `amiga/iso`,
+- A CD-ROM drive CD0 (v1.42): `.iso`, `.cue`/`.bin` and `.chd` images from `amiga/iso`,
   changed in the F11 menu at any time, also with music from audio tracks
   (v1.68; F11 → Sound → CD music); the Amiga sees it as a SCSI CD drive (unit 4
   of `bmhd.device`). The Amiga needs a CD file system for it, set up
@@ -224,7 +224,7 @@ No Kickstart ROMs, no AmigaOS and no games are included.
 | `amiga/config` | `A4000.uae` – the Amiga's settings (your own WinUAE/Amiberry config can go in under this name) |
 | `amiga/hdf` | Hard disk images (`.hdf`), also one folder deeper |
 | `amiga/hdd` | Subfolders the Amiga sees as hard disks (read and write); `tools` holds the installers for the CD drive (`cd-rom`) and the network (`wifi`) |
-| `amiga/iso` | CD images for the CD drive CD0 (`.iso`, `.cue` with its `.bin`, `.bin`), also one folder deeper – see [docs/CDROM.md](docs/CDROM.md) |
+| `amiga/iso` | CD images for the CD drive CD0 (`.iso`, `.cue` with its `.bin`, `.bin`, `.chd`), also one folder deeper – see [docs/CDROM.md](docs/CDROM.md) |
 | `amiga/splash` | Your own start picture: `start.png` or `start.jpg` replaces the built-in picture at the start (scaled to fit, without distortion). Older cards: `amiga/startbild` still works |
 | `amiga/scr` | Screenshots: the **Print** key saves the HDMI picture here as `ShotNNN.png` (without menu and messages); also on the network share and the file page |
 | `amiga/dat` | Pi4000's own files (`amiga/` holds only folders): |
@@ -378,7 +378,7 @@ The aim is to match the Pi 4 and 400. Details and technical notes:
 | HDMI picture, PAL at 50 Hz, smooth scrolling | Works, also switching PAL/NTSC in the menu (Pi4000 uses only one of the two HDMI sockets, HDMI0 – no picture or only the Pi's rainbow? Try the other socket) |
 | HDMI sound | Works (48 kHz stereo); longest logged run so far: 32 minutes |
 | Hard disks (`.hdf`), folder drives | Work: new disks made in the menu, Workbench 3.1 starts from a disk and from a folder |
-| CD drive (`.iso`, `.cue`/`.bin`) | Works, also changing the disc while running; audio tracks are played since v1.68 (not tested on real hardware yet) |
+| CD drive (`.iso`, `.cue`/`.bin`, `.chd`) | Works, also changing the disc while running; audio tracks are played since v1.68 (not tested on real hardware yet) |
 | RTG (Picasso96) | Works in 8, 16 and 32 bit, up to 1920x1080 |
 | Built-in keyboard, USB mouse, menus | Works |
 | USB hubs, plugging in later, USB sound cards | Not tested yet |

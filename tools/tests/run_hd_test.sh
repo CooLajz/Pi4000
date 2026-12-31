@@ -9,7 +9,7 @@ sed 's/__asm__ volatile(/ASMSTUB(/' ../../machine/arm/bm_cd.c > "$T/bm_cd_host.c
 # Link the real menu and CPUSpeed profile functions, discarding unrelated board code.
 sed 's/__asm__ volatile(/ASMSTUB(/g' ../../machine/arm/bm_cfg.c > "$T/bm_cfg_host.c"
 gcc -DBM_CFG_HOST_TEST -ffunction-sections -fdata-sections -Wl,--gc-sections "$T/bm_cfg_host.c" -O1 -g -w -DBM_FAT_HOST_TEST -DASMSTUB\(...\)='((void)0)' -Istub -I../../machine/arm -o "$T/t" \
-    hd_test.c sd_file.c ../../machine/arm/bm_fat.c ../../machine/arm/bm_fat_usb.c "$T/bm_hd_host.c" "$T/bm_cd_host.c"
+    hd_test.c sd_file.c ../../machine/arm/bm_fat.c ../../machine/arm/bm_fat_usb.c "$T/bm_hd_host.c" "$T/bm_cd_host.c" stub/no_chd.c
 IMG="$T/sd.img"
 MB=${HD_MB:-300}
 truncate -s ${MB}M "$IMG"

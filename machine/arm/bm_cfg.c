@@ -1496,7 +1496,7 @@ void bm_osd_hd_step(int u, int dir)
     bm_osd_hd_set(u, i);
 }
 /* ---- v1.42: the CD drive (CD0, bmhd.device unit 4) ----------------------
-   The choices: empty, every .iso / .cue in amiga/iso and one folder below
+   The choices: empty, every .iso / .chd / .cue in amiga/iso and one folder below
    it, and every .bin there without a .cue of the same name. Choosing puts
    the disc in at once (bm_cd.c), as on a real drive, and the .uae's
    cdimage0 follows, so the disc is still in after a restart. */

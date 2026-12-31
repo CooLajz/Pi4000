@@ -4,6 +4,7 @@
  *   .iso   2048-byte sectors (a raw image with 2352-byte sectors works too)
  *   .bin   2352-byte raw sectors (MODE1 or MODE2/XA form 1), or 2048
  *   .cue   a cue sheet: one or more .bin files, data and audio tracks
+ *   .chd   all of it in one packed file (v2.05, bm_chd.c)
  * Each file's place on the card is noted as runs of card sectors when the
  * disc goes in; after that a read is a sector number inside the disc.
  * Audio tracks are played by bm_cdda.h (v1.68).
@@ -16,6 +17,7 @@
 #include "bm_hd.h"
 #include "bm_fat.h"
 #include "bm_sd.h"
+#include "bm_chd.h"
 #include <stddef.h>
 #include <string.h>
 #include <support.h>
@@ -33,6 +35,7 @@ struct cdfile {
     uint32_t  ss;            /* its sector size (of its first track) */
     int       nrun;
     uint32_t *start, *count;
+    struct bm_chd *chd;      /* a .chd: fsec below counts its frames */
 };
 struct cdtrack {
     int      file;
@@ -40,6 +43,7 @@ struct cdtrack {
     uint32_t fsec;           /* the same sector, counted in its file */
     uint32_t ss, doff;       /* bytes a sector, user data inside it */
     uint8_t  ctl;
+    uint32_t first, end;     /* .chd: its frames, with the gap before INDEX 01 */
 };
 
 static struct cdfile  cf[CDF_MAX];
@@ -75,6 +79,7 @@ static void scopy(char *d, const char *s, size_t n, size_t max)
 
 static void file_free(struct cdfile *f)
 {
+    bm_chd_close(f->chd);
     if (f->start) tlsf_free(tlsf, f->start);
     if (f->count) tlsf_free(tlsf, f->count);
     memset(f, 0, sizeof *f);
@@ -226,6 +231,54 @@ static int parse_cue(const char *text, int len, const char *dir)
     return 0;
 }
 
+/* ---- .chd ---------------------------------------------------------------- */
+
+static int chd_bytes(void *v, uint64_t off, uint32_t n, void *dst)
+{
+    uint8_t *d = dst;
+    while (n) {
+        uint32_t k = n > BUF_BYTES - 1024u ? BUF_BYTES - 1024u : n;
+        uint8_t *p = file_read(v, off, k, buf);
+        if (!p) return -1;
+        memcpy(d, p, k);
+        d += k; off += k; n -= k;
+    }
+    return 0;
+}
+static int load_chd(const char *path)
+{
+    if (file_open(&cf[0], path)) return -4;
+    ncf = 1;
+    cf[0].ss = BM_CHD_FRAME;
+    struct bm_chd_track *t = tlsf_malloc(tlsf, BMHD_CD_TRACKS * sizeof *t);
+    if (!t) return -1;
+    int rc = bm_chd_open(&cf[0].chd, chd_bytes, &cf[0], cf[0].size, t, (int)BMHD_CD_TRACKS, &ntr, &leadout);
+    for (int i = 0; !rc && i < ntr; i++)
+        tr[i] = (struct cdtrack){ .file = 0, .lba = t[i].lba, .fsec = t[i].start, .ss = t[i].ss, .doff = t[i].doff,
+                                  .ctl = t[i].ctl, .first = t[i].first, .end = t[i].end };
+    tlsf_free(tlsf, t);
+    return rc ? rc - 20 : 0;
+}
+/* sector s of the disc: its 2448 bytes, *of the track it belongs to; NULL and *rc = 0: nothing in the image (a gap), -4: not readable */
+static const uint8_t *chd_sector(uint32_t s, const struct cdtrack **of, int *rc)
+{
+    int t = 0;
+    *rc = 0;
+    while (t + 1 < ntr && tr[t + 1].lba <= s) t++;
+    const struct cdtrack *k = &tr[t];
+    *of = k;
+    if (s < k->lba) return NULL;
+    uint32_t f = k->fsec + (s - k->lba);
+    if (f >= k->end) {                       /* behind the track: the next one's gap */
+        if (t + 1 >= ntr || k[1].lba - s > k[1].fsec - k[1].first) return NULL;
+        f = k[1].fsec - (k[1].lba - s);
+        *of = k + 1;
+    }
+    const uint8_t *p = bm_chd_frame(cf[0].chd, f);
+    if (!p) *rc = -4;
+    return p;
+}
+
 #include "bm_cdda.h"
 
 /* ---- in and out --------------------------------------------------------- */
@@ -276,6 +329,9 @@ static int load(const char *path)
             rc = parse_cue(t, n, dir);
         }
         tlsf_free(tlsf, t);
+        if (rc) return rc;
+    } else if (ieq_end(path, ".chd")) {
+        int rc = load_chd(path);
         if (rc) return rc;
     } else {
         if (file_open(&cf[0], path)) return -4;
@@ -406,6 +462,16 @@ int32_t bm_cd_read(uint32_t lba, uint32_t n, volatile uint8_t *out)
         if (m > end - s) m = end - s;
         uint32_t fs = k->fsec + (s >= k->lba ? s - k->lba : 0);
         const struct cdfile *f = &cf[k->file];
+        if (f->chd) {
+            int rc;
+            const struct cdtrack *o;
+            const uint8_t *p = chd_sector(s, &o, &rc);
+            if (rc) return rc;
+            if (!p || o != k) return -2;
+            memcpy((void *)(out + done * 2048u), p + k->doff, 2048);
+            done++;
+            continue;
+        }
         uint64_t off = (uint64_t)fs * k->ss + k->doff;
         uint8_t *src = file_read(f, off, (m - 1u) * k->ss + 2048u, buf);
         if (!src) return f->size < off + 2048u ? -2 : -4;

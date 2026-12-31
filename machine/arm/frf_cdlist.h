@@ -28,6 +28,6 @@ static inline int cdlist_takes(const char *name, uint64_t size)
 {
     if (name[0] == '.' || name[0] == '_') return 0;
     if (cdlist_ext(name, ".cue")) return size > 0;
-    return (cdlist_ext(name, ".iso") || cdlist_ext(name, ".bin")) && size >= 2048u;
+    return (cdlist_ext(name, ".iso") || cdlist_ext(name, ".bin") || cdlist_ext(name, ".chd")) && size >= 2048u;
 }
 #endif

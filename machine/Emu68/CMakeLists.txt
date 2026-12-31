@@ -669,6 +669,13 @@ if(AGA_PISTORM)
             ${AGA_PISTORM}/arm/bm_crypto.c
             ${AGA_PISTORM}/arm/bm_anet.c
             ${PI4000_LWIP_SRC})
+        # v2.05: CD images as .chd (bm_chd.c, libchdr - BSD)
+        set(PI4000_CHD ${AGA_PISTORM}/arm/ext/libchdr)
+        file(GLOB PI4000_CHD_SRC ${PI4000_CHD}/src/*.c)
+        list(APPEND PI4000_CHD_SRC ${PI4000_CHD}/deps/lzma-26.02/src/LzmaDec.c ${PI4000_CHD}/deps/zstd-1.6.0/zstddeclib.c)
+        target_sources(Emu68.elf PRIVATE ${AGA_PISTORM}/arm/bm_chd.c ${PI4000_CHD_SRC})
+        set_source_files_properties(${AGA_PISTORM}/arm/bm_chd.c ${PI4000_CHD_SRC} PROPERTIES COMPILE_FLAGS
+            "-Wno-error -w -include ${AGA_PISTORM}/arm/bm_chd_port.h -DDR_FLAC_NO_SIMD -DZSTD_DISABLE_ASM=1 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0")
         # v1.94: the update from the menu: HTTPS (Mbed TLS), ZIP (miniz), the
         # drive PI4000-BOOT (bm_fat.c once more)
         set(PI4000_TLS ${AGA_PISTORM}/arm/ext/mbedtls)

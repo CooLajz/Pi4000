@@ -12,7 +12,7 @@ gcc -O1 -Wall -Wextra -o "$T/msc" "$here/msc_test.c" "$A/bm_msc.c"
 sed 's/__asm__ volatile(/ASMSTUB(/' "$A/bm_hd.c" > "$T/bm_hd_host.c"
 sed 's/__asm__ volatile(/ASMSTUB(/' "$A/bm_cd.c" > "$T/bm_cd_host.c"
 gcc -O1 -g -w -DBM_FAT_HOST_TEST -DASMSTUB\(...\)='((void)0)' -I"$top/tools/tests/stub" -I"$A" -o "$T/u" \
-    "$here/usbd_test.c" "$top/tools/tests/sd_file.c" "$A/bm_fat.c" "$A/bm_fat_usb.c" "$T/bm_hd_host.c" "$T/bm_cd_host.c"
+    "$here/usbd_test.c" "$top/tools/tests/sd_file.c" "$A/bm_fat.c" "$A/bm_fat_usb.c" "$T/bm_hd_host.c" "$T/bm_cd_host.c" "$top/tools/tests/stub/no_chd.c"
 # the card, with a CD image (sector n is full of bytes n), and three sticks
 dd if=/dev/zero of="$T/c.img" bs=1M count=63 status=none
 mkfs.vfat -F 32 "$T/c.img" >/dev/null

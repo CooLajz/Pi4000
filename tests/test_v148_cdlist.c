@@ -19,6 +19,10 @@ int main(void)
     /* the fault: TestB.cue of the test on the Pi 500 */
     check("TestB.cue", 135, 1);
     check("GAME.CUE", 70, 1);
+    check("Game.chd", 3000000, 1);
+    check("GAME.CHD", 3000000, 1);
+    check(".chd", 3000000, 0);
+    check("cut.chd", 100, 0);
     check("long.cue", 2047, 1);
     check("long.cue", 5000, 1);
     check("empty.cue", 0, 0);

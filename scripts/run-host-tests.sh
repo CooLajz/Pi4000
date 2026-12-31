@@ -55,6 +55,14 @@ for src in tests/*.c; do
             sed -n '/^static int shot_rtg, /,/^\/\* core 3, aga_video_present/p' machine/arm/aga_hvs.c | sed '$d; /extern void \*tlsf/d' > "$T/shot_grab.h"
             sed '/^#include <support.h>/d; /^#include <tlsf.h>/d; /^#include "libdeflate.h"/d' machine/arm/bm_shot.c > "$T/bm_shot_host.c"
             extra="-I$T" ;;
+        test_chd)                                                               # the real CD drive and libchdr, every way of packing
+            sed 's/__asm__ volatile(/ASMSTUB(/' machine/arm/bm_cd.c > "$T/bm_cd_host.c"
+            L=machine/arm/ext/libchdr
+            extra="-w -DROOT=\"$PWD\" -DBM_FAT_HOST_TEST -DBM_CHD_HOST_TEST -DASMSTUB(...)=((void)0) -DDR_FLAC_NO_SIMD -DZSTD_DISABLE_ASM=1 -Itools/tests/stub -I$T"
+            for f in machine/arm/bm_chd.c $L/src/*.c $L/deps/lzma-26.02/src/LzmaDec.c $L/deps/zstd-1.6.0/zstddeclib.c; do
+                gcc -O1 -w -DBM_CHD_HOST_TEST -DDR_FLAC_NO_SIMD -DZSTD_DISABLE_ASM=1 -Imachine/arm -include machine/arm/bm_chd_port.h -c -o "$T/chd_$(basename "$f" .c).o" "$f"
+            done
+            extra="$extra machine/arm/bm_inflate.c $(ls "$T"/chd_*.o | tr '\n' ' ')" ;;
         test_v167_floppysnd) extra="-DFRF_VIRTUAL_AGA=1 machine/core/src/disk.c" ;;
         test_v168_cd32pad|test_v170_padset)                                     # with the real button mapping of bm_cfg.c
             sed 's/__asm__ volatile(/ASMSTUB(/g' machine/arm/bm_cfg.c > "$T/bm_cfg_host.c"

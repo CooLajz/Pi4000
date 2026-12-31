@@ -2,7 +2,7 @@ CD-LAUFWERK CD0 FUER DEN AMIGA (Pi4000)
 =======================================
 
 Pi4000 hat ein CD-ROM-Laufwerk: Einheit 4 von bmhd.device. Die Discs
-sind Abbilder (.iso, .cue/.bin) im Ordner amiga/iso der SD-Karte und werden
+sind Abbilder (.iso, .cue/.bin, .chd) im Ordner amiga/iso der SD-Karte und werden
 im Menue eingelegt: F11 -> Laufwerke -> CD0.
 
 Damit der Amiga die CD lesen kann, braucht er einmalig ein CD-Dateisystem
