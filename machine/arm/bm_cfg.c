@@ -2464,6 +2464,7 @@ int bm_upd_drives_quiet(int first)
     return 1;
 }
 void bm_upd_let_go(void) { extern void frf_osd_set_cpu_pause(int on); frf_osd_set_cpu_pause(1); }   /* as in the menu, which is still open */
+int bm_cf_going(void); static void cf_change(void);       /* bm_conf.h */
 void bm_off_service(void)
 {
     extern volatile uint64_t bm_hd_last_req;
@@ -2478,6 +2479,7 @@ void bm_off_service(void)
     frf_osd_set_cpu_pause(1);
     bm_adf_flush_all();
     if (sd_ok) bm_rtc_save();
+    if (bm_cf_going()) { cf_change(); return; }   /* v2.04: not off, but on with another configuration */
     {   /* the access point is told, or the next start's key exchange fails */
         extern void bm_wlan_sign_off(void) __attribute__((weak));
         if (bm_wlan_sign_off) bm_wlan_sign_off();
@@ -2514,7 +2516,35 @@ void bm_osd_restart(void)
     bm_pi_reboot();
 }
 
-int bm_osd_save_restart(const int disp[BMD_N])
+/* how a setting of bm-amiga.ini reads that a configuration keeps (bm_conf.h) */
+static void ini_live(const char *key, char *v)
+{
+    extern volatile int bm_follow_on, bm_cd_auto, bm_usb_auto;
+    v[0] = 0;
+    if (ieq(key, "cpu")) scopy(v, cpu_speeds[bm_cpu_speed_get(NULL)].key, 16);
+    else if (ieq(key, "chipspeed")) scopy(v, (bm_chip_read() & CHIP_FAST) ? "fast" : "real", 16);
+    else if (ieq(key, "identify")) scopy(v, fakeid ? "uae" : "off", 16);
+    else if (ieq(key, "turbo")) scopy(v, floppy_turbo ? "on" : "off", 16);
+    else if (ieq(key, "realfloppy")) scopy(v, real_flp < 0 ? "off" : real_flp ? "df1" : "df0", 16);
+    else if (ieq(key, "stereo")) itoa_s(v, stereo_i);
+    else if (ieq(key, "pseudostereo")) itoa_s(v, pseudo_pct);
+    else if (ieq(key, "stereodelay")) itoa_s(v, pseudo_ms);
+    else if (ieq(key, "filter")) scopy(v, afilter == 1 ? "a500" : afilter == 2 ? "a1200" : "off", 16);
+    else if (ieq(key, "smoothscroll")) scopy(v, bm_follow_on == 2 ? "hdmi" : bm_follow_on ? "on" : "off", 16);
+    else if (ieq(key, "cd0auto")) scopy(v, bm_cd_auto ? "on" : "off", 16);
+    else if (ieq(key, "usbauto")) scopy(v, bm_usb_auto ? "on" : "off", 16);
+    else if (ieq(key, "pad_setup")) scopy(v, bm_pp_name(bm_pp_current()), 40);
+    else if (ieq(key, "pad_named")) itoa_s(v, pm_named != 0);
+    else if (ieq(key, "pad_fire")) itoa_s(v, bm_pad_fire);
+    else if (ieq(key, "pad_fire2")) itoa_s(v, bm_pad_fire2);
+    else if (ieq(key, "pad_up")) itoa_s(v, bm_pad_up);
+    else if (ieq(key, "pad_auto")) itoa_s(v, bm_pad_auto);
+    else if (ieq(key, "pad_rate")) itoa_s(v, bm_pad_rate);
+    else if (ieq(key, "pad_port")) scopy(v, bm_pad_port1 ? "port1" : "port2", 16);
+    else if (ieq(key, "pad_cd32")) scopy(v, bm_pad_cd32 ? "on" : "off", 16);
+}
+/* everything the menu shows into A4000.uae and bm-amiga.ini on the card */
+static int save_all(const int disp[BMD_N])
 {
     if (!sd_ok || sel_cfg < 0) return -1;
     cfg_t *c = &cfgs[sel_cfg];
@@ -2588,6 +2618,13 @@ int bm_osd_save_restart(const int disp[BMD_N])
     if (bm_fat_find("amiga/dat/bm-amiga.ini", &f)) return -6;
     if (bm_fat_rewrite(&f, ini_text, ini_len)) return -7;
     sync_hdmi(msys.ntsc);                       /* 50 Hz PAL / 60 Hz NTSC */
+    return 0;
+}
+int bm_osd_save_restart(const int disp[BMD_N])
+{
+    int rc = save_all(disp);
+    if (rc) return rc;
+    const cfg_t *c = &cfgs[sel_cfg];
     if (!bm_osd_needs_restart()) {
         kprintf("[BM-CFG] saved %s\n", c->file);
         return 0;
@@ -2595,3 +2632,4 @@ int bm_osd_save_restart(const int disp[BMD_N])
     kprintf("[BM-CFG] saved %s, restarting\n", c->file);
     bm_pi_reboot();
 }
+#include "bm_conf.h"

@@ -332,6 +332,37 @@ The three devices tested on a Pi 400 were a Microsoft receiver with an
 Xbox 360 wireless controller, an Arduino adapter using wired Xbox 360
 input and an Arduino HID joystick (`2341:8036`). Each was tested separately.
 
+## Configurations
+
+*(since v2.04)* One Amiga for Workbench, one for A500 games, one for AGS: keep each
+under a name of your own and change between them in the menu.
+
+![F11 > Configurations](images/menu-configurations.png)
+
+1. Set everything up as you want it in **F11**.
+2. **F11 → Configurations → Save as**, type a name, **Enter**. This saves the
+   current settings as well, just like **Save**.
+3. To change, choose a name and press **Enter** twice. The Pi waits until the
+   drives are quiet and restarts with it.
+
+**Kept in a configuration:** Kickstart, chipset, PAL/NTSC, RAM, CPU speed and
+Chip RAM speed, Compatibility, DH0-DH15, the disks in the drives, floppy turbo, the
+display settings, stereo and audio filter, what the controller's buttons do.
+**The same for all:** WLAN, Bluetooth, language, sound output, volumes, mouse speed,
+Pi clock, the buttons learned from your controller, log and LEDs.
+
+- A configuration changes only when you save it again under its name. **running
+  (changed)** means that something is set differently now. Disks and CDs you change
+  while playing do not count.
+- **Delete**: choose which one with Left/Right, then Enter twice. The Amiga goes on
+  as it is.
+- If a Kickstart, a hard disk image or a folder is missing, the menu says which one
+  before it restarts.
+- Hard disk images are not copied: two configurations with the same image share it.
+- The files are `amiga/config/setups/NAME.uae` on the drive PI4000. Copy them to
+  keep or share them. An `.uae` file from WinUAE works there too; its images and
+  Kickstart are looked for in `amiga/hdf` and `amiga/rom`.
+
 ## Switching off
 
 Press **F11 → Power off** (or Ctrl + F10, Pi 400: Fn + F10) and wait for the

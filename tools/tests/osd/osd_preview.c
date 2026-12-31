@@ -34,6 +34,10 @@ const char *bm_wlan_error(void){return "";} int bm_wlan_scanning(void){return 0;
 static const char *hc[]={"Off","[Games]","[Mods]","MyOS39.hdf","[OS31]","ProTracker-SimpleTracker-v0.13-RTG-Edition.hdf","[tools]","WB31.hdf","WHD_Games.hdf"};
 int bm_osd_hd_choices(void){return 9;} int bm_osd_hd_get(int u){(void)u;return 0;}
 void bm_osd_hd_choice_text(int i,char*b,int n){ int k=0; const char*s=hc[i%9]; while(s[k]&&k<n-1){b[k]=s[k];k++;} b[k]=0; }
+/* configurations (area 10, OI_CAT_CONF) */
+static const char *cfn[]={"A500 games","AGS","Workbench 3.2"}; void bm_cf_scan(const int d[BMD_N]){(void)d;} int bm_cf_count(void){return getenv("OSD_NOCF")?0:3;} const char *bm_cf_name(int i){return i>=0&&i<3?cfn[i]:"";}
+int bm_cf_running(void){return 2;} int bm_cf_changed(void){return getenv("OSD_CFCH")!=0;} int bm_cf_find(const char*n){return strcmp(n,"Workbench 3.2")?-1:2;} int bm_cf_going(void){return getenv("OSD_CFGO")!=0;} int bm_cf_error(void){return 0;}
+const char *bm_cf_missing(void){return getenv("OSD_MISS")?getenv("OSD_MISS"):"";}
 static uint32_t img[800*286];
 static void dump(const char *fn, int sx, int sy){
   FILE *f=fopen(fn,"wb"); fprintf(f,"P6 %d %d 255\n",800*sx,286*sy);
@@ -57,6 +61,7 @@ int main(int argc,char**argv){
   /* v1.70: the controller setup is area 10 */
   if(getenv("OSD_PAD")){ if(getenv("OSD_CD32")) bm_pad_cd32=1;  bm_ps_key=0x045e028e; bm_ps_kind=1; }
   if(getenv("OSD_ALL")){ ps_begin(OI_PS_UP,1); ps_dev=bm_ps_key; for(int i=0;i<10;i++){ ps_src[ps_index(osd_learn)]=i<4?31-i%2:i-3; ps_next(); } osd_row=3+osd_learn-OI_PS_UP; }
+  if(getenv("OSD_CONF")){ osd_show(1,OI_CAT_CONF,row); if(getenv("OSD_YES")) osd_confirm=osd_item(); if(getenv("OSD_NAME")) cf_open(); if(getenv("OSD_CFGO")) osd_direct=5; }
   osd_draw(&f);
   if(getenv("OSD_MEAS")){ struct osd_meas m={1<<30,1<<30,-(1<<30),-(1<<30),0}; struct osd_fb g=f; g.m=&m; osd_draw(&g);
     printf("%s %d %d\n",argv[5]?argv[5]:"o",m.x1-m.x0,m.y1-m.y0); }

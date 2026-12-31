@@ -67,7 +67,7 @@ for src in tests/*.c; do
         test_many_drives)                                                        # the real menu (bm_cfg.c) and drives (bm_hd.c)
             for f in bm_cfg bm_hd; do sed 's/__asm__ volatile(/ASMSTUB(/g' machine/arm/$f.c > "$T/${f}_host.c"; done
             extra="-DBM_CFG_HOST_TEST -DBM_FAT_HOST_TEST -DASMSTUB(...)=((void)0) -Itools/tests/stub -Imachine/arm -I$T -ffunction-sections -fdata-sections -Wl,--gc-sections $T/bm_hd_host.c" ;;
-        test_v171_padrows|test_v176_padprof|test_v177_quick|test_v179_kbjoy|test_long_names|test_lang_cfg)                                                      # its bm-amiga.ini side too
+        test_v171_padrows|test_v176_padprof|test_v177_quick|test_v179_kbjoy|test_long_names|test_lang_cfg|test_configs)                                                      # its bm-amiga.ini side too
             sed 's/__asm__ volatile(/ASMSTUB(/g' machine/arm/bm_cfg.c > "$T/bm_cfg_host.c"
             extra="-DBM_CFG_HOST_TEST -DBM_FAT_HOST_TEST -DASMSTUB(...)=((void)0) -Itools/tests/stub -Imachine/arm -I$T -ffunction-sections -fdata-sections -Wl,--gc-sections -DROOT=\"$PWD\"" ;;
         test_v181_copskip|test_v181_copblit|test_v182_blitbeam|test_v186_planes) extra="-DFRF_VIRTUAL_AGA=1 $CORE" ;;

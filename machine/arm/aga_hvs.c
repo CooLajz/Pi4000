@@ -2244,10 +2244,12 @@ enum { OI_SCAN, OI_SHAPE, OI_MASK, OI_LOOK, OI_SIZE, OI_SCALE, OI_BRIGHT, OI_GAM
        OI_BT_ON, OI_BT_STATE, OI_BT_SCAN, OI_BT_DEV0, OI_BT_DEV1, OI_BT_DEV2, OI_BT_DEV3, OI_BT_PAIRED,
        OI_WLAN_ON, OI_WLAN_NET, OI_WLAN_STATE, OI_WLAN_ADDR, OI_WLAN_SMB, OI_WLAN_SMBPW, OI_WLAN_AMIGA, OI_CD0AUTO, OI_PAD_MENU, OI_CHIPSPEED, OI_USB, OI_USBAUTO, OI_FLSOUND, OI_CDMUSIC, OI_FOLLOW, OI_PAD_DEF, OI_PP_SET, OI_PP_SAVE, OI_PP_DEL, OI_QUICK, OI_REALFLP,
        OI_PAD_CD32, OI_PSEUDO, OI_PSDELAY, OI_Z2RAM, OI_UPDATE, OI_LOG, OI_FAKEID,
+       OI_CF_SAVE, OI_CF_DEL, OI_CF_0, OI_CF_LAST = OI_CF_0 + 15,       /* v2.04: configurations (bm_conf.h) */
        OI_PS_DEV, OI_PS_ALL, OI_PS_UP, OI_PS_DOWN, OI_PS_LEFT, OI_PS_RIGHT, OI_PS_S, OI_PS_E, OI_PS_W, OI_PS_N,
        OI_PS_L1, OI_PS_R1, OI_PS_L2, OI_PS_R2, OI_PS_L3, OI_PS_R3, OI_PS_SELECT, OI_PS_START, OI_PS_HOME, OI_PS_RESET,
        OI_ACT_SAVE, OI_ACT_DEFAULT, OI_ACT_RESTART, OI_ACT_OFF, OI_HELP,
-       OI_CAT_SYSTEM, OI_CAT_MEM, OI_CAT_DISPLAY, OI_CAT_FLOPPY, OI_CAT_MENU, OI_CAT_DRIVES, OI_CAT_PAD, OI_CAT_SOUND, OI_CAT_BT, OI_CAT_WLAN, OI_CAT_PADSET, OI_N };
+       OI_CAT_SYSTEM, OI_CAT_MEM, OI_CAT_DISPLAY, OI_CAT_FLOPPY, OI_CAT_MENU, OI_CAT_DRIVES, OI_CAT_PAD, OI_CAT_SOUND, OI_CAT_BT, OI_CAT_WLAN, OI_CAT_PADSET, OI_CAT_CONF, OI_N };
+_Static_assert(OI_N <= 255, "the lists of rows are bytes");
 static const char *const osd_label[OI_N] = {
     "Scanlines", "Shape", "CRT mask", "Look", "Size", "Scale", "Brightness", "Gamma",
     "Flicker fixer", "Monitor", "Save for this game", "State slot", "Save state",
@@ -2261,10 +2263,11 @@ static const char *const osd_label[OI_N] = {
     "Bluetooth", "Status", "Search controllers", "Found 1", "Found 2", "Found 3", "Found 4", "Paired",
     "WLAN", "Network", "Status", "File page", "Share", "Share password", "Amiga in network", "CD0 automatic", "Menu button", "Chip RAM speed", "USB stick", "USB automatic", "Floppy sounds", "CD music", "Smooth scrolling", "Set to default", "My setup", "Save setup as", "Delete my setup", "Quick start", "Real floppy",
     "CD32 pad", "Pseudo stereo", "Stereo delay", "Fast RAM", "Pi4000 update", "Log", "Compatibility",
+    "Save as", "Delete", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
     "Device", "Assign all", "Up", "Down", "Left", "Right", "Cross / A", "Circle / B", "Square / X", "Triangle / Y",
     "L1", "R1", "L2", "R2", "L3 (stick)", "R3 (stick)", "Select", "Start", "Home / PS", "Remove setup",
     "Save", "Defaults", "Restart", "Power off", "Help",
-    "System", "Memory", "Display", "Floppy drives", "Menu", "Drives", "Controller", "Sound", "Bluetooth", "WLAN", "CD32 pad",
+    "System", "Memory", "Display", "Floppy drives", "Menu", "Drives", "Controller", "Sound", "Bluetooth", "WLAN", "CD32 pad", "Configurations",
 };
 static const char *const osd_label_de[OI_N] = {
     "Scanlines", "Form", "CRT-Maske", "Look", "Groesse", "Skalierung", "Helligkeit", "Gamma",
@@ -2279,16 +2282,17 @@ static const char *const osd_label_de[OI_N] = {
     "Bluetooth", "Status", "Controller suchen", "Gefunden 1", "Gefunden 2", "Gefunden 3", "Gefunden 4", "Gekoppelt",
     "WLAN", "Netzwerk", "Status", "Dateiseite", "Freigabe", "Freigabe-Passwort", "Amiga im Netz", "CD0 automatisch", "Menue-Taste", "Chip-RAM-Tempo", "USB-Stick", "USB automatisch", "Floppy-Geraeusche", "CD-Musik", "Ruhiges Scrollen", "Standard setzen", "Mein Setup", "Setup speichern", "Mein Setup weg", "Schnellstart", "Echtes Laufwerk",
     "CD32-Pad", "Pseudo-Stereo", "Stereo-Verzoeg.", "Fast-RAM", "Pi4000-Update", "Log", "Kompatibilitaet",
+    "Speichern als", "Loeschen", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
     "Geraet", "Alle zuweisen", "Hoch", "Runter", "Links", "Rechts", "Kreuz / A", "Kreis / B", "Quadrat / X", "Dreieck / Y",
     "L1", "R1", "L2", "R2", "L3 (Stick)", "R3 (Stick)", "Select", "Start", "Home / PS", "Setup loeschen",
     "Speichern", "Standard", "Neustart", "Ausschalten", "Hilfe",
-    "System", "Speicher", "Bild", "Diskettenlaufwerke", "Menue", "Laufwerke", "Controller", "Ton", "Bluetooth", "WLAN", "CD32-Pad",
+    "System", "Speicher", "Bild", "Diskettenlaufwerke", "Menue", "Laufwerke", "Controller", "Ton", "Bluetooth", "WLAN", "CD32-Pad", "Konfigurationen",
 };
 /* Areas on the left, values on the right - BMCA's F11 layout, as one list
    per level: the area list (with the actions below it) and one per area. */
 /* F11. The floppy rows are not here: they are F12's own menu. */
 static const uint8_t osd_list_top[] = { OI_CAT_SYSTEM, OI_CAT_MEM, OI_CAT_DISPLAY,
-                                        OI_CAT_DRIVES, OI_CAT_PAD, OI_CAT_PADSET, OI_CAT_BT, OI_CAT_WLAN, OI_CAT_SOUND, OI_CAT_MENU, OI_ACT_SAVE, OI_ACT_DEFAULT, OI_ACT_RESTART, OI_ACT_OFF, OI_CLOSE, OI_HELP };
+                                        OI_CAT_DRIVES, OI_CAT_PAD, OI_CAT_PADSET, OI_CAT_BT, OI_CAT_WLAN, OI_CAT_SOUND, OI_CAT_CONF, OI_CAT_MENU, OI_ACT_SAVE, OI_ACT_DEFAULT, OI_ACT_RESTART, OI_ACT_OFF, OI_CLOSE, OI_HELP };
 static const uint8_t osd_list_system[] = { OI_KICK, OI_CPU, OI_CPUSPEED, OI_CHIPSPEED, OI_PICLOCK, OI_PI_MHZ, OI_PI_TEMP, OI_CHIPSET, OI_VIDEO,
                                            OI_RCTRL,
 #ifndef AGA_PI5
@@ -2425,6 +2429,22 @@ static const uint8_t *osd_bt_rows(int *n)
     *n = k;
     return osd_list_bt;
 }
+/* v2.04: whole configurations of the Amiga (bm_conf.h): Save as, a row for each,
+   and below them Delete with the name of the one it would take */
+static int osd_cf_scanned;          /* the list read once per menu opening */
+static int cf_del, cf_said, cf_code; /* which one Delete shows; the row that has something to say, and what */
+static int cf_named;                /* the name being typed (osd_direct 8) is a configuration's */
+static const uint8_t *osd_conf_rows(int *n)
+{
+    static uint8_t l[OI_CF_LAST - OI_CF_0 + 3];
+    int k = 0, c = bm_cf_count();
+    l[k++] = OI_CF_SAVE;
+    for (int i = 0; i < c && i <= OI_CF_LAST - OI_CF_0; i++) l[k++] = (uint8_t)(OI_CF_0 + i);
+    if (c) l[k++] = OI_CF_DEL;
+    *n = k;
+    return l;
+}
+static void osd_cf_scan(void);
 static int osd_bt_forget;           /* Gekoppelt: second Enter forgets them all */
 static int osd_hd_scanned;          /* amiga/hdf + amiga/hdd read once per menu opening */
 /* like BMCA: how many floppy drives, and DH0-DH15 (an image, a folder or off) */
@@ -2465,13 +2485,14 @@ static int osd_en(void) { return bm_osd_lang_en(); }
 static void osd_bt_refresh(void);
 /* a row's name as it is drawn */
 static const char *osd_lbl(int item);
-static const char *osd_row_name(int item) { const char *s = osd_lbl(item); return item >= OI_BT_DEV0 && item <= OI_BT_DEV3 ? s : bm_lang_tr(s); }
+static const char *osd_row_name(int item) { const char *s = osd_lbl(item); return (item >= OI_BT_DEV0 && item <= OI_BT_DEV3) || (item >= OI_CF_0 && item <= OI_CF_LAST) ? s : bm_lang_tr(s); }
 static const char *osd_lbl(int item)
 {
     if (item >= OI_BT_DEV0 && item <= OI_BT_DEV3) {       /* Pi4000: the controller's own name */
         extern const char *bm_bt_found_name(int i);
         return bm_bt_found_name(item - OI_BT_DEV0);
     }
+    if (item >= OI_CF_0 && item <= OI_CF_LAST) return bm_cf_name(item - OI_CF_0);
     return osd_en() ? osd_label[item] : osd_label_de[item];
 }
 static int osd_item(void) { osd_bt_refresh(); return osd_list[osd_row < osd_list_n ? osd_row : 0]; }
@@ -2722,11 +2743,40 @@ static void pn_open(void)
     if (!*s) s = t;
     for (pn_len = 0; s[pn_len] && pn_len < PN_MAX; pn_len++) pn_name[pn_len] = s[pn_len];
     pn_name[pn_len] = 0;
-    pn_err = 0;
+    pn_err = 0; cf_named = 0;
     osd_direct = 8;
+}
+static void osd_disp_gather(int d[BMD_N]);
+static void osd_show(int level, int cat, int row);
+/* the same window for the name of a configuration; pn_name is Latin-1 then, as the card's names are */
+static void cf_open(void)
+{
+    static const char *const base[2] = { "Konfiguration 1", "Configuration 1" };
+    const char *s = bm_cf_name(bm_cf_running());
+    char t[20];
+    int l = 0;
+    for (const char *b = base[osd_en()]; b[l]; l++) t[l] = b[l];
+    t[l] = 0;
+    for (int i = 0; !*s && i < 9; i++) { t[l - 1] = (char)('1' + i); if (bm_cf_find(t) < 0) break; }
+    if (!*s) s = t;
+    for (pn_len = 0; s[pn_len] && pn_len < PN_MAX; pn_len++) pn_name[pn_len] = s[pn_len];
+    pn_name[pn_len] = 0;
+    pn_err = 0; cf_named = 1;
+    osd_direct = 8;
+}
+static void cf_done(void)
+{
+    int d[BMD_N];
+    osd_disp_gather(d);
+    int rc = bm_cf_save(pn_name, d);
+    if (rc == -1 || rc == -2) { pn_err = rc; return; }
+    osd_direct = 0;
+    osd_show(1, OI_CAT_CONF, 0);
+    cf_said = OI_CF_SAVE; cf_code = rc;
 }
 static void pn_done(void)
 {
+    if (cf_named) { cf_done(); return; }
     int rc = bm_pp_save(pn_name);
     if (rc == -1 || rc == -2) { pn_err = rc; return; }      /* no name, or no place: stay */
     pp_said = OI_PP_SAVE; pp_code = rc;
@@ -2736,13 +2786,20 @@ static void pn_type(int code, int shift)
 {
     const char *c = wlan_char(code, shift, osd_ralt);
     int l = osd_rawlen(c);
+    char one[2] = { 0, 0 };
+    if (cf_named && l) {                         /* a file's name: one byte a letter, and not every sign */
+        unsigned char a = (unsigned char)c[0];
+        if (a >= 0x80) { if ((a != 0xC2 && a != 0xC3) || l != 2) return; a = (unsigned char)(((a & 3) << 6) | ((unsigned char)c[1] & 0x3F)); }
+        for (const char *q = "\\/:*?\"<>|"; *q; q++) if (a == (unsigned char)*q) return;
+        one[0] = (char)a; c = one; l = 1;
+    }
     if (!l || pn_len + l > PN_MAX) return;
     for (int i = 0; i < l; i++) pn_name[pn_len++] = c[i];
     pn_name[pn_len] = 0; pn_err = 0;
 }
 static void pn_backspace(void)
 {
-    while (pn_len > 0 && ((unsigned char)pn_name[pn_len - 1] & 0xC0) == 0x80) pn_len--;
+    while (!cf_named && pn_len > 0 && ((unsigned char)pn_name[pn_len - 1] & 0xC0) == 0x80) pn_len--;
     if (pn_len > 0) pn_len--;
     pn_name[pn_len] = 0; pn_err = 0;
 }
@@ -2754,21 +2811,24 @@ static void pn_draw(const struct osd_fb *f)
     osd_menu_box(f, &lw, &x, &y, &w, &h);
     osd_fill(f, x - 2, y - 2, w + 4, h + 4, white);
     osd_fill(f, x, y, w, h, back);
-    osd_text(f, x + cw, y + ch / 2 + 1, en ? "Save controller setup" : "Controller-Setup speichern", white);
+    osd_text(f, x + cw, y + ch / 2 + 1, cf_named ? (en ? "Save configuration" : "Konfiguration speichern") : en ? "Save controller setup" : "Controller-Setup speichern", white);
     int y_top = y + 2 * ch, y_bot = y + h - 2 * ch, ly = y_top + ch / 2;
     osd_fill(f, x + cw, y_top - 3, w - 2 * cw, 1, orange);
-    osd_text(f, x + 2 * cw, ly, en ? "Name, for example Shooter or Racing:" : "Name, zum Beispiel Shooter oder Autorennen:", dim);
+    osd_text(f, x + 2 * cw, ly, cf_named ? (en ? "Name, for example Workbench or A500 games:" : "Name, zum Beispiel Workbench oder A500-Spiele:")
+                                     : en ? "Name, for example Shooter or Racing:" : "Name, zum Beispiel Shooter oder Autorennen:", dim);
     ly += rh + ch / 2;
     char b[2 * PN_MAX + 4];
-    wlan_shown(b, pn_name, 2 * PN_MAX + 2);
+    if (cf_named) { int q = 0; for (; pn_name[q]; q++) b[q] = pn_name[q]; b[q] = 0; }
+    else wlan_shown(b, pn_name, 2 * PN_MAX + 2);
     int n = osd_rawlen(b);
     b[n] = '_'; b[n + 1] = 0;
     osd_fill(f, x + 2 * cw, ly - 2, w - 4 * cw, ch + 4, white);
     osd_text_raw(f, x + 3 * cw, ly, b, back);
     ly += 2 * rh;
     const char *t = pn_err == -1 ? (en ? "Please type a name" : "Bitte einen Namen eingeben")
+                  : pn_err == -2 && cf_named ? (en ? "All 16 places are taken - delete one first" : "Alle 16 Plaetze belegt - erst eine loeschen")
                   : pn_err == -2 ? (en ? "All 8 places are taken - delete one first" : "Alle 8 Plaetze belegt - erst eins loeschen")
-                  : bm_pp_find(pn_name) >= 0 ? (en ? "There is one of this name: Enter replaces it" : "Gibt es schon: Enter ersetzt es") : 0;
+                  : (cf_named ? bm_cf_find(pn_name) : bm_pp_find(pn_name)) >= 0 ? (en ? "There is one of this name: Enter replaces it" : "Gibt es schon: Enter ersetzt es") : 0;
     if (t) osd_text(f, x + 2 * cw, ly, t, orange);
     osd_fill(f, x + cw, y_bot - 3, w - 2 * cw, 1, dim);
     osd_text(f, x + cw, y_bot + ch / 2, en ? "Enter save  Esc back" : "Enter speichern  Esc zurueck", dim);
@@ -2874,6 +2934,16 @@ static void osd_value_text(int item, char *buf)
 {
     int v = osd_value(item);
     const char *s = 0;
+    if (item >= OI_CF_0 && item <= OI_CF_LAST) {              /* v2.04: a configuration */
+        const int en = osd_en(), run = item - OI_CF_0 == bm_cf_running();
+        if (cf_said == item && bm_cf_error()) {
+            char *p = buf; const char *t = bm_lang_tr(en ? "Did not work " : "Ging nicht "); while (*t && p < buf + 36) *p++ = *t++;
+            p = osd_num(p, -bm_cf_error()); *p = 0; osd_own_name = 1; return;
+        }
+        s = osd_confirm == item ? (en ? "Enter = yes" : "Enter = ja") : !run ? "" : bm_cf_changed() ? (en ? "running (changed)" : "aktiv (anders)") : en ? "running" : "aktiv";
+        for (; (*buf = *s) != 0; s++) buf++;
+        return;
+    }
     switch (item) {
     case OI_SCAN:
         if (!v) { s = osd_en() ? "Off" : "Aus"; break; }
@@ -3131,6 +3201,20 @@ static void osd_value_text(int item, char *buf)
         s = item == OI_PP_SAVE ? "Enter" : bm_pp_current() < 0 ? "-" : osd_confirm == OI_PP_DEL ? (osd_en() ? "Enter = yes" : "Enter = ja") : "Enter";
         break;
     }
+    case OI_CF_SAVE:
+        if (!bm_osd_sd_ok()) { s = "-"; break; }
+        if (cf_said == item && cf_code) {
+            char *p = buf; const char *t = osd_en() ? "Not on the card " : "Nicht auf Karte "; while (*t) *p++ = *t++;
+            p = osd_num(p, -cf_code); *p = 0; return;
+        }
+        s = cf_said != item ? "Enter" : bm_osd_needs_restart() ? (osd_en() ? "Saved, not restarted yet" : "Gespeichert, noch kein Neustart") : (osd_en() ? "Saved" : "Gespeichert");
+        break;
+    case OI_CF_DEL:
+        if (cf_said == item) { s = cf_code ? (osd_en() ? "Not deleted" : "Nicht geloescht") : (osd_en() ? "Deleted" : "Geloescht"); break; }
+        if (osd_confirm == item) { s = osd_en() ? "Enter = yes" : "Enter = ja"; break; }
+        { int q = 0; for (const char *t = bm_cf_name(cf_del); t[q] && q < 40; q++) buf[q] = t[q]; buf[q] = 0; }
+        osd_own_name = 1;
+        return;
     case OI_UPDATE: {    /* v1.94 (bm_update.c) */
         int st = bm_upd_state();
         if (st == BM_UPD_NEW || st == BM_UPD_FULL) {
@@ -3387,7 +3471,7 @@ static void osd_value_text(int item, char *buf)
     case OI_ACT_OFF:     s = osd_confirm == OI_ACT_OFF ? (osd_en() ? "Enter = yes" : "Enter = ja") : ""; break;
     case OI_ACT_DEFAULT: s = osd_act_result == 1 ? "OK" : ""; break;
     case OI_CAT_SYSTEM: case OI_CAT_MEM: case OI_CAT_DISPLAY: case OI_CAT_FLOPPY: case OI_CAT_MENU: case OI_CAT_PAD:
-    case OI_CAT_DRIVES: case OI_CAT_SOUND: case OI_CAT_BT: case OI_CAT_PADSET:
+    case OI_CAT_DRIVES: case OI_CAT_SOUND: case OI_CAT_BT: case OI_CAT_PADSET: case OI_CAT_CONF:
         s = ">"; break;
     case OI_NFLOPPY: {
         char *p = osd_num(buf, bm_osd_nfloppy());
@@ -3558,6 +3642,7 @@ static void osd_change(int item, int dir)
     case OI_MOUSE_SPEED: bm_osd_mouse_step(dir); return;
     case OI_CPUSPEED: bm_osd_cpuspeed_step(dir); return;
     case OI_PP_SET: bm_pp_step(dir); return;
+    case OI_CF_DEL: { int n = bm_cf_count(); cf_said = 0; if (n) cf_del = (cf_del + n + (dir < 0 ? -1 : 1)) % n; return; }
     case OI_PAD_DEF: case OI_PP_SAVE: case OI_PP_DEL: return;              /* Enter only */
     case OI_QUICK: { extern int bm_osd_quick(void); extern void bm_osd_quick_set(int); bm_osd_quick_set(!bm_osd_quick()); return; }
     case OI_FOLLOW:
@@ -3690,6 +3775,7 @@ static const uint8_t *osd_cat_list(int cat, int *n)
     case OI_CAT_SOUND:   *n = (int)sizeof osd_list_sound;   return osd_list_sound;
     case OI_CAT_PADSET:  *n = (int)sizeof osd_list_padset;  return osd_list_padset;
     case OI_CAT_BT:      return osd_bt_rows(n);
+    case OI_CAT_CONF:    return osd_conf_rows(n);
     case OI_CAT_WLAN:    *n = (int)sizeof osd_list_wlan;    return osd_list_wlan;
     default:             *n = (int)sizeof osd_list_top;     return osd_list_top;
     }
@@ -3709,6 +3795,8 @@ static void osd_show(int level, int cat, int row)
 {
     osd_level = level;
     osd_cat = cat;
+    if (level && cat == OI_CAT_CONF) osd_cf_scan();       /* each time: "changed" is as of now */
+    cf_said = 0;
     bm_osd_hd_rows(1);
     osd_list = osd_cat_list(level ? cat : 0, &osd_list_n);
     {   extern volatile int osd_hd_rescan_req;
@@ -3896,6 +3984,8 @@ static void osd_disp_gather(int d[BMD_N])
     d[BMD_SOFT_V] = __atomic_load_n(&soft_request_v, __ATOMIC_ACQUIRE);
     d[BMD_MONITOR] = hud_on ? 1 : 0;
 }
+
+static void osd_cf_scan(void) { int d[BMD_N]; osd_disp_gather(d); bm_cf_scan(d); osd_cf_scanned = 1; if (cf_del >= bm_cf_count()) cf_del = 0; }
 
 /* the display values of the .uae, once the picture is up (core 3) */
 static void osd_disp_apply_once(void)
@@ -4210,6 +4300,23 @@ static void osd_enter(void)
         else ps_next();
         return;
     }
+    if (it == OI_CF_SAVE) { if (bm_osd_sd_ok()) cf_open(); return; }
+    if (it == OI_CF_DEL) {
+        if (osd_confirm != it || cf_said) { osd_confirm = it; cf_said = 0; return; }
+        int rc = bm_cf_delete(cf_del);
+        osd_show(1, OI_CAT_CONF, 0);
+        osd_row = bm_cf_count() ? osd_list_n - 1 : 0;
+        cf_said = OI_CF_DEL; cf_code = rc;
+        return;
+    }
+    if (it >= OI_CF_0 && it <= OI_CF_LAST) {              /* the Pi restarts with it */
+        if (osd_confirm != it) { cf_said = 0; bm_cf_check(it - OI_CF_0); osd_confirm = it; return; }
+        osd_confirm = 0;
+        cf_said = it;                                     /* if it comes back: why (bm_cf_error) */
+        bm_cf_start(it - OI_CF_0);
+        if (bm_cf_going()) { osd_direct = 5; frf_osd_set_cpu_pause(0); }   /* as power_off_start */
+        return;
+    }
     if (it == OI_PAD_DEF) { bm_pad_default(); pp_said = it; pp_code = 0; return; }
     if (it == OI_PP_SET) { bm_pp_step(0); return; }
     if (it == OI_PP_SAVE) { pn_open(); return; }
@@ -4261,6 +4368,8 @@ static void osd_move(int d)
     if (osd_act_result >= 1) osd_act_result = 0;
     osd_bt_refresh();
     osd_row = (osd_row + osd_list_n + d) % osd_list_n;
+    cf_said = 0;
+    if (osd_level == 0 && osd_item() == OI_CAT_CONF && !osd_cf_scanned) osd_cf_scan();
     if (osd_level == 0 && osd_item() == OI_CAT_DRIVES && !osd_hd_scanned) { bm_osd_hd_scan(); osd_hd_scanned = 1; }
 }
 
@@ -4299,6 +4408,7 @@ int aga_kbd_allowed(void);
 static volatile int power_key_req;
 void bm_power_key_request(void) { power_key_req = 1; }
 
+static int cf_off_state(void) { extern int bm_osd_off_state(void); return bm_osd_off_state(); }
 void aga_osd_tick(void)
 {
     if (power_key_req) {                          /* as the menu's Ausschalten, and the menu shows how far */
@@ -4318,6 +4428,7 @@ void aga_osd_tick(void)
         osd_direct = 3;
         kprintf("[PI4000] Willkommensfenster (Datenpartition %u MB)\n", welcome_mb);
     }
+    if (osd_direct == 5 && !bm_cf_going() && !cf_off_state()) osd_direct = 0;    /* v2.04: no change over (the card), back in the menu */
     if (!osd_open) { osd_rep_code = 0; osd_learn = 0; return; }
     if (osd_learn && ps_is_button(osd_learn)) {
         ps_tick();
@@ -4489,7 +4600,7 @@ static void osd_set_open(int on)
     if (!on && bm_upd_busy()) return;             /* v1.94: the update window stays till the restart */
     if (!on != !osd_open) { extern void bm_log_ev(int, int, int, uint32_t); bm_log_ev(5, 0, on ? 1 : 0, 0); }
     osd_pick = -1;
-    if (on && !osd_open) osd_hd_scanned = 0;
+    if (on && !osd_open) osd_hd_scanned = osd_cf_scanned = 0;
     if (on && !osd_open) { osd_direct = 0; osd_show(0, 0, 0); }
     if (!on != !osd_open) aga_dim(on);           /* the Amiga picture darker behind the menu */
     osd_open = on;
@@ -5217,7 +5328,8 @@ static void off_draw(const struct osd_fb *f)
     const int en = osd_en();
     extern int bm_osd_off_state(void);
     const int st = bm_osd_off_state();
-    const char *t = en ? "Pi4000 is switching off" : "Pi4000 wird ausgeschaltet";
+    const char *t = bm_cf_going() ? (en ? "Changing the configuration" : "Konfiguration wird gewechselt")
+                                  : en ? "Pi4000 is switching off" : "Pi4000 wird ausgeschaltet";
     /* v1.23: smaller - shorter words, less border (it was 47 x 6 cells) */
     const char *m = st >= 2 ? (en ? "You can switch off now" : "Jetzt kann der Strom aus")
                             : (en ? "Saving the drives ..." : "Laufwerke sichern ...");
@@ -5373,7 +5485,7 @@ static void osd_draw(const struct osd_fb *f)
             if (v[0]) {
                 /* v1.10: values the menu only shows (temperature, clock, CPU,
                    Fast RAM, ...) greyed and without the < > */
-                int ro = it == OI_PAD_DEF || it == OI_PP_SAVE || it == OI_PP_DEL || (it == OI_PP_SET && !bm_pp_count()) || it == OI_CPU || it == OI_FASTRAM || it == OI_EMURAM || it == OI_UPDATE || it == OI_HDINFO || it == OI_KBINFO ||
+                int ro = it == OI_PAD_DEF || it == OI_PP_SAVE || it == OI_PP_DEL || it == OI_CF_SAVE || (it >= OI_CF_0 && it <= OI_CF_LAST) || (it == OI_PP_SET && !bm_pp_count()) || it == OI_CPU || it == OI_FASTRAM || it == OI_EMURAM || it == OI_UPDATE || it == OI_HDINFO || it == OI_KBINFO ||
                          it == OI_KBTIME || it == OI_PAD_INFO || it == OI_PAD_HELD || it == OI_PI_TEMP || it == OI_PS_DEV || it == OI_PS_ALL || it == OI_PS_RESET ||
                          it == OI_PI_MHZ || it == OI_BT_STATE || it == OI_WLAN_NET || it == OI_WLAN_STATE || it == OI_WLAN_ADDR ||
                          it == OI_WLAN_SMB || it == OI_WLAN_SMBPW || osd_pad_grey(it) ||
@@ -5406,6 +5518,26 @@ static void osd_draw(const struct osd_fb *f)
                      !ps_all ? (en ? "Press it on the controller   Esc stop" : "Taste am Controller druecken   Esc abbrechen")
                              : (en ? "Press it on the controller   Enter: has none   Esc stop"
                                    : "Taste am Controller druecken   Enter: gibt es nicht   Esc Abbruch"), orange);
+            return;
+        }
+        if (it >= OI_CF_0 && it <= OI_CF_LAST) {   /* v2.04 */
+            const char *miss = bm_cf_missing();
+            if (osd_confirm == it && miss[0]) {
+                char b[72];
+                int q = 0;
+                for (const char *m = bm_lang_tr(en ? "Not there: " : "Fehlt: "); *m && q < 24; ) b[q++] = *m++;
+                int l = osd_rawlen(miss), room = (w - 2 * cw) / cw - q;
+                if (room > 70 - q) room = 70 - q;
+                for (const char *m = l > room ? miss + l - room : miss; *m; ) b[q++] = *m++;       /* its end says more */
+                b[q] = 0;
+                osd_text_raw(f, x + cw, y_bot + ch / 2, b, orange);
+            } else
+                osd_text(f, x + cw, y_bot + ch / 2, osd_confirm == it ? (en ? "The Pi restarts. What is not saved is lost." : "Der Pi startet neu. Nicht Gespeichertes geht verloren.")
+                                                                      : (en ? "Enter: restart with this configuration   Esc back" : "Enter: Neustart damit   Esc zurueck"), orange);
+            return;
+        }
+        if (it == OI_CF_DEL) {
+            osd_text(f, x + cw, y_bot + ch / 2, en ? "<> which one  Enter delete  Esc back" : "<> welche  Enter loeschen  Esc zurueck", dim);
             return;
         }
         if (it == OI_LOG) {                      /* v1.94: where it is */

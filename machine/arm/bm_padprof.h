@@ -175,3 +175,17 @@ int bm_pp_delete(void)                                 /* the chosen one; what i
     pp_cur = -1;
     return pads_store();
 }
+/* v2.04 (bm_conf.h): setup i chosen in this text of bm-amiga.ini, with its rows
+   in force from the next start */
+static void pp_to_text(int i, char *t, uint32_t *len)
+{
+    static const char *const row[PP_ROWS] = { "pad_fire", "pad_fire2", "pad_up", "pad_auto" };
+    struct padprof p;
+    char b[16];
+    pp_now(&pps[i], &p);
+    for (int k = 0; k < PP_ROWS; k++) { itoa_s(b, p.b[k]); kv_set(t, len, INI_CAP, row[k], b); }
+    itoa_s(b, p.rate); kv_set(t, len, INI_CAP, "pad_rate", b);
+    kv_set(t, len, INI_CAP, "pad_port", p.port1 ? "port1" : "port2");
+    kv_set(t, len, INI_CAP, "pad_cd32", p.cd32 ? "on" : "off");
+    kv_set(t, len, INI_CAP, "pad_setup", pps[i].name);
+}

@@ -122,6 +122,8 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   and Pi 5 since v1.96, confirmed on a Pi 5. The first ones on the Pi 4 and 400 by mcgurk
   ([supported controllers](docs/SETUP.md#usb-controllers-on-pi-4-and-pi-400));
   DragonRise SNES-style pads by katrav2
+- Several configurations of the Amiga under your own names, changed in the menu
+  (F11 → Configurations, new in v2.04)
 - Pair Bluetooth controllers (F11 → Bluetooth), also those with Bluetooth LE
   such as the Xbox Series ones (new in v1.85); paired ones connect by
   themselves on the next start (on the Pi 500 and Pi 5 one controller at a time, by hrwath;
@@ -278,6 +280,7 @@ menu), **F11**/**F12** close at once. Held arrow keys repeat.
 | Bluetooth | On or off (at once, kept without Save), search for controllers, pair, remove all pairings (a removed controller stays out until it is paired again) |
 | WLAN | On/off, network (Enter: list of networks, then password), status, address of the file page, network share and its password |
 | Sound | Sound output (HDMI, jack, USB sound card), volume, CD music (0–100 %), floppy drive sounds (0–100 %), stereo, pseudo stereo (0–100 %, with delay), audio filter, sound channels |
+| Configurations | Keep the whole Amiga under a name of your own ("Workbench", "A500 games"), up to 16, and restart with another one ([how it works](docs/SETUP.md#configurations)) |
 | Menu | Language English / Deutsch / Español / Français / Italiano, or your own file |
 
 ![F11 > WLAN](docs/images/menu-wlan.png)

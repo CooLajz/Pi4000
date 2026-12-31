@@ -128,6 +128,15 @@ void bm_osd_defaults(void);                /* built-in values of the model */
 /* Writes ini + .uae (system, display, floppies). Restarts the Pi when the
  * system values changed (bm_osd_needs_restart), else returns 0; <0 error. */
 int  bm_osd_save_restart(const int disp[BMD_N]);
+/* v2.04: whole configurations under names (bm_conf.h) */
+void bm_cf_scan(const int disp[BMD_N]);
+int  bm_cf_count(void), bm_cf_running(void), bm_cf_changed(void), bm_cf_find(const char *name);
+const char *bm_cf_name(int i);                   /* Latin-1 */
+int  bm_cf_save(const char *name, const int disp[BMD_N]), bm_cf_delete(int i);
+const char *bm_cf_check(int i);                  /* a file it needs that is not on the card, or "" */
+const char *bm_cf_missing(void);                 /* what that found */
+void bm_cf_start(int i);                         /* change over, restarts the Pi */
+int  bm_cf_going(void), bm_cf_error(void);
 void bm_osd_restart(void) __attribute__((noreturn));
 
 #endif
