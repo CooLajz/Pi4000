@@ -5471,7 +5471,7 @@ static void osd_draw(const struct osd_fb *f)
         if (first > (n > vis ? n - vis : 0)) first = n > vis ? n - vis : 0;
         int xa = x + w - 2 * cw;
         if (first > 0) osd_text(f, xa, y_list, "^", orange);
-        if (first + vis < n) osd_text(f, xa, y_list + (vis - 1) * rh, "v", orange);
+        if (first + vis < n) osd_text(f, xa, y_list + (vis - 1) * rh + (first ? 0 : cgap), "v", orange);
         for (int r = first; r < n && r < first + vis; r++) {
             int it = rows[r];
             int ly = y_list + (r - first) * rh;
