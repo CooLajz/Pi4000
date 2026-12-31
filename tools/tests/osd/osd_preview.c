@@ -13,7 +13,7 @@ const char *bm_lang_tr(const char *s){
   if(!pl_on){ pl_on=1; const char *fn=getenv("OSD_LANGFILE"); FILE *f=fn?fopen(fn,"rb"):0;
     if(f){ static char b[BM_LANG_MAXFILE]; size_t n=fread(b,1,sizeof b,f); fclose(f); bm_lang_parse(&pl,b,(uint32_t)n,0,pl_al,pl_rel); } }
   return bm_lang_find(&pl,s); }
-const char *bm_osd_lang_name(void){ return pl.name[0] ? pl.name : g_en ? "English" : "Deutsch"; } void bm_osd_lang_step(void){}
+const char *bm_osd_lang_name(void){ return pl.name[0] ? pl.name : g_en ? "English" : "Deutsch"; } void bm_osd_lang_step(int dir){(void)dir;}
 /* nicer stubs for text producers */
 uintptr_t mmu_virt2phys(uintptr_t a){ (void)a; return (uintptr_t)-1; }    /* no AmigaOS to look at */
 void bm_osd_kick_text(char *b, int n){ (void)n; strcpy(b,"Kickstart 3.1 (40.68)"); }

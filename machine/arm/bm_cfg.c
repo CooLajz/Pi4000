@@ -2086,9 +2086,9 @@ void bm_osd_z3_step(int dir)
     msys.z3_mb = v[i < 0 ? 0 : i > 6 ? 6 : i];
 }
 int  bm_osd_lang_en(void) { return lang_en; }
-void bm_osd_lang_step(void)                    /* English, Deutsch, the others */
+void bm_osd_lang_step(int dir)                 /* English, Deutsch, the others; v2.04: back as well (issue #90) */
 {
-    int k = (lang_sel + 1) % (2 + nlangs);
+    int n = 2 + nlangs, k = (lang_sel + n + (dir < 0 ? -1 : 1)) % n;
     scopy(lang_want, k == 0 ? "en" : k == 1 ? "de" : langs[k - 2].code, sizeof lang_want);
     lang_sel = k;
 }

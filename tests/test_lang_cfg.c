@@ -36,9 +36,12 @@ int main(void)
     assert(IS("NL", "Uit"));
     /* a language whose file is gone: English, and the choice is kept until another is made */
     assert(IS("pl", "Off") && !strcmp(bm_osd_lang_name(), "English") && !strcmp(lang_want, "pl"));
-    bm_osd_lang_step(); assert(!strcmp(lang_want, "de") && !bm_osd_lang_en());
-    for (int i = 0; i < 4; i++) { bm_osd_lang_step(); assert(lang_sel == 2 + i && !strcmp(lang_want, langs[i].code)); }
-    bm_osd_lang_step(); assert(!strcmp(lang_want, "en") && !lang_sel);
+    bm_osd_lang_step(1); assert(!strcmp(lang_want, "de") && !bm_osd_lang_en());
+    for (int i = 0; i < 4; i++) { bm_osd_lang_step(1); assert(lang_sel == 2 + i && !strcmp(lang_want, langs[i].code)); }
+    bm_osd_lang_step(1); assert(!strcmp(lang_want, "en") && !lang_sel);
+    /* v2.04 (issue #90): and back again, from English to the last one */
+    for (int i = 3; i >= 0; i--) { bm_osd_lang_step(-1); assert(lang_sel == 2 + i && !strcmp(lang_want, langs[i].code)); }
+    bm_osd_lang_step(-1); assert(!strcmp(lang_want, "de")); bm_osd_lang_step(-1); assert(!strcmp(lang_want, "en") && !lang_sel);
     puts("ok");
     return 0;
 }

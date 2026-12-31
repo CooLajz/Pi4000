@@ -1263,7 +1263,17 @@ volatile struct bmhd_shared *bm_hd_test_page(void) { return page; }
 int bm_hd_kick_ready(void)
 {
     volatile struct bmhd_shared *s = __atomic_load_n(&page, __ATOMIC_ACQUIRE);
-    return s && (s->reserved[1] & 0x8000u);
+    if (s) return (s->reserved[1] & 0x8000u) != 0;
+    /* v2.04 (issue #91): Kickstart 1.x (before version 36) knows no Zorro III
+       boards, so it never starts bmhd.device, and the keyboard stayed off for
+       the whole 20 s. There is nothing to wait for: four seconds. */
+    extern volatile uint64_t bm_m68k_start_tick;
+    const volatile uint8_t *v = (const volatile uint8_t *)(0xffffff9000f80000ull + 12u);   /* the ROM's version; 256 KB ROMs are there twice */
+    uint32_t ver = (uint32_t)v[0] << 8 | v[1];
+    if (ver < 30 || ver >= 36) return 0;
+    uint64_t t, f, st = __atomic_load_n(&bm_m68k_start_tick, __ATOMIC_ACQUIRE);
+    __asm__ volatile("mrs %0, cntvct_el0" : "=r"(t)); __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(f));
+    return st && t - st >= 4u * f;
 }
 /* core 2, every round */
 void bm_hd_stage_service(void)

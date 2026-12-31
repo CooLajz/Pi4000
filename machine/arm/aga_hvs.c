@@ -3514,7 +3514,7 @@ static void osd_change(int item, int dir)
     case OI_Z2RAM:   bm_osd_z2_step(dir); return;
     case OI_FAKEID:  bm_osd_fakeid_step(dir); return;
     case OI_FASTRAM: case OI_EMURAM: return;    /* Pi4000: only shown - always the most */
-    case OI_LANG:    bm_osd_lang_step(); return;
+    case OI_LANG:    bm_osd_lang_step(dir); return;
     case OI_AUDIO_OUT: {   /* v1.22: HDMI, Klinke, USB - USB only with a USB sound device there */
         extern int bm_osd_audio_out(void);
         extern void bm_osd_audio_out_set(int v);
