@@ -120,7 +120,8 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   scanlines, CRT mask, flicker fixer, brightness, gamma
 - USB keyboard, wheel mouse and controllers on Pi 3, 4 and 400; on the Pi 500
   and Pi 5 since v1.96, confirmed on a Pi 5. The first ones on the Pi 4 and 400 by mcgurk
-  ([supported controllers](docs/SETUP.md#usb-controllers-on-pi-4-and-pi-400))
+  ([supported controllers](docs/SETUP.md#usb-controllers-on-pi-4-and-pi-400));
+  DragonRise SNES-style pads by katrav2
 - Pair Bluetooth controllers (F11 → Bluetooth), also those with Bluetooth LE
   such as the Xbox Series ones (new in v1.85); paired ones connect by
   themselves on the next start (on the Pi 500 and Pi 5 one controller at a time, by hrwath;
