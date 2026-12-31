@@ -1,4 +1,4 @@
-# Pi4000
+# Pi4000 – An Amiga 4000 on your Raspberry Pi (Bare Metal, No Linux!)
 
 <p align="center">
   <a href="https://www.youtube.com/watch?v=jId_QiiHemU"><img src="docs/images/trailer.jpg" alt="Watch the Pi4000 trailer on YouTube" width="640"></a><br>
