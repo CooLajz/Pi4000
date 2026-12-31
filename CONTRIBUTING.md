@@ -15,6 +15,16 @@ Especially helpful are:
 - what you expected and what actually happened;
 - photos, videos or logs (F11 → System → Log switches the log on, it is in `amiga/sys/log.txt`).
 
+## What fits, and what does not
+
+Pi4000 is one machine, an Amiga 4000. Support for other machines, such as the
+CD32 or consoles, is not taken over: there is nobody to support them here. A fork
+is the right place for that, and you are very welcome to make one.
+
+**For anything bigger, please open an issue first.** Then we can see whether it
+fits before you put your time into it. Fixes and small improvements can come as a
+pull request right away.
+
 ## Pull requests
 
 Pull requests are welcome – but what counts is the behaviour on real hardware.

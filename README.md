@@ -417,6 +417,16 @@ What changed in each version: [docs/CHANGELOG.md](docs/CHANGELOG.md)
 Pi4000 is in development. Known limitations are listed in
 [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
+## One machine: an Amiga 4000
+
+Pi4000 is an Amiga 4000 and stays one. Other machines, such as the CD32 or
+consoles, are not planned, as there is nobody to support them here. You are very
+welcome to make your own version for one: fork this repository and mind the
+[licences](THIRD_PARTY_NOTICES.md).
+
+Have a bigger idea for the A4000? Please open an issue first, so that we can talk
+about it before you put your time into it. More: [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Building it yourself
 
 You need an AArch64 cross compiler (`aarch64-linux-gnu-gcc`), `cmake`,
