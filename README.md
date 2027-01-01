@@ -91,7 +91,7 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
 - Up to 16 hard disks DH0–DH15: `.hdf` images from `amiga/hdf` (also with RDB,
   PFS3/SFS from the image, also over 4 GB) and subfolders of `amiga/hdd`
   (read and write); DH0 boots (more than four by xinteksik)
-- A CD-ROM drive CD0 (v1.42): `.iso`, `.cue`/`.bin` and `.chd` images from `amiga/iso`,
+- A CD-ROM drive CD0 (v1.42): `.iso`, `.cue`/`.bin` and `.chd` (Beta) images from `amiga/iso`,
   changed in the F11 menu at any time, also with music from audio tracks
   (v1.68; F11 → Sound → CD music); the Amiga sees it as a SCSI CD drive (unit 4
   of `bmhd.device`). The Amiga needs a CD file system for it, set up
@@ -136,10 +136,10 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   share `\\PI4000\amiga` (Mac: `smb://pi4000.local/amiga`), any user name,
   password `amiga`. The A4000's battery clock is set from the internet time.
   Works on the [Pi 500](#raspberry-pi-500) too (by hrwath)
-- **LAN cable** (v2.05, Pi 4 and Pi 400, not tried on a real Pi yet; idea by
+- **LAN cable (Beta)** (v2.05, Pi 4 and Pi 400; idea by
   ralph303): plug it into the Pi's own socket, and everything above and the
   Amiga's network go over the cable instead of the WLAN
-  ([docs/NETWORK.md](docs/NETWORK.md#the-lan-cable-v205-pi-4-and-pi-400))
+  ([docs/NETWORK.md](docs/NETWORK.md#the-lan-cable-beta-v205-pi-4-and-pi-400))
 - **Update from the menu** (v1.94; F11 → System → Pi4000 update, needs WLAN or a LAN cable): looks for a newer
   version on GitHub, shows what is new or fixed, and installs it when you say so. Your files and settings stay
   ([how it works](docs/SETUP.md#updating)). Nothing is looked for or sent on its own
@@ -166,8 +166,9 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   Workbench as its own drive `USB0:` – mounted and ejected in F11 → Drives →
   USB stick, or by itself when plugged in (read-only). **Hard disk images, CDs
   and floppies on the stick** can be used like those on the card, also to start
-  the Amiga from (v2.05, not tried on a real Pi yet)
-  ([docs/USB-STICK.md](docs/USB-STICK.md))
+  the Amiga from (Beta, v2.05)
+  ([docs/USB-STICK.md](docs/USB-STICK.md)). Memory lost at Amiga resets on the
+  Pi 3 mended by gheydon (v2.05)
 - **Atari joysticks on the GPIO pins** (v1.57, Pi 4/400, by
   mcgurk): one or two Commodore/Atari joysticks through a BMC64-style adapter,
   switched on with `gpiojoy=1` or `gpiojoy=2` in `bm-amiga.ini`; the second

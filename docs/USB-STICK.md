@@ -9,7 +9,7 @@ A USB stick can be used in two ways, also at the same time:
 
 Pi 4, Pi 400 and Pi 500. Not on the Pi 3 and the Zero 2 W yet.
 
-## Hard disks, CDs and floppies from the stick (v2.05)
+## Hard disks, CDs and floppies from the stick (Beta, v2.05)
 
 Put the images onto a FAT32 or exFAT stick, in the same folders as on the
 card, or simply at the top of the stick:

@@ -50,7 +50,7 @@ FTP or web servers on the Amiga, network games, and broadcasts and multicasts
 Behind the Pi, connections from the Amiga keep their source port if it is
 below 1024 (v1.47): printers that take LPD jobs only from such ports work.
 
-## The LAN cable (v2.05, Pi 4 and Pi 400)
+## The LAN cable (Beta, v2.05, Pi 4 and Pi 400)
 
 Plug a network cable into the Pi's own socket: that is all. Pi4000 gets an
 address from your router and uses the cable for everything that otherwise goes

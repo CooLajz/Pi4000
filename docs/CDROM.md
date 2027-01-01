@@ -24,7 +24,7 @@ at its top: [USB-STICK.md](USB-STICK.md).
 listed as the `.cue`, a `.chd` always. The choice is kept in the `.uae` (`cdimage0=`, as in
 WinUAE), so the disc is still in after a restart.
 
-### `.chd` files (v2.05)
+### `.chd` files (Beta, v2.05)
 
 A `.chd` made from a CD, as MAME's `chdman createcd` writes it, with any of its
 ways of packing (LZMA, zlib, FLAC, Zstandard or none). From a `.cue`:
