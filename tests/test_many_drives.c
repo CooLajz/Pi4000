@@ -17,6 +17,7 @@ void bm_anet_attach(volatile struct bmhd_net *n) { (void)n; }
 int bm_anet_ready(void) { return 1; }
 int bm_net_undecided(void) { return 0; } int bm_wlan_state(void) { return 0; } int bm_net_ip(char *o) { (void)o; return 0; }
 extern const char *bm_hd_unit_path(int u);
+extern void bm_hd_status(char *buf, int n, int en);
 static int cd_reads;
 void bm_cd_boot(const char *t) { (void)t; } void bm_cd_attach(volatile struct bmhd_cd *c) { (void)c; } void bm_cd_poll(void) { }
 int32_t bm_cd_read(uint32_t lba, uint32_t n, volatile uint8_t *out) { (void)lba; (void)out; cd_reads++; return (int32_t)n; }

@@ -2,6 +2,10 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## Not released yet
+
+- **The PC test for 16 hard disks builds with newer compilers** (`tests/test_many_drives.c`, for developers): it used `bm_hd_status()` without declaring it, which GCC 15 refuses. Nothing changes in the kernels.
+
 ## v2.05
 
 - **Hard disks, CDs and floppies on a USB stick, also to start the Amiga from** (Pi 4, 400 and 500). Images on a FAT32 or exFAT stick, in `amiga/hdf`, `amiga/iso` and `amiga/adf` as on the card or at the top of the stick, are in the same lists in F11 → Drives, with `USB:` in front, and in F12 under **[USB stick]**. Hard disks can be written to; floppies and CDs are read only. The SD card stays in the Pi. If the stick is missing, the Amiga starts with what is on the card and the setting is kept. A stick pulled out while in use can be plugged in again and the drive goes on; a different stick is never written to. Tested on the PC, and in QEMU: Workbench 3.1 started from an image on the stick, copied a CD and its own commands to it, all identical, and no sector outside the image was changed; the USB driver with a made-up stick, also pulled out while reading. **Not on a real Pi yet - use a copy of your image at first.** [USB-STICK.md](USB-STICK.md). Tests: `tools/tests/usb`, `scripts/test-pi500-usb-qemu.sh`.
