@@ -2,6 +2,10 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v2.08
+
+- **A fast mouse no longer jumps back or sticks** (all models; [#112](https://github.com/simplemusic-repo/Pi4000/issues/112), log by EmaP77). The Amiga's mouse counter has 8 bits and is read once a picture: more than 127 steps in between, and it goes round. A USB mouse of today makes more when it is moved fast; the pointer then jumped back or stood still. Now what does not fit waits for the next reading (two or three pictures at most, so the pointer does not run on). Slower movements go in at once, as before. Not with a GPIO joystick adapter in the mouse port. `log.txt` now counts the mouse's reports on the Pi 4, 400, 500 and 5 too, and how many were too fast. Test: `tests/test_v208_mousecount.c`; not tried on a real Pi yet.
+
 ## v2.07
 
 - **Writing to real floppy disks with a DrawBridge or a Greaseweazle (Beta)** (by katrav2, [#111](https://github.com/simplemusic-repo/Pi4000/pull/111), wish [#93](https://github.com/simplemusic-repo/Pi4000/issues/93); Pi 4, 400, 500, 3 and Zero 2 W). F11 → Drives → **Write real disks** (off by default, from the next start). The Amiga writes as on a real one: what it writes goes to the disk track by track, in any format, and it waits until each track is really written; the disk's write-protect tab always counts. If the adapter is unplugged in the middle of a track, the Amiga goes on instead of waiting for it. Tested on a Pi Zero 2 W behind a USB hub and on a Pi 400 with a DrawBridge Plus and a Greaseweazle F1: Format, file copies, DiskCopy and X-Copy, the copies read back on a PC and compared with the original byte by byte. Guide: [REAL-FLOPPY.md](REAL-FLOPPY.md#writing). Tests: `tests/test_db.c` and `tests/test_gw.c` (a made-up firmware turns what it is sent back into the bits on the disk), `tools/tests/realdrive` (`write`, on the PC with a real adapter).

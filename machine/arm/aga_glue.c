@@ -188,7 +188,15 @@ static inline void unlock(void)
 static volatile uint16_t frf_joydat[2];
 static volatile uint8_t frf_fire_bits;
 static volatile uint8_t frf_mouse_buttons;
-static volatile uint8_t frf_mouse_x, frf_mouse_y;
+/* v2.08 (issue #112): the mouse's steps, never more than the counter can carry
+   between two looks of the Amiga (bm_mousecount.h). USB is on core 1, the
+   reading on core 0: a lock of its own, held for a few instructions. */
+#include "bm_mousecount.h"
+static struct bm_mousecount mouse_count;
+static volatile uint8_t mouse_lock_v, mouse_last;        /* mouse_last: port 1 has the mouse's count, not a stick */
+volatile uint32_t bm_iv_mouse_fast;                      /* bm_log.c */
+static inline void mouse_lock(void) { while (__atomic_test_and_set(&mouse_lock_v, __ATOMIC_ACQUIRE)) __asm__ volatile("yield"); }
+static inline void mouse_unlock(void) { __atomic_clear(&mouse_lock_v, __ATOMIC_RELEASE); }
 /* v1.57: GPIO joysticks (bm_gpio_joy.c, PR #33): 0 none, 1 stick 1 on port 2,
    2 also stick 2 on port 1 - then port 1 is shared with the USB mouse
    (bm_port1.h): a stick takes it over, the mouse gets it back once the
@@ -325,6 +333,7 @@ void aga_virtual_joy_set(int port, uint16_t joydat, int fire)
         bm_p1_joystick(&port1, joydat, fire);
         return;
     }
+    if (port == 0) __atomic_store_n(&mouse_last, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&frf_joydat[port], joydat, __ATOMIC_RELEASE);
     if(port==1)
         __atomic_fetch_add(&frf_host_joy1_writes,1u,__ATOMIC_RELAXED);
@@ -400,11 +409,13 @@ void aga_virtual_mouse_update(int dx, int dy, unsigned buttons)
             rx -= dx * 100; ry -= dy * 100;
         }
     }
-    frf_mouse_x = (uint8_t)(frf_mouse_x + dx);
-    frf_mouse_y = (uint8_t)(frf_mouse_y + dy);
-    __atomic_store_n(&frf_joydat[0],
-                     (uint16_t)(((uint16_t)frf_mouse_y << 8) | frf_mouse_x),
-                     __ATOMIC_RELEASE);
+    mouse_lock();
+    {   const uint32_t held = mouse_count.held;
+        bm_mc_move(&mouse_count, dx, dy);
+        if (held != mouse_count.held) __atomic_add_fetch(&bm_iv_mouse_fast, 1u, __ATOMIC_RELAXED); }
+    __atomic_store_n(&frf_joydat[0], (uint16_t)(mouse_count.at[1] << 8 | mouse_count.at[0]), __ATOMIC_RELEASE);
+    __atomic_store_n(&mouse_last, 1, __ATOMIC_RELEASE);
+    mouse_unlock();
     frf_mouse_buttons = (uint8_t)buttons;
     if (buttons & 1u) __atomic_fetch_or(&frf_fire_bits, 1u, __ATOMIC_ACQ_REL);
     else              __atomic_fetch_and(&frf_fire_bits, (uint8_t)~1u, __ATOMIC_ACQ_REL);
@@ -446,6 +457,15 @@ static uint16_t hook_ext_read(void *u, uint32_t reg)
        may escape to ps_read_* or to a donor Amiga chipset. */
     if (reg == JOY0DAT) {
         if (port1_shared()) return (uint16_t)bm_p1_read(&port1);
+        if (__atomic_load_n(&mouse_last, __ATOMIC_ACQUIRE)) {
+            uint64_t f;
+            __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(f));
+            mouse_lock();
+            const uint16_t v = bm_mc_look(&mouse_count, cntvct() * 1000u / (f / 1000u));
+            if (mouse_last) __atomic_store_n(&frf_joydat[0], (uint16_t)(mouse_count.at[1] << 8 | mouse_count.at[0]), __ATOMIC_RELEASE);
+            mouse_unlock();
+            return v;
+        }
         return __atomic_load_n(&frf_joydat[0], __ATOMIC_ACQUIRE);
     }
     if (reg == JOY1DAT) {

@@ -1733,6 +1733,12 @@ int frf_usb_arrow_held(int amiga_code)
 int bm_xhci_take_reboot(void) { return frf_native_keyboard_take_reboot(&native_keyboard); }
 
 extern void aga_virtual_mouse_update(int dx, int dy, unsigned buttons);
+extern volatile uint32_t bm_iv_mouse_reports __attribute__((weak));          /* v2.08: for log.txt, as on the Pi 3 */
+static void mouse_report(int dx, int dy, unsigned buttons)
+{
+    if (&bm_iv_mouse_reports) __atomic_add_fetch(&bm_iv_mouse_reports, 1u, __ATOMIC_RELAXED);
+    aga_virtual_mouse_update(dx, dy, buttons);
+}
 extern int frf_vcia_wheel_pair(uint8_t code);
 static void hid_report(struct hidep *e, const uint8_t *d, uint32_t n)
 {
@@ -1741,7 +1747,7 @@ static void hid_report(struct hidep *e, const uint8_t *d, uint32_t n)
         if (bm_kbd_read(&e->k, d, n, r)) { frf_native_usb_keyboard_boot_report(r); return; }
         if (e->kind == 1) {
             if (!bm_mouse_read(&e->m, d, n, o)) return;
-            aga_virtual_mouse_update(o[1], o[2], (unsigned)o[0]);
+            mouse_report(o[1], o[2], (unsigned)o[0]);
             frf_usb_mouse_seen = 1; frf_usb_mouse_buttons = (uint8_t)o[0];
             int w = o[3] < 0 ? -o[3] : o[3];
             if (w > 8) w = 8;
@@ -1764,7 +1770,7 @@ static void hid_report(struct hidep *e, const uint8_t *d, uint32_t n)
         int o[4];
         if (bm_mouse_read(&e->m, d, n, o)) {
             e->odd = 0;
-            aga_virtual_mouse_update(o[1], o[2], (unsigned)o[0]);
+            mouse_report(o[1], o[2], (unsigned)o[0]);
             frf_usb_mouse_seen = 1; frf_usb_mouse_buttons = (uint8_t)o[0];
             int k = o[3] < 0 ? -o[3] : o[3];
             if (k > 8) k = 8;
@@ -1774,7 +1780,7 @@ static void hid_report(struct hidep *e, const uint8_t *d, uint32_t n)
             LOG("[XHCI] mouse: sends boot reports - no wheel\n");
         }
     } else if (e->kind == 2 && n >= 3) {
-        aga_virtual_mouse_update((int)(int8_t)d[1], (int)(int8_t)d[2], d[0] & 7u);
+        mouse_report((int)(int8_t)d[1], (int)(int8_t)d[2], d[0] & 7u);
         frf_usb_mouse_seen = 1; frf_usb_mouse_buttons = d[0];
     }
 }

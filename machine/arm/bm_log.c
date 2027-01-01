@@ -255,6 +255,9 @@ static void second_line(void)
     p = lstr(p, " ms, USB-Runde "); p = num(p, u / 1000u, 1);
     p = lstr(p, " ms, Tastenabholung-Pause "); p = num(p, c / 1000u, 1);
     p = lstr(p, " ms, Maus-Meldungen "); p = num(p, mr, 1);
+    {   extern volatile uint32_t bm_iv_mouse_fast __attribute__((weak));      /* v2.08: more than the Amiga's counter takes at once */
+        uint32_t mf = &bm_iv_mouse_fast ? __atomic_exchange_n(&bm_iv_mouse_fast, 0u, __ATOMIC_ACQ_REL) : 0u;
+        if (mf) { p = lstr(p, ", davon zu schnell "); p = num(p, mf, 1); } }
     if (ev_lost) { p = lstr(p, ", verloren "); p = num(p, ev_lost, 1); }
     {   /* v1.16: HDMI picture flips not taken, HDMI sound dropouts (resyncs) this second */
         extern uint32_t aga_video_flip_drops(void), aga_hdmi_audio_resyncs(void);
