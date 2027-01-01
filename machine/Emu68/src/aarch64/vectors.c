@@ -522,6 +522,8 @@ int frf_osd_cpu_pause_take(void)
 volatile uint32_t frf_osd_input_emitted,frf_osd_input_drained;
 volatile uint32_t frf_osd_last_emitted,frf_osd_last_drained;
 volatile uint32_t frf_osd_hotkey_accepted;
+#include "bm_caps.h"
+volatile int bm_caps_on;                 /* v2.07: Caps Lock is on; the keyboard's light follows (bm_xhci.c) */
 static uint8_t frf_osd_pending[FRF_KBD_QN];
 static uint64_t frf_osd_stamp[FRF_KBD_QN];        /* BM-Amiga: when it arrived (latency) */
 volatile uint32_t bm_key_latency_us;              /* worst USB-to-menu delay, reset by the HUD */
@@ -890,6 +892,11 @@ void frf_vcia_service(void)
             static uint8_t rctrl_to=0x63u;
             if(!(raw&0x80u)) rctrl_to=bm_rctrl_ramiga?0x67u:0x63u;
             frf_vcia_keyboard_now((uint8_t)((raw&0x80u)|rctrl_to));
+            continue;
+        }
+        if(code==BM_CAPS_RAW) {          /* v2.07: with the menu open too, so that it stays true */
+            raw=bm_caps_key(&bm_caps_on,raw);
+            if(raw!=0xffu) frf_vcia_keyboard_now((uint8_t)raw);
             continue;
         }
         if(aga_osd_keyboard_active() && aga_osd_key((int)code,(int)(raw>>7))) {

@@ -925,6 +925,19 @@ void frf_tinyusb_host_main(void)
         hcd_int_handler(0,false);
         tuh_task_ext(0,false);
         frf_usb_relay_service();   /* Pi4000: the Amiga's devices; its queue has to be empty */
+        {   /* Pi4000 v2.07 (issue #112): the keyboard's Caps Lock light. Boot keyboards only, report ID 0 */
+            extern volatile int bm_caps_on;
+            CFG_TUH_MEM_ALIGN static uint8_t light[64];
+            static uint8_t shown; static uint32_t shown_on;
+            const uint8_t want=bm_caps_on?2u:0u;
+            const uint32_t on=frf_r23_keyboard_last_mount;
+            if(on!=shown_on) { shown_on=on; shown=0; }
+            if(on && want!=shown) {
+                const uint8_t a=(uint8_t)(on>>16),x=(uint8_t)on;
+                light[0]=want;
+                if(own_kbd_of(a,x) || tuh_hid_set_report(a,x,0,HID_REPORT_TYPE_OUTPUT,light,1)) shown=want;
+            }
+        }
         frf_tinyusb_xpad_task(); /* vendor class Xbox controllers, CPU1 only */
         frf_tinyusb_pad_retry_task(); /* RC9-style initial HID pad retry */
         {   /* 2W_Amiga: a USB sound card (frf_tinyusb_audio.c) */

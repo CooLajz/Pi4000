@@ -590,6 +590,13 @@ static void port_reset(int p)
     mdelay(20);
 }
 
+/* v2.07 (issue #112): the keyboard's Caps Lock light. Only keyboards that keep
+   to the boot protocol: there the lights are one byte without a report ID. The
+   copy of the device is the only user of its endpoint 0 once it is set up; a
+   sound card, stick or adapter in the same device has a copy of its own, then
+   the light is left alone. */
+static struct kbd_light { struct dev d; int itf; uint8_t on, shown, told; } lights[4];
+#define LIGHTS ((int)(sizeof lights / sizeof lights[0]))
 static uint8_t *scratch;                     /* descriptors land here */
 
 /* ---- v1.57: devices that come and go ----------------------------------
@@ -1257,8 +1264,10 @@ int bm_usb_boot_wait(void)
 }
 
 /* v1.57: a device went - its slot, its endpoints */
+static void lights_gone(int slot) { for (int i = 0; i < LIGHTS; i++) if (lights[i].on && lights[i].d.slot == slot) lights[i].on = 0; }
 static void dev_remove(int slot)
 {
+    lights_gone(slot);
     if (slot < 1 || slot > 16 || !devs[slot].used) return;
     devs[slot].used = 0;
 #ifdef BM_USB_PAD
@@ -1691,6 +1700,14 @@ endpoint:
         }
 #endif
     }
+    for (int i = first; i < neps; i++) {
+        if (eps[i].kind != 1 || eps[i].k.ok || eps[i].w.bitdo) continue;
+        int k = 0;
+        while (k < LIGHTS && lights[k].on) k++;
+        if (k == LIGHTS) break;
+        lights[k].d = d; lights[k].itf = mouse_itf[i]; lights[k].shown = lights[k].told = 0; lights[k].on = 1;
+        break;                                                       /* one for each device */
+    }
 }
 
 /* ---- reports to the Amiga --------------------------------------------- */
@@ -1760,6 +1777,24 @@ static void hid_report(struct hidep *e, const uint8_t *d, uint32_t n)
         aga_virtual_mouse_update((int)(int8_t)d[1], (int)(int8_t)d[2], d[0] & 7u);
         frf_usb_mouse_seen = 1; frf_usb_mouse_buttons = d[0];
     }
+}
+
+/* v2.07: from the loop: Caps Lock has changed */
+static void lights_service(void)
+{
+#ifdef BM_USB_PAD
+    extern volatile int bm_caps_on;
+    const uint8_t want = bm_caps_on ? 2 : 0;
+    for (int i = 0; i < LIGHTS; i++) {
+        struct kbd_light *l = &lights[i];
+        if (!l->on || l->shown == want) continue;
+        if ((ua.found && ua.slot == l->d.slot) || (msc.on && msc.slot == l->d.slot) || (gwu.on && gwu.slot == l->d.slot)) { l->on = 0; continue; }
+        l->shown = want;
+        scratch[0] = want;
+        if (!control_try(&l->d, 0x21, 9, 0x0200, (uint16_t)l->itf, 1, scratch)) l->on = 0;       /* it has none */
+        else if (!l->told) { l->told = 1; LOG("[XHCI] slot %d: the keyboard took its Caps Lock light\n", l->d.slot); }
+    }
+#endif
 }
 
 /* ---- bring-up and the loop -------------------------------------------- */
@@ -1981,6 +2016,7 @@ void bm_xhci_main(void)
         volatile uint32_t *e = evt_next();
         if (e) { evt_other(e); evt_done(); continue; }
         hid_service();                                               /* v1.78: what an error has stopped */
+        lights_service();                                            /* v2.07: the keyboard's Caps Lock */
         ua_service();                                                /* v1.22: the USB sound device */
         gwu_service();                                               /* the real floppy drive */
         msc_service();                                               /* v1.57: the stick's sectors for core 2 */

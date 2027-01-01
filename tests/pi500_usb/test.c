@@ -57,7 +57,8 @@ uint32_t aga_usb_audio_fill(void) { return 0; }
 uint32_t aga_usb_audio_take(int16_t *d, uint32_t n) { (void)d; (void)n; return 0; }
 int bm_osd_audio_usb(void) { return 0; }
 int frf_vcia_wheel_pair(uint8_t c) { kprintf("WHEEL %02x\n", c); return 1; }
-void frf_vcia_keyboard_raw(uint8_t r) { kprintf("RAW %02x\n", r); }
+volatile int bm_caps_on;
+void frf_vcia_keyboard_raw(uint8_t r) { if (r == 0x62) bm_caps_on = !bm_caps_on; kprintf("RAW %02x\n", r); }
 void aga_virtual_mouse_update(int x, int y, unsigned b) { kprintf("MOUSE %d %d %u\n", x, y, b); }
 volatile int bm_kbjoy_layout;
 volatile int bm_rctrl_ramiga;

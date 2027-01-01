@@ -133,7 +133,7 @@ static int controller_up(uintptr_t b)
    swapped here; all USB runs on one core at a time. */
 #define STATE(X) X(xhci) X(op) X(rt) X(db) X(ports) X(maxslots) X(csz) X(dcbaa) X(cmd) X(evt) X(erst) \
                  X(eps) X(neps) X(ua) X(ports_done) \
-                 X(devs) X(hubs) X(slot_out) X(slot_in) X(slot_ep0) X(msc) X(gwu)   /* v1.57 */
+                 X(devs) X(hubs) X(slot_out) X(slot_in) X(slot_ep0) X(msc) X(gwu) /* v1.57 */ X(lights)
 #define CONTROLLERS 2
 static struct {
     int ready;
@@ -240,6 +240,7 @@ void bm_xhci_main(void)
                 evt_other(e); evt_done();
             }
             hid_service();                                           /* v1.78: what an error has stopped */
+            lights_service();                                        /* v2.07: the keyboard's Caps Lock */
             ua_service();
             gwu_service();
             msc_service();                                           /* v1.57: the stick's sectors for core 2 */

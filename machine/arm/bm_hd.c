@@ -447,6 +447,7 @@ uint32_t bm_hd_map(uint32_t map_base, uint32_t off)
         s->reserved[0] = (bm_cd_auto ? BMHD_OPT_CD0 : 0u) | (bm_boot_fakeid == 1 ? BMHD_OPT_UAE : 0u); }
     bm_anet_attach(&s->net);             /* v1.43 */
     if (bm_native_reset) { bm_native_reset(); s->native = BM_NAT_ABI; }
+    { extern volatile int bm_caps_on __attribute__((weak)); if (&bm_caps_on) bm_caps_on = 0; }      /* v2.07: an Amiga that starts knows of no Caps Lock */
     if (bm_usb_pass_map) s->usbpass = bm_usb_pass_map(map_base, 0x500000u);
     {   /* RTG: the card memory Emu68 set aside (vc4-mem), for uaegfx.card */
         extern uintptr_t vid_base;

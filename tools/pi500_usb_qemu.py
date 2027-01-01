@@ -46,6 +46,9 @@ try:
     t = text().split('RUN')[-1]
     check('40 times the A key, pressed and released', t.count('RAW 20') == 40 and t.count('RAW a0') == 40)
     check('40 mouse movements', t.count('MOUSE 5 2 0') == 40)
+    for i in range(3): key('caps_lock', True); time.sleep(.1); key('caps_lock', False); time.sleep(.2)
+    key('b', True); time.sleep(.1); key('b', False); time.sleep(.3)
+    check('Caps Lock: its light is set, the keyboard goes on', text().count('RAW 62') == 3 and 'RAW 35' in text() and 'refused' not in text() and text().count('took its Caps Lock light') == 1)
     qmp('device_add', driver='usb-mouse', bus='a.0', id='late')
     check('a mouse plugged in later, other controller', wait(r'RUN[\s\S]*mouse on slot', 10))
     time.sleep(.5); move(9, 9)

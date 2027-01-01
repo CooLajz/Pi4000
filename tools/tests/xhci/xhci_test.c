@@ -33,7 +33,7 @@ void frf_vcia_keyboard_raw(uint8_t r) { (void)r; keys++; }
 void aga_virtual_mouse_update(int x, int y, unsigned b) { (void)x; (void)y; mouse_b = b; mice++; }
 int frf_vcia_wheel_pair(uint8_t c) { (void)c; return 1; }
 volatile uint64_t bm_m68k_start_tick; volatile int bm_kbjoy_layout, bm_rctrl_ramiga; int frf_vcia_osd_hotkey(uint8_t c, uint8_t u) { (void)c; (void)u; return 0; }
-volatile int bm_pad_port1, bm_gpio_joy_mode;
+volatile int bm_pad_port1, bm_gpio_joy_mode, bm_caps_on;
 static uint16_t joy[2]; static int fire[2]; static uint32_t seen, seen_id; static int seen_kind;
 uint32_t bm_pad_setup(uint32_t key, int kind, int first, uint32_t raw, uint16_t *j) { (void)j; if (first) { seen = raw; seen_id = key; seen_kind = kind; } return raw; }
 uint32_t bm_pad_map(uint32_t raw, int first, int *u, int *a) { (void)first; *u = *a = 0; return raw & 3; }
@@ -268,7 +268,11 @@ int main(int argc, char **argv)
     plug(&k, 1); expect("D C9 C0 SET proto0:0 idle0 proto1:0 R1 proto1:1 ");
     SEND(3, 0, 0, 4, 0, 0, 0, 0, 0); assert(keys == 1);
     SEND(5, 1, 2, 3, 0); assert(mice == 1 && mouse_b == 1);
-    unplug();
+    /* v2.07 (issue #112): Caps Lock's light: once each time it changes, and the keys go on */
+    scratch[1] = 0; heard[0] = 0; lights_service(); expect(""); bm_caps_on = 1; lights_service(); lights_service(); expect("set0200:0200 ");
+    SEND(3, 0, 0, 0, 0, 0, 0, 0, 0); assert(keys == 2); keys = 1;
+    heard[0] = 0; bm_caps_on = 0; lights_service(); expect("set0200:0000 ");
+    unplug(); heard[0] = 0; bm_caps_on = 1; lights_service(); expect(""); bm_caps_on = 0;
     /* a receiver for keyboard and mouse with a third HID interface: that one is left alone, as before */
     static const uint8_t rc_[] = { CH(84, 3), ITF(0, 1, 3, 1, 1), HD(65), EP(0x81, 8, 10), ITF(1, 1, 3, 1, 2), HD(52), EP(0x82, 4, 10), ITF(2, 1, 3, 0, 0), HD(30), EP(0x83, 32, 2) };
     struct mdev r = { kd, rc_, sizeof rc_, mh, sizeof mh, 0, 0, 0 };
