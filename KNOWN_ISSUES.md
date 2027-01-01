@@ -36,6 +36,12 @@
   controller that is in reach but does not get connected can keep the one place
   taken: switch it off
   ([details](docs/PI500.md#stage-5-bluetooth)).
+- **Host names that start with a digit (`4everamiga.net`) are not found** by the
+  network software that WiFi-Install puts on (AmiTCP_NG 4.1.8). The fault is in
+  AmiTCP_NG; ozdemir-mehmet has found it and sent
+  [a fix](https://github.com/MW0MWZ/AmiTCP_NG/pull/15). Until there is a version
+  with it: put `www.` in front where the site has such a name
+  ([#97](https://github.com/simplemusic-repo/Pi4000/issues/97)).
 - **WLAN on the Raspberry Pi 500:** in a poor network big copies broke off:
   check big files there after copying. In a good one 100 MB copies passed on
   2.4 and 5 GHz. The Amiga's own network works there too
