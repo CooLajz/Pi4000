@@ -1021,6 +1021,8 @@ static void card_load(void)
         }
         kv_get(ini_text, "usbauto", c, sizeof c);     /* v1.57: mount a USB stick when plugged in */
         { extern volatile int bm_usb_auto; bm_usb_auto = ieq(c, "on") || ieq(c, "an") || ieq(c, "1"); }
+        kv_get(ini_text, "rtg32", c, sizeof c);       /* v2.06: the 32-bit modes of the graphics card */
+        { extern volatile int bm_rtg32; bm_rtg32 = ieq(c, "argb") ? 1 : ieq(c, "bgra") ? 2 : 0; }
         kv_get(ini_text, "log", c, sizeof c);         /* v1.94: F11 -> System -> Log; not there: log.txt decides */
         { extern volatile int bm_log_want; if (c[0]) bm_log_want = ieq(c, "on") || ieq(c, "an") || ieq(c, "1"); }
         kv_get(ini_text, "smoothscroll", c, sizeof c);   /* v1.75: the Amiga follows the display (bm_follow.h); v1.81: hdmi = the other way round */
@@ -2658,7 +2660,7 @@ void bm_osd_restart(void)
 /* how a setting of bm-amiga.ini reads that a configuration keeps (bm_conf.h) */
 static void ini_live(const char *key, char *v)
 {
-    extern volatile int bm_follow_on, bm_cd_auto, bm_usb_auto;
+    extern volatile int bm_follow_on, bm_cd_auto, bm_usb_auto, bm_rtg32;
     v[0] = 0;
     if (ieq(key, "cpu")) scopy(v, cpu_speeds[bm_cpu_speed_get(NULL)].key, 16);
     else if (ieq(key, "chipspeed")) scopy(v, (bm_chip_read() & CHIP_FAST) ? "fast" : "real", 16);
@@ -2672,6 +2674,7 @@ static void ini_live(const char *key, char *v)
     else if (ieq(key, "smoothscroll")) scopy(v, bm_follow_on == 2 ? "hdmi" : bm_follow_on ? "on" : "off", 16);
     else if (ieq(key, "cd0auto")) scopy(v, bm_cd_auto ? "on" : "off", 16);
     else if (ieq(key, "usbauto")) scopy(v, bm_usb_auto ? "on" : "off", 16);
+    else if (ieq(key, "rtg32")) scopy(v, bm_rtg32 == 1 ? "argb" : bm_rtg32 == 2 ? "bgra" : "both", 16);
     else if (ieq(key, "pad_setup")) scopy(v, bm_pp_name(bm_pp_current()), 40);
     else if (ieq(key, "pad_named")) itoa_s(v, pm_named != 0);
     else if (ieq(key, "pad_fire")) itoa_s(v, bm_pad_fire);
@@ -2736,6 +2739,7 @@ static int save_all(const int disp[BMD_N])
         { extern volatile int bm_cd_auto; kv_set(ini_text, &ini_len, INI_CAP, "cd0auto", bm_cd_auto ? "on" : "off"); }
         kv_set(ini_text, &ini_len, INI_CAP, "identify", fakeid ? "uae" : "off");
         { extern volatile int bm_usb_auto; kv_set(ini_text, &ini_len, INI_CAP, "usbauto", bm_usb_auto ? "on" : "off"); }
+        { extern volatile int bm_rtg32; kv_set(ini_text, &ini_len, INI_CAP, "rtg32", bm_rtg32 == 1 ? "argb" : bm_rtg32 == 2 ? "bgra" : "both"); }
     }
     {   char t[4] = { (char)('0' + pi_clock_pct / 100), (char)('0' + pi_clock_pct / 10 % 10), (char)('0' + pi_clock_pct % 10), 0 };
         kv_set(ini_text, &ini_len, INI_CAP, "takt", pi_clock_pct == 100 ? "100" : t + 1); }

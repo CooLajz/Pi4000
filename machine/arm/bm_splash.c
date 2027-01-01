@@ -28,9 +28,22 @@
 #include <tlsf.h>
 #include "bm_fat.h"
 extern int bm_sys_dir(void), bm_dat_dir(void);
-#define sp_malloc(n)        tlsf_malloc(tlsf, (n))
-#define sp_free(p)          do { if (p) tlsf_free(tlsf, (p)); } while (0)
-#define sp_realloc(p, n)    tlsf_realloc(tlsf, (p), (n))
+/* v2.06 (issue #103): a 1920x1080 picture needs 15 MB for a moment, more than
+   the kernel has of its own. The Amiga's Fast RAM lies idle at this point -
+   the Amiga is not switched on yet - so the picture is decoded there. */
+static void *sp_heap;
+#define sp_malloc(n)        tlsf_malloc(sp_heap, (n))
+#define sp_free(p)          do { if (p) tlsf_free(sp_heap, (p)); } while (0)
+#define sp_realloc(p, n)    tlsf_realloc(sp_heap, (p), (n))
+static void sp_heap_open(void)
+{
+    extern uintptr_t frf_z3ram_phys;
+    extern uint32_t frf_z3ram_size;
+    sp_heap = tlsf;
+    if (frf_z3ram_phys && frf_z3ram_size >= (16u << 20))
+        sp_heap = tlsf_init_with_memory((void *)(0xffffff9000000000ull + frf_z3ram_phys),
+                                        frf_z3ram_size > (160u << 20) ? (160u << 20) : frf_z3ram_size);
+}
 #endif
 
 /* ---- stb_image, PNG and JPEG only, no stdio, no floats ------------------ */
@@ -186,7 +199,7 @@ int bm_splash_render(const uint8_t *file, uint32_t len,
 #ifndef BM_HOST_TEST
     {   /* decoding needs about two copies of the picture at most */
         uint64_t need = (uint64_t)w * h * 7u + (1u << 20);
-        uint64_t have = tlsf_get_free_size(tlsf);
+        uint64_t have = tlsf_get_free_size(sp_heap);
         if (need > have) {
             kprintf("[SPLASH] %dx%d needs %u KB, only %u KB free\n",
                     w, h, (unsigned)(need >> 10), (unsigned)(have >> 10));
@@ -270,6 +283,7 @@ int bm_splash_user(uint16_t *fb, uint32_t W, uint32_t H, uint32_t pitch,
         kprintf("[SPLASH] %s: file too big\n", s.best.name);
         return -3;
     }
+    sp_heap_open();
     uint8_t *buf = sp_malloc(s.best.size);
     if (!buf) return -4;
     int rc = -5;

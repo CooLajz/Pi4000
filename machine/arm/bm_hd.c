@@ -296,6 +296,21 @@ void bm_hd_boot(const char *t)
     bm_cd_boot(t);                       /* v1.42: the disc in the CD drive */
 }
 
+/* v2.06 (issue #102): which 32-bit modes uaegfx.card offers: 0 ARGB and BGRA,
+   1 only ARGB (AmiQuake takes the wrong one of the two), 2 only BGRA
+   (PiStorm3D asks for that). bm-amiga.ini rtg32=argb / bgra; the card reads
+   it when the Amiga starts. */
+volatile int bm_rtg32;
+static uint32_t rtg32_caps(void)
+{
+    return bm_rtg32 == 1 ? BMHD_RTG_CAP_NO_BGRA : bm_rtg32 == 2 ? BMHD_RTG_CAP_NO_ARGB : 0u;
+}
+void bm_rtg32_set(int v)
+{
+    volatile struct bmhd_rtg *r = bm_hd_rtg();
+    bm_rtg32 = v;
+    if (r) r->caps = (r->caps & ~(BMHD_RTG_CAP_NO_BGRA | BMHD_RTG_CAP_NO_ARGB)) | rtg32_caps();
+}
 /* RTG: uaegfx.card's wishes (bm_hd.h), for aga_hvs.c; 0 without a page */
 volatile struct bmhd_rtg *bm_hd_rtg(void)
 {
@@ -371,7 +386,7 @@ uint32_t bm_hd_map(uint32_t map_base, uint32_t off)
                Picasso96 draws the pointer itself, as before v1.21. */
             uint64_t f;
             __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(f));
-            s->rtg.caps = f > 20000000u ? BMHD_RTG_CAP_SPRITE : 0u;
+            s->rtg.caps = (f > 20000000u ? BMHD_RTG_CAP_SPRITE : 0u) | rtg32_caps();
             s->rtg.magic = BMHD_RTG_MAGIC;
         }
     }

@@ -95,6 +95,8 @@ struct bmhd_rtg {                                /* 0x140, 64 bytes */
     uint32_t clut_seq, caps, pad1[2];            /* 68k: ++ when the 256 colours (clut, below) changed;
                                                     caps (kernel, v1.24): bit 0 = hardware sprite */
 #define BMHD_RTG_CAP_SPRITE 1u
+#define BMHD_RTG_CAP_NO_BGRA 2u   /* v2.06, F11 -> Display -> RTG 32 bit: leave these modes out */
+#define BMHD_RTG_CAP_NO_ARGB 4u
 };
 
 /* uaegfx.card's hardware sprite (v1.21): Picasso96's mouse pointer as its

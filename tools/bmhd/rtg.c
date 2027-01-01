@@ -677,7 +677,10 @@ LONG rtgc_initcard(APTR bi)
     L(bi, BI_PaletteChipType) = 0;
     L(bi, BI_GraphicsCtrlType) = 0;
     W(bi, BI_BitsPerCannon) = 8;
-    W(bi, BI_RGBFormats) = (UWORD)RGBFORMATS;
+    ULONG rgb = RGBFORMATS;                          /* v2.06: F11 -> Display -> RTG 32 bit */
+    if (m->rtg.caps & BMHD_RTG_CAP_NO_BGRA) rgb &= ~(1u << RGBFB_B8G8R8A8);
+    if (m->rtg.caps & BMHD_RTG_CAP_NO_ARGB) rgb &= ~(1u << RGBFB_A8R8G8B8);
+    W(bi, BI_RGBFormats) = (UWORD)rgb;
     L(bi, BI_MemoryClock) = 200000000u;
     ULONG fl = L(bi, BI_Flags) & 0xffff0000u;        /* the user's (tooltypes) */
     fl |= BIF_NOMEMORYMODEMIX | BIF_GRANTDIRECTACCESS | BIF_INDISPLAYCHAIN;
@@ -755,7 +758,8 @@ LONG rtgc_initcard(APTR bi)
     W(bi, BI_MaxVerResolution + 2 * M_TRUEALPHA) = (UWORD)maxh;
     m->rtg.card = BMHD_RTG_CARD;
     dbg("[UAEGFX] InitCard: "); dbg_dec(n); dbg(" Aufloesungen bis "); dbg_dec(maxw);
-    dbg("x"); dbg_dec(maxh); dbg(", 8, 16 und 32 Bit\n");
+    dbg("x"); dbg_dec(maxh); dbg(", 8, 16 und 32 Bit");
+    dbg(!(rgb & (1u << RGBFB_B8G8R8A8)) ? " (nur ARGB)\n" : !(rgb & (1u << RGBFB_A8R8G8B8)) ? " (nur BGRA)\n" : "\n");
     return -1;
 }
 

@@ -2,6 +2,12 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v2.06
+
+- **F11 → Display → RTG 32 bit (Beta)** (all models; [#102](https://github.com/simplemusic-repo/Pi4000/issues/102), found by Amigamerlin). Pi4000's graphics card has its 32-bit modes in two kinds: ARGB, and since v1.73 BGRA for the 3D libraries. Asked for "any 32-bit mode", Picasso96 hands out BGRA, and AmiQuake and AmiQuake 2 (RTG) stop there with "No available video device". The new row leaves one kind out: **ARGB + BGRA** (as before), **ARGB only** (for these games) or **BGRA only** (PiStorm3D asks for that). Save, then restart the Amiga. In `bm-amiga.ini`: `rtg32=both`, `argb` or `bgra`; kept in each configuration.
+- **Your own start picture may be Full HD** (all models; [#103](https://github.com/simplemusic-repo/Pi4000/issues/103), found by Amigamerlin). `start.png` or `start.jpg` with 1920 × 1080 was left out without a word on the screen: unpacking it takes more memory than Pi4000 has of its own. It now borrows the Amiga's Fast RAM, which is still idle at that moment. Without Zorro III RAM the old limit stays (1280 × 720 is safe).
+- **New page: [games on the graphics card](https://github.com/simplemusic-repo/Pi4000/blob/main/docs/RTG-GAMES.md)** with tips for DoomAttack, JFDuke3D and AmiQuake ([#101](https://github.com/simplemusic-repo/Pi4000/issues/101), by Amigamerlin).
+
 ## v2.05
 
 - **Network over the LAN cable (Beta)** (Pi 4 and Pi 400; wished for by ralph303 in [#98](https://github.com/simplemusic-repo/Pi4000/issues/98)). Plug a cable into the Pi's own socket: the Amiga's network, file page, network share, clock and update go over it. The cable comes before the WLAN, one at a time; when it is pulled, the WLAN takes over again. F11 -> WLAN / LAN -> **LAN cable** shows the speed and switches it off. New driver for the Pi 4's network chip (`machine/arm/bm_lan.c`, after FreeBSD's). Tested in QEMU with a copy of that chip: address from the router, 3 MB files both ways, ping and FTP from the Amiga both "behind the Pi" and with its own address, cable pulled and put back; changing between cable and WLAN with the real network code on the PC. **Not on a real Pi yet.** Pi 500, Pi 5 and Pi 3 later. [NETWORK.md](NETWORK.md). Tests: `tests/test_lan.c`, `scripts/test-lan-qemu.sh`.

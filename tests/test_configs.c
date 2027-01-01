@@ -40,7 +40,7 @@ void bm_fat_invalidate(void) {} int bm_fat_mount(int n) { return n == 1 ? -1 : 0
 int aga_composite(void) { return 0; } int aga_disk_drive_present(int d) { return 0; } void bm_board_look(char *s, int n, int *x) { *s = 0; *x = 0; } const char *bm_cd_path(int w) { return ""; }
 int bm_fat_rename(const char *a, const char *b, const char *c) { return -205; } int bm_fat_space(uint64_t *t, uint64_t *f) { *t = *f = 1u << 30; return 0; }
 void bm_led_configure(uint32_t r, int a, int b, int c, int d) {} void bm_rtc_boot(void) {} uint32_t frf_get_board_revision(void) { return 0; } int get_edid_block(uint32_t b, uint8_t *o) { return -1; }
-volatile int bm_lan_on = 1; volatile int bm_anet_lan, bm_bt_enable, bm_cd_auto, bm_follow_on, bm_led_active_low, bm_led_power_dim, bm_log_want, bm_usb_auto; volatile uint32_t bm_data_mb, bm_first_start_mb; uint32_t frf_cpu_ips;
+volatile int bm_lan_on = 1; volatile int bm_anet_lan, bm_bt_enable, bm_cd_auto, bm_follow_on, bm_led_active_low, bm_led_power_dim, bm_log_want, bm_usb_auto, bm_rtg32; volatile uint32_t bm_data_mb, bm_first_start_mb; uint32_t frf_cpu_ips;
 #define UAE "amiga/config/A4000.uae"
 #define INI "amiga/dat/bm-amiga.ini"
 static int disp[BMD_N];

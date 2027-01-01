@@ -194,7 +194,9 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   32 bit, with a hardware mouse pointer (Pi 4/400); 8 bit on the Pi 500 by ozdemir-mehmet, with ideas by
   Foxxxxman. Picasso96 does not start next to
   CyberGraphX: remove that first. For systems that do not load the driver by themselves
-  (AmigaVision) there is an installer in `amiga/hdd/tools/rtg-amigavision`
+  (AmigaVision) there is an installer in `amiga/hdd/tools/rtg-amigavision`. Which 32-bit
+  modes the card offers can be chosen for programs that take the wrong one (Beta);
+  tips for Doom, Duke Nukem 3D and Quake: [docs/RTG-GAMES.md](docs/RTG-GAMES.md)
 - Floppy turbo and Pi clock (100–60 %) in the menu; make a new empty hard disk
   (`.hdf`) right from the menu
 - Screenshot with **Print** into `amiga/scr`, your own start picture from
@@ -245,7 +247,7 @@ No Kickstart ROMs, no AmigaOS and no games are included.
 | `amiga/hdf` | Hard disk images (`.hdf`), also one folder deeper |
 | `amiga/hdd` | Subfolders the Amiga sees as hard disks (read and write); `tools` holds the installers for the CD drive (`cd-rom`) and the network (`wifi`) |
 | `amiga/iso` | CD images for the CD drive CD0 (`.iso`, `.cue` with its `.bin`, `.bin`, `.chd`), also one folder deeper – see [docs/CDROM.md](docs/CDROM.md) |
-| `amiga/splash` | Your own start picture: `start.png` or `start.jpg` replaces the built-in picture at the start (scaled to fit, without distortion). Older cards: `amiga/startbild` still works |
+| `amiga/splash` | Your own start picture: `start.png` or `start.jpg` replaces the built-in picture at the start (scaled to fit, without distortion). Full HD (1920 × 1080) works since v2.06; up to v2.05 use 1280 × 720. Older cards: `amiga/startbild` still works |
 | `amiga/scr` | Screenshots: the **Print** key saves the HDMI picture here as `ShotNNN.png` (without menu and messages); also on the network share and the file page |
 | `amiga/dat` | Pi4000's own files (`amiga/` holds only folders): |
 | `amiga/dat/bm-amiga.ini` | Menu language, floppy turbo, Pi clock, mouse speed, sound (output, CD music, floppy sounds, stereo, filter), Bluetooth on/off, welcome window |

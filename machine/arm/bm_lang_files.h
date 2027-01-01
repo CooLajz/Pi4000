@@ -465,6 +465,10 @@ static const struct { const char *code; const char *text; } bm_lang_files[] = {
 "\042The Pi restarts. What is not saved is lost.\042 = \042El Pi se reinicia. Lo no guardado se pierde.\042\n"
 "\042Enter: restart with this configuration   Esc back\042 = \042Intro: reiniciar con esta   Esc volver\042\n"
 "\042<> which one  Enter delete  Esc back\042 = \042<> cu\303\241l  Intro borrar  Esc volver\042\n"
+"\042ARGB only\042 = \042solo ARGB\042\n"
+"\042BGRA only\042 = \042solo BGRA\042\n"
+"\042Save, then restart the Amiga\042 = \042Guardar y reiniciar el Amiga\042\n"
+"\042RTG 32 bit\042 = \042RTG 32 bits\042\n"
     },
     { "fr",
 "language = \042Fran\303\247ais\042\n"
@@ -931,6 +935,10 @@ static const struct { const char *code; const char *text; } bm_lang_files[] = {
 "\042The Pi restarts. What is not saved is lost.\042 = \042Le Pi red\303\251marre. Le non sauv\303\251 est perdu.\042\n"
 "\042Enter: restart with this configuration   Esc back\042 = \042Entr\303\251e : red\303\251marrer avec elle   \303\211chap retour\042\n"
 "\042<> which one  Enter delete  Esc back\042 = \042<> laquelle  Entr\303\251e supprimer  \303\211chap retour\042\n"
+"\042ARGB only\042 = \042ARGB seul\042\n"
+"\042BGRA only\042 = \042BGRA seul\042\n"
+"\042Save, then restart the Amiga\042 = \042Enregistrer, puis red\303\251marrer l'Amiga\042\n"
+"\042RTG 32 bit\042 = \042RTG 32 bits\042\n"
     },
     { "it",
 "language = \042Italiano\042\n"
@@ -1397,5 +1405,9 @@ static const struct { const char *code; const char *text; } bm_lang_files[] = {
 "\042The Pi restarts. What is not saved is lost.\042 = \042Il Pi si riavvia. Il non salvato va perso.\042\n"
 "\042Enter: restart with this configuration   Esc back\042 = \042Invio: riavvia con questa   Esc indietro\042\n"
 "\042<> which one  Enter delete  Esc back\042 = \042<> quale  Invio elimina  Esc indietro\042\n"
+"\042ARGB only\042 = \042solo ARGB\042\n"
+"\042BGRA only\042 = \042solo BGRA\042\n"
+"\042Save, then restart the Amiga\042 = \042Salva, poi riavvia l'Amiga\042\n"
+"\042RTG 32 bit\042 = \042RTG 32 bit\042\n"
     },
 };
