@@ -246,6 +246,29 @@ The ones most people need:
   speed (`cpu_speed`, `cpu_multiplier`; `cpu_speed max` goes back to the one set in F11). Other settings
   are accepted without an effect.
 
+### A Bluetooth speaker (Beta, v2.06)
+
+Pi 3, Zero 2 W, 4 and 400; tried on a Pi 4 and a Pi 400 with one speaker, an
+EDIFIER R1700BT. By galp49893-dot ([#100](https://github.com/simplemusic-repo/Pi4000/pull/100)).
+
+1. Put the speaker into its pairing mode.
+2. **F11 → Bluetooth → Search speakers**, about 10 seconds. What was found
+   appears as a row of its own: **Enter** pairs it.
+3. **Speaker → Enter** connects it, and the sound starts. Enter once more
+   disconnects it. After a restart of the Pi a saved speaker may come back by
+   itself; if it does not, press Enter on that row again.
+
+Good to know:
+
+- You hear **Paula**, the Amiga's own sound chip. AHI, CD music and the floppy
+  sounds do not go to the speaker yet.
+- HDMI, headphone jack or USB keep playing; the volume in F11 → Sound counts for
+  the speaker too.
+- Bluetooth sound comes a little late, as on every device.
+- One speaker is kept. **Paired → remove all** forgets it together with the controllers.
+- Controllers and a speaker at the same time, and the Pi 3, are not tried yet.
+  Not on the Pi 500 and Pi 5.
+
 ### Bluetooth controllers
 
 All models with Bluetooth (Pi 3, Zero 2 W, 4, 400, 500, 5). The Pi 500 and Pi 5 take one controller at a time; tried

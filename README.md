@@ -6,7 +6,7 @@
   <h2>💛 Thank you to everyone who contributes! 💛</h2>
   <p><b>Without you, a project like this would not be as beautiful as it is now.</b></p>
   <p>
-  <kbd>⭐&nbsp;<b>CooLajz</b>&nbsp;⭐</kbd> <kbd>⭐&nbsp;<b>Foxxxxman</b>&nbsp;⭐</kbd> <kbd>⭐&nbsp;<b>gheydon</b>&nbsp;⭐</kbd> <kbd>⭐&nbsp;<b>hrwath</b>&nbsp;⭐</kbd>
+  <kbd>⭐&nbsp;<b>CooLajz</b>&nbsp;⭐</kbd> <kbd>⭐&nbsp;<b>Foxxxxman</b>&nbsp;⭐</kbd> <kbd>⭐&nbsp;<b>galp49893&#8209;dot</b>&nbsp;⭐</kbd> <kbd>⭐&nbsp;<b>gheydon</b>&nbsp;⭐</kbd> <kbd>⭐&nbsp;<b>hrwath</b>&nbsp;⭐</kbd>
   <kbd>⭐&nbsp;<b>katrav2</b>&nbsp;⭐</kbd> <kbd>⭐&nbsp;<b>mcgurk</b>&nbsp;⭐</kbd> <kbd>⭐&nbsp;<b>nobody</b>&nbsp;⭐</kbd> <kbd>⭐&nbsp;<b>ozdemir&#8209;mehmet</b>&nbsp;⭐</kbd>
   <kbd>⭐&nbsp;<b>SteveElbows</b>&nbsp;⭐</kbd> <kbd>⭐&nbsp;<b>xinteksik</b>&nbsp;⭐</kbd>
   </p>
@@ -137,6 +137,8 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   DragonRise SNES-style pads by katrav2
 - Several configurations of the Amiga under your own names, changed in the menu
   (F11 → Configurations, new in v2.04)
+- The Amiga's sound on a Bluetooth speaker (Beta; Pi 3, 4 and 400) – by galp49893-dot;
+  [how to](docs/SETUP.md#a-bluetooth-speaker-beta-v206)
 - Pair Bluetooth controllers (F11 → Bluetooth), also those with Bluetooth LE
   such as the Xbox Series ones (new in v1.85); paired ones connect by
   themselves on the next start (on the Pi 500 and Pi 5 one controller at a time, by hrwath;
@@ -253,7 +255,7 @@ No Kickstart ROMs, no AmigaOS and no games are included.
 | `amiga/dat/bm-amiga.ini` | Menu language, floppy turbo, Pi clock, mouse speed, sound (output, CD music, floppy sounds, stereo, filter), Bluetooth on/off, welcome window |
 | `amiga/dat/uhr.txt` | The Amiga's clock at the last power-off – Pi4000 makes it by itself |
 | `amiga/sys/log.txt` | The only file in `amiga/sys`, which is also on the network share. For troubleshooting: Pi4000 writes its log into it while **F11 → System → Log** is on. Switched off, the file stays but nothing more is written. If that was never switched, an empty file with this name switches the log on, as before v1.94 – handy without a picture |
-| `amiga/dat/monitor.txt`, `bluetooth.txt` | Screen size and paired controllers – Pi4000 makes them by itself |
+| `amiga/dat/monitor.txt`, `bluetooth.txt` | Screen size, paired controllers and the paired speaker – Pi4000 makes them by itself |
 | `amiga/dat/wlan.txt` | WLAN on/off, the last chosen network with its password and the password of the network share (`smb_password=`, default `amiga`), all in plain text – Pi4000 makes it by itself |
 | `amiga/bt`, `amiga/wlan` | Firmware for the Pi's radio chip (Bluetooth and WLAN), with licence |
 
