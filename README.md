@@ -1,5 +1,25 @@
 <h1 align="center">Pi4000 – An Amiga 4000 on your Raspberry Pi</h1>
 
+<!-- THANKS: user names only (no real names), in alphabetical order. Everyone whose
+     pull request, report, idea or test brought a new function or mended a fault is added. -->
+<table align="center"><tr><td align="center">
+  <h2>💛 Thank you to everyone who contributes! 💛</h2>
+  <p><b>Without you, a project like this would not be as beautiful as it is now.</b></p>
+  <p>
+  <kbd>⭐&nbsp;alynna</kbd> <kbd>⭐&nbsp;Amiga666</kbd> <kbd>⭐&nbsp;andreaz70</kbd> <kbd>⭐&nbsp;AndyBruce</kbd>
+  <kbd>⭐&nbsp;apaczi</kbd> <kbd>⭐&nbsp;blacksheep220</kbd> <kbd>⭐&nbsp;CDoggyDog62</kbd> <kbd>⭐&nbsp;CooLajz</kbd>
+  <kbd>⭐&nbsp;Foxxxxman</kbd> <kbd>⭐&nbsp;gheydon</kbd> <kbd>⭐&nbsp;gibbsjoh</kbd> <kbd>⭐&nbsp;GK&#8209;ICP</kbd>
+  <kbd>⭐&nbsp;GrafKrolock</kbd> <kbd>⭐&nbsp;gtv3000</kbd> <kbd>⭐&nbsp;Higgy69</kbd> <kbd>⭐&nbsp;hrwath</kbd>
+  <kbd>⭐&nbsp;Jumpman64</kbd> <kbd>⭐&nbsp;katrav2</kbd> <kbd>⭐&nbsp;Lord&#8209;1976</kbd> <kbd>⭐&nbsp;mardn1978</kbd>
+  <kbd>⭐&nbsp;McCarthy83</kbd> <kbd>⭐&nbsp;mcgurk</kbd> <kbd>⭐&nbsp;Munjetta</kbd> <kbd>⭐&nbsp;nobody</kbd>
+  <kbd>⭐&nbsp;ozdemir&#8209;mehmet</kbd> <kbd>⭐&nbsp;pentode1</kbd> <kbd>⭐&nbsp;PerspexSphinx</kbd> <kbd>⭐&nbsp;PTz0uAH</kbd>
+  <kbd>⭐&nbsp;ralph303</kbd> <kbd>⭐&nbsp;retromiga</kbd> <kbd>⭐&nbsp;snummelruff</kbd> <kbd>⭐&nbsp;SteveElbows</kbd>
+  <kbd>⭐&nbsp;theshinyknight</kbd> <kbd>⭐&nbsp;vanfanel</kbd> <kbd>⭐&nbsp;VelocityNL</kbd> <kbd>⭐&nbsp;Whirlinurd</kbd>
+  <kbd>⭐&nbsp;xinteksik</kbd>
+  </p>
+  <p><sub>🕹️ Patches · ideas · bug reports · tests on real hardware – every single one counts. 🕹️</sub></p>
+</td></tr></table>
+
 <p align="center">
   <a href="https://www.youtube.com/watch?v=jId_QiiHemU"><img src="docs/images/trailer.jpg" alt="Watch the Pi4000 trailer on YouTube" width="640"></a><br>
   <a href="https://www.youtube.com/watch?v=jId_QiiHemU"><b>▶&nbsp;Watch the trailer on YouTube</b></a>
@@ -478,7 +498,7 @@ Please support the original projects directly:
 [Emu68](https://github.com/michalsc/Emu68) ·
 [Emu68-tools](https://github.com/michalsc/Emu68-tools)
 
-Special thanks to **Gennaro gtv3000** for kernel and joypad tests during the
+Special thanks to **gtv3000** for kernel and joypad tests during the
 EMU68AGA development.
 
 Special thanks to **hrwath** (from the [English Amiga Board](https://eab.abime.net/))
