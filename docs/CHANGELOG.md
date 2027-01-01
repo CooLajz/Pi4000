@@ -2,10 +2,6 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
-## Not released yet
-
-- **The PC test for 16 hard disks builds with newer compilers** (`tests/test_many_drives.c`, for developers): it used `bm_hd_status()` without declaring it, which GCC 15 refuses. Nothing changes in the kernels.
-
 ## v2.05
 
 - **Network over the LAN cable** (Pi 4 and Pi 400; wished for by ralph303 in [#98](https://github.com/simplemusic-repo/Pi4000/issues/98)). Plug a cable into the Pi's own socket: the Amiga's network, file page, network share, clock and update go over it. The cable comes before the WLAN, one at a time; when it is pulled, the WLAN takes over again. F11 -> WLAN / LAN -> **LAN cable** shows the speed and switches it off. New driver for the Pi 4's network chip (`machine/arm/bm_lan.c`, after FreeBSD's). Tested in QEMU with a copy of that chip: address from the router, 3 MB files both ways, ping and FTP from the Amiga both "behind the Pi" and with its own address, cable pulled and put back; changing between cable and WLAN with the real network code on the PC. **Not on a real Pi yet.** Pi 500, Pi 5 and Pi 3 later. [NETWORK.md](NETWORK.md). Tests: `tests/test_lan.c`, `scripts/test-lan-qemu.sh`.
@@ -13,6 +9,8 @@ Newest version at the top. Each section can be copied as it is into the text of 
 - **CD images as `.chd`** (all models; [#95](https://github.com/simplemusic-repo/Pi4000/issues/95), wished for by ralph303): a whole CD in one packed file, with its audio tracks. Put it into `amiga/iso` and choose it in F11 → Drives → CD0 like the others. All of `chdman`'s ways of packing a CD work (LZMA, zlib, FLAC, Zstandard, none); not a `.chd` that needs a parent, nor one of a hard disk or a DVD. `.iso`, `.cue` and `.bin` are read as before. Unpacked by libchdr (BSD). Tested on the PC with discs made by `chdman` 0.264 against their `.cue`/`.bin` (every sector, the music, 1500 broken files), and in QEMU with Kickstart 3.1 (files and audio tracks copied, identical); not on a real Pi yet.
 - **RTG with AmigaVision: a new tool, RTG-Install** (`amiga/hdd/tools/rtg-amigavision`). AmigaVision's own startup file does not load Picasso96's driver, so after installing Picasso96 with "uaegfx" there were no RTG modes. A double-click adds it to `Saves:custom-startup`, which AmigaVision's updates leave alone; on other systems that do not load the driver, to `S:User-Startup`. Where the system loads it by itself, or it is in there already, nothing is changed. Tested in QEMU with Kickstart 3.1 and the commands of Workbench 3.1 (nine cases, AmigaVision's files made up after its sources), and with AmigaVision on a Pi 400.
 - **F11 → Configurations is easier to read** (all models): a dot before each configuration, filled and orange for the one that runs, their names in white, and a line between them and Save as and Delete.
+- **Each Amiga reset used up 64 KB of Pi4000's memory** (Pi 3 and Zero 2 W; by gheydon, [#99](https://github.com/simplemusic-repo/Pi4000/pull/99)): the block in which the Amiga and the USB driver exchange a stick's sectors was made anew at every reset and never given back. On a Pi 3B with 3.7 MB free it would have been gone after nearly 60 more resets. Now two blocks are used in turn. Tested in QEMU: nine starts, the free memory the same from the second on, and the stick read and written after each, also with resets in the middle of a transfer; not on a real Pi yet. Test: `tests/test_um_board.c`.
+- **The PC test for 16 hard disks builds with newer compilers** (`tests/test_many_drives.c`, for developers): it used `bm_hd_status()` without declaring it, which GCC 15 refuses. Nothing changes in the kernels.
 
 ## v2.04
 
