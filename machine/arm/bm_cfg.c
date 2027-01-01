@@ -10,6 +10,7 @@
 #include "frf_cpu_speed.h"
 #include "bm_sd.h"
 #include "bm_fat.h"
+#include "bm_usbown.h"
 #include "bm_any.h"
 #include <stddef.h>
 #include <string.h>
@@ -832,6 +833,11 @@ int  bm_osd_realflpw(void) { return real_flpw; }
 int  bm_osd_realflpw_boot(void) { return real_flpw_boot; }
 void bm_osd_realflpw_step(int dir) { (void)dir; real_flpw = !real_flpw; }
 
+/* the USB sockets that are to be the Amiga's (bm_usbown.h, bm-amiga.ini
+   usbamiga=), as they were asked for: what the board can do of it is the USB
+   driver's business (frf_usb_own.c, Pi 3). */
+volatile uint32_t bm_usb_own_want;
+
 static volatile int first_start_pending;   /* v0.91: no data partition - made in bm_cfg_boot_late, on screen */
 
 /* v0.91: Pi4000's own files live in amiga/sys - amiga/ holds only folders */
@@ -936,6 +942,8 @@ static void card_load(void)
         if (bm_fat_find("amiga/iso", &d) && !bm_fat_find("amiga", &d) && d.is_dir &&
             !bm_fat_create("amiga", "iso", 1, &d))
             kprintf("[BM-CFG] amiga/iso angelegt\n");
+        if (bm_fat_find("amiga/fs", &d) && !bm_fat_find("amiga", &d) && d.is_dir)      /* v2.07: file systems for plain images */
+            (void)bm_fat_create("amiga", "fs", 1, &d);
     }
     { extern void bm_rtc_boot(void); bm_rtc_boot(); }   /* the Amiga's clock goes on */
     lang_load();                                        /* before bm-amiga.ini says which one */
@@ -1031,6 +1039,8 @@ static void card_load(void)
         { extern volatile int bm_usb_auto; bm_usb_auto = ieq(c, "on") || ieq(c, "an") || ieq(c, "1"); }
         kv_get(ini_text, "rtg32", c, sizeof c);       /* v2.06: the 32-bit modes of the graphics card */
         { extern volatile int bm_rtg32; bm_rtg32 = ieq(c, "argb") ? 1 : ieq(c, "bgra") ? 2 : 0; }
+        kv_get(ini_text, "usbamiga", c, sizeof c);    /* USB sockets for the Amiga */
+        bm_usb_own_want = usbown_parse(c);
         kv_get(ini_text, "log", c, sizeof c);         /* v1.94: F11 -> System -> Log; not there: log.txt decides */
         { extern volatile int bm_log_want; if (c[0]) bm_log_want = ieq(c, "on") || ieq(c, "an") || ieq(c, "1"); }
         kv_get(ini_text, "smoothscroll", c, sizeof c);   /* v1.75: the Amiga follows the display (bm_follow.h); v1.81: hdmi = the other way round */
@@ -2751,6 +2761,7 @@ static int save_all(const int disp[BMD_N])
         kv_set(ini_text, &ini_len, INI_CAP, "identify", fakeid ? "uae" : "off");
         { extern volatile int bm_usb_auto; kv_set(ini_text, &ini_len, INI_CAP, "usbauto", bm_usb_auto ? "on" : "off"); }
         { extern volatile int bm_rtg32; kv_set(ini_text, &ini_len, INI_CAP, "rtg32", bm_rtg32 == 1 ? "argb" : bm_rtg32 == 2 ? "bgra" : "both"); }
+        { char t[USBOWN_TEXT]; usbown_text(bm_usb_own_want, t); kv_set(ini_text, &ini_len, INI_CAP, "usbamiga", t); }
     }
     {   char t[4] = { (char)('0' + pi_clock_pct / 100), (char)('0' + pi_clock_pct / 10 % 10), (char)('0' + pi_clock_pct % 10), 0 };
         kv_set(ini_text, &ini_len, INI_CAP, "takt", pi_clock_pct == 100 ? "100" : t + 1); }

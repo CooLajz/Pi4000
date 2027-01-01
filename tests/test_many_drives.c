@@ -37,6 +37,8 @@ int bm_fat_find(const char *p, bm_file_t *f)
     f->clus = (uint32_t)k + 1; f->size = SECS * 512u; return 0;
 }
 int bm_fat_runs(const bm_file_t *f, uint32_t *st, uint32_t *ct, int max) { if (max) { st[0] = (f->clus - 1) * SECS; ct[0] = SECS; } return 1; }
+int bm_fat_read(const bm_file_t *f, void *b, uint32_t n) { (void)f; (void)b; (void)n; return -1; }
+int bm_fat_list(const char *d, int (*cb)(const bm_file_t *, void *), void *x) { (void)d; (void)cb; (void)x; return -1; }
 int bm_fat_read_at(const bm_file_t *f, uint64_t o, void *b, uint32_t n) { memcpy(b, card[f->clus - 1] + o, n); return (int)n; }
 int bm_fat_write_at(bm_file_t *f, uint64_t o, const void *d, uint32_t n) { (void)f; (void)o; (void)d; (void)n; return -1; }
 int bm_fat_truncate(bm_file_t *f, uint64_t n) { (void)f; (void)n; return -1; }

@@ -246,6 +246,32 @@ The ones most people need:
   speed (`cpu_speed`, `cpu_multiplier`; `cpu_speed max` goes back to the one set in F11). Other settings
   are accepted without an effect.
 
+### Plain hard disk images with PFS3 or SFS (Beta, v2.07)
+
+An image with a partition table (RDB) brings its file system along; there is
+nothing to do. A plain image, one partition and no table, as WinUAE makes them,
+worked with FFS only. For PFS3 or SFS put the file system itself onto the card:
+
+1. Get `pfs3aio` (Aminet: `disk/misc/pfs3aio.lha`) or `SmartFilesystem`
+   (Aminet: `disk/misc/SFS.lha`) and unpack it.
+2. Copy that one file into `amiga/fs` on the drive **PI4000**. Make the folder if
+   it is not there. Its name has to begin with `pfs`, `sfs` or `smart`.
+3. Choose the image in F11 → Drives as always. Pi4000 sees by itself which file
+   system it is. The Amiga can start from it, too.
+
+**A new, empty image** does not say what it wants to be. Name the file system in
+the drive's line in `amiga/config/A4000.uae`, in the same place as in WinUAE:
+
+```
+hardfile2=rw,DH1:work.hdf,32,1,2,512,-1,pfs3aio,uae1
+```
+
+Then format it on the Amiga. After that the name is no longer needed.
+
+Is the drive not there? Switch on F11 → System → Log: the lines with `amiga/fs`
+say what is missing. Tried in a simulated Pi with the PFS3 and SFS of AROS
+(format, write, restart, read), not on a real one yet.
+
 ### A Bluetooth speaker (Beta, v2.06)
 
 Pi 3, Zero 2 W, 4 and 400; tried on a Pi 4 and a Pi 400 with one speaker, an

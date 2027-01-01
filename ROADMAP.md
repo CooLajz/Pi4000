@@ -24,3 +24,8 @@ release notes and disappear from here.
   the Pi 3 and Zero 2 W. Images on a stick work since v2.05
   ([docs/USB-STICK.md](docs/USB-STICK.md)).
 - **RTG:** a blitter for the uaegfx card.
+- **Sound:** USB sound cards of Audio Class 2 (most external DACs) and USB sound on
+  the Pi 5; perhaps sound boards (HATs) on the GPIO pins.
+  ([#107](https://github.com/simplemusic-repo/Pi4000/issues/107))
+- **Raspberry Pi 5:** everything from a USB stick or an NVMe drive, without an SD
+  card. ([#108](https://github.com/simplemusic-repo/Pi4000/issues/108))

@@ -11,6 +11,8 @@
 #include "bm_chip_speed.h"
 #include "bm_hd.h"
 #include "bm_native.h"
+#include "bm_hdfs.h"
+extern uint32_t bm_usb_pass_map(uint32_t map_base, uint32_t off) __attribute__((weak));     /* Pi 3, usbamiga= */
 extern void bm_native_reset(void) __attribute__((weak));    /* the tests on the PC have none */
 #include "bm_fat.h"
 #include "bm_sd.h"
@@ -37,6 +39,8 @@ struct unit {
     int       readonly;
     int       nrun;
     uint32_t *start, *count;
+    struct hdfs_file *fs;     /* v2.07: a plain image's file system from amiga/fs (bm_hdfs.h), and its type */
+    uint32_t  fstype;
     struct bmhd_unit info;
 };
 
@@ -46,7 +50,7 @@ static void usbd_publish(volatile struct bmhd_shared *s);
 static int nunits, nfold;              /* of them folders */
 static int hd_lines;                 /* drive lines found in the .uae */
 static int hd_err, hd_err_unit = -1; /* why the last one could not be used */
-enum { HE_NOTFOUND = 1, HE_MAP, HE_MEM, HE_NOFOLDER, HE_SMALL };
+enum { HE_NOTFOUND = 1, HE_MAP, HE_MEM, HE_NOFOLDER, HE_SMALL, HE_NOFS };
 static volatile struct bmhd_shared *page;   /* kernel's view, uncached */
 
 /* ---- .uae parsing ------------------------------------------------------- */
@@ -105,8 +109,75 @@ static char *put_dh(char *p, int n)                  /* "DHn" */
     return p;
 }
 
+/* v2.07 (bm_hdfs.h): a file of amiga/fs, read once and kept */
+static struct hdfs_file { char name[64]; uint8_t *data; uint32_t size; } fsfile[4];
+static int fs_want_kind;
+static char fs_found[64];
+static int fs_look(const bm_file_t *f, void *c)
+{
+    (void)c;
+    if (f->is_dir || fs_found[0] || hdfs_kind_of_file(f->name) != fs_want_kind) return 0;
+    scopy(fs_found, f->name, (int)strlen(f->name), sizeof fs_found);
+    return 0;
+}
+static struct hdfs_file *fs_load(const char *name)
+{
+    char path[96] = "amiga/fs/";
+    bm_file_t f;
+    int i = 0;
+    for (; i < 4 && fsfile[i].data; i++) if (ieqn(fsfile[i].name, name, (int)sizeof fsfile[i].name)) return &fsfile[i];
+    if (i == 4) return NULL;
+    scopy(path + 9, name, (int)strlen(name), (int)sizeof path - 9);
+    if (any_find(path, &f) || f.is_dir) { kprintf("[BM-HD] %s: not there\n", path); return NULL; }
+    if (f.size < 64u || f.size > HDFS_MAX) { kprintf("[BM-HD] %s: not a file system\n", path); return NULL; }
+    uint8_t *b = tlsf_malloc(tlsf, (uint32_t)f.size);
+    if (!b) return NULL;
+    if (any_file(0, &f, b, (uint32_t)f.size) != (int)f.size || hdfs_be(b) != 0x3f3u) {
+        kprintf("[BM-HD] %s: cannot be read, or is no Amiga program\n", path);
+        tlsf_free(tlsf, b); return NULL;
+    }
+    fsfile[i].data = b; fsfile[i].size = (uint32_t)f.size;
+    scopy(fsfile[i].name, name, (int)strlen(name), sizeof fsfile[i].name);
+    return &fsfile[i];
+}
+/* which file system does this image need? line: the name in the drive's line, may be empty */
+static void fs_choose(struct unit *u, const bm_file_t *f, const char *line, int linen, int dn)
+{
+    static uint8_t first[512];
+    uint32_t id;
+    int kind, n;
+    char name[64];
+    for (uint32_t b = 0; b < 16; b++) {
+        if (any_read_at(u->usb, f, b * 512ull, first, 512) < 0) return;
+        if (hdfs_be(first) == 0x5244534bu) return;       /* an RDB: it brings its own */
+    }
+    if (any_read_at(u->usb, f, 0, first, 512) < 0) return;
+    id = hdfs_be(first); kind = hdfs_kind(id);
+    if (!kind && (id >> 8) == 0x444f53u) return;         /* DOS: the Kickstart has it */
+    const char *b = base_of(line, linen, &n);
+    scopy(name, b, n, sizeof name);
+    if (!name[0]) {
+        if (!kind) return;
+        fs_want_kind = kind; fs_found[0] = 0;
+        (void)bm_fat_list("amiga/fs", fs_look, NULL);
+        if (!fs_found[0]) {
+            kprintf("[BM-HD] %s is a %s disk without a partition table: put its file system into amiga/fs (%s)\n", u->file,
+                    kind == HDFS_PFS ? "PFS" : "SFS", kind == HDFS_PFS ? "pfs3aio" : "SmartFilesystem");
+            hd_err = HE_NOFS; hd_err_unit = dn;
+            return;
+        }
+        scopy(name, fs_found, (int)strlen(fs_found), sizeof name);
+    }
+    if (!kind) kind = hdfs_kind_of_file(name);
+    if (!kind) { kprintf("[BM-HD] amiga/fs/%s: for which disks is that? Its name has to begin with pfs or sfs\n", name); return; }
+    u->fs = fs_load(name);
+    if (!u->fs) { hd_err = HE_NOFS; hd_err_unit = dn; }
+    u->fstype = hdfs_dostype(id, kind);
+    if (u->fs) kprintf("[BM-HD] %s: file system amiga/fs/%s, type %08x\n", u->file, name, u->fstype);
+}
+
 static int add_unit(const char *dos, int dosn, const char *path, int pathn, int ro,
-                    int secs, int surf, int res, int bootpri)
+                    int secs, int surf, int res, int bootpri, const char *fs, int fsn)
 {
     if (nunits >= (int)BMHD_UNITS) return -1;
     struct unit *u = &units[nunits];
@@ -169,6 +240,7 @@ static int add_unit(const char *dos, int dosn, const char *path, int pathn, int 
     }
     if (dosn > 0) scopy(u->info.dosname, dos, dosn, sizeof u->info.dosname);
     else put_dh(u->info.dosname, nunits);
+    fs_choose(u, &f, fs, fsn, dn);
     kprintf("[BM-HD] unit %d: %s as %s, %u sectors in %d run(s)%s\n", nunits, u->file,
             u->info.dosname, u->blocks, u->nrun, ro ? ", read-only" : "");
     nunits++;
@@ -253,7 +325,7 @@ static void parse_line(const char *v, int n, int old)
     if (old) {
         if (nf < 6) return;
         add_unit(NULL, 0, f[5], (int)(v + n - f[5]), ro,
-                 num(f[1], fl[1]), num(f[2], fl[2]), num(f[3], fl[3]), 0);
+                 num(f[1], fl[1]), num(f[2], fl[2]), num(f[3], fl[3]), 0, "", 0);
         return;
     }
     /* access, then "DEV:path" (the path may itself hold commas), then 7 fields */
@@ -266,7 +338,7 @@ static void parse_line(const char *v, int n, int old)
     if (c >= dpn) return;
     add_unit(dp, c, dp + c + 1, dpn - c - 1, ro,
              num(f[last], fl[last]), num(f[last + 1], fl[last + 1]),
-             num(f[last + 2], fl[last + 2]), num(f[last + 4], fl[last + 4]));
+             num(f[last + 2], fl[last + 2]), num(f[last + 4], fl[last + 4]), f[last + 5], fl[last + 5]);
 }
 
 void bm_hd_boot(const char *t)
@@ -375,6 +447,7 @@ uint32_t bm_hd_map(uint32_t map_base, uint32_t off)
         s->reserved[0] = (bm_cd_auto ? BMHD_OPT_CD0 : 0u) | (bm_boot_fakeid == 1 ? BMHD_OPT_UAE : 0u); }
     bm_anet_attach(&s->net);             /* v1.43 */
     if (bm_native_reset) { bm_native_reset(); s->native = BM_NAT_ABI; }
+    if (bm_usb_pass_map) s->usbpass = bm_usb_pass_map(map_base, 0x500000u);
     {   /* RTG: the card memory Emu68 set aside (vc4-mem), for uaegfx.card */
         extern uintptr_t vid_base;
         extern uint32_t vid_memory;
@@ -1275,6 +1348,8 @@ void bm_hd_service(void)
         }
     }
     else if (un >= (uint32_t)nunits) res = -1;
+    else if (cmd == BMHD_READ && n == 1 && lba >= BMHD_FSV_LBA && units[un].fs)      /* v2.07: its file system */
+        res = hdfs_block(units[un].fs->data, units[un].fs->size, units[un].fstype, BMHD_FSV_LBA, lba - BMHD_FSV_LBA, (uint8_t *)s->data) ? 1 : -2;
     else if (n == 0 || n > BMHD_BUF / 512u || lba >= units[un].blocks || n > units[un].blocks - lba) res = -2;
     else if (cmd == BMHD_WRITE && units[un].readonly) res = -3;
     else if (cmd != BMHD_READ && cmd != BMHD_WRITE) res = -4;
@@ -1298,11 +1373,11 @@ void bm_hd_status(char *buf, int n, int en)
     char tmp[40];
     volatile struct bmhd_shared *s = page;
     if (hd_err && hd_err_unit >= 0 && (!nunits || 1)) {
-        static const char *const de[] = { "", "NICHT GEFUNDEN", "NICHT LESBAR", "KEIN SPEICHER", "ORDNER FEHLT", "ZU KLEIN" };
-        static const char *const enm[] = { "", "NOT FOUND", "UNREADABLE", "NO MEMORY", "NO FOLDER", "TOO SMALL" };
+        static const char *const de[] = { "", "NICHT GEFUNDEN", "NICHT LESBAR", "KEIN SPEICHER", "ORDNER FEHLT", "ZU KLEIN", "DATEISYSTEM FEHLT" };
+        static const char *const enm[] = { "", "NOT FOUND", "UNREADABLE", "NO MEMORY", "NO FOLDER", "TOO SMALL", "NO FILE SYSTEM" };
         int k = (int)(put_dh(tmp, hd_err_unit) - tmp);
         tmp[k++] = ':'; tmp[k++] = ' ';
-        const char *a = (en ? enm : de)[hd_err < 6 ? hd_err : 0];
+        const char *a = (en ? enm : de)[hd_err < 7 ? hd_err : 0];
         while (*a && k < 38) tmp[k++] = *a++;
         tmp[k] = 0;
         t = tmp;

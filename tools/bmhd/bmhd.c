@@ -232,7 +232,7 @@ static BPTR load_hunks(const ULONG *p, const ULONG *end)
                 }
             }
             break;
-        case 0x3FC: case 0x3F7: {                       /* RELOC32SHORT, DREL32 */
+        case 0x3FC: case 0x3F7: case 0x3FD: {           /* RELOC32SHORT, DREL32, RELRELOC32 (from there to here) */
             const UWORD *w = (const UWORD *)p;
             for (;;) {
                 ULONG n = *w++;
@@ -241,7 +241,7 @@ static BPTR load_hunks(const ULONG *p, const ULONG *end)
                 if (t >= nh) return 0;
                 for (ULONG k = 0; k < n; k++) {
                     UBYTE *a = (UBYTE *)hunk[cur] + *w++;
-                    *(ULONG *)a += (ULONG)hunk[t];
+                    *(ULONG *)a += (ULONG)hunk[t] - (type == 0x3FD ? (ULONG)a : 0);
                 }
             }
             if ((ULONG)w & 2) w++;
@@ -282,7 +282,7 @@ static void load_filesystems(struct BMHDDev *d, ULONG u, ULONG fshd, UBYTE *blk)
         for (int k = 0; k < 9; k++) fsfields[k] = l[11 + k];
         ULONG patch = l[10];
         struct FileSysEntry *have = fs_find(fsr, dostype);
-        if (!have || have->fse_Version < version) {
+        if (!have || have->fse_Version < version || !(have->fse_PatchFlags & (1u << 7)) || !have->fse_SegList) {   /* AROS lists some it does not have */
             /* the LSEG chain: 123 data longs per block */
             ULONG cap = 2048 * 1024, got = 0;
             ULONG *buf = AllocMem(cap, MEMF_PUBLIC);
@@ -310,7 +310,7 @@ static void load_filesystems(struct BMHDDev *d, ULONG u, ULONG fshd, UBYTE *blk)
                 AddHead(&fsr->fsr_FileSysEntries, &fse->fse_Node);
                 Permit();
                 dbg("[BMHD] file system from the RDB: "); dbg_hex(dostype); dbg(" version "); dbg_hex(version); dbg("\n");
-            } else dbg("[BMHD] could not load a file system from the RDB\n");
+            } else dbg("[BMHD] could not load this file system\n");
         }
         fshd = next;
     }
@@ -379,7 +379,13 @@ static void mount_unit(struct BMHDDev *d, struct Library *eb, APTR cd, ULONG u, 
     ULONG res = ui->reserved ? ui->reserved : 2;
     if (xfer(d, u, 0, 1, blk, 0)) return;
     ULONG dostype = *(ULONG *)blk;
-    if ((dostype & 0xffffff00u) != 0x444F5300u) dostype = 0x444F5303u;   /* unformatted: FFS intl */
+    if ((dostype & 0xffffff00u) != 0x444F5300u) {
+        /* v2.07: PFS3, SFS ...: its file system, if the kernel has it (bm_hdfs.h) */
+        if (!xfer(d, u, BMHD_FSV_LBA, 1, blk, 0) && ((ULONG *)blk)[0] == ID_FSHD) {
+            dostype = ((ULONG *)blk)[8];
+            load_filesystems(d, u, BMHD_FSV_LBA, blk);
+        } else dostype = 0x444F5303u;                                    /* unformatted: FFS intl */
+    }
     ULONG env[20];
     memset(env, 0, sizeof env);
     env[0] = 19;                    /* de_TableSize   */

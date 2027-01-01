@@ -102,7 +102,7 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
 - **Floppy drive sounds** (v1.67): the head, the motor, a disk going in and out –
   F11 → Sound → Floppy sounds, 0 to 100 % (off by default; recorded by asie)
 - Up to 16 hard disks DH0–DH15: `.hdf` images from `amiga/hdf` (also with RDB,
-  PFS3/SFS from the image, also over 4 GB) and subfolders of `amiga/hdd`
+  PFS3/SFS from the image, also over 4 GB; PFS3/SFS without a partition table since v2.07, Beta) and subfolders of `amiga/hdd`
   (read and write); DH0 boots (more than four by xinteksik)
 - A CD-ROM drive CD0 (v1.42): `.iso`, `.cue`/`.bin` and `.chd` (Beta) images from `amiga/iso`,
   changed in the F11 menu at any time, also with music from audio tracks
@@ -184,6 +184,8 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   the Amiga from (Beta, v2.05)
   ([docs/USB-STICK.md](docs/USB-STICK.md)). Memory lost at Amiga resets on the
   Pi 3 mended by gheydon (v2.05)
+- **USB ports for the Amiga** (Beta, Pi 3B): chosen ports, and the Pi 3B's network
+  socket, belong to a USB stack on the Amiga – by gheydon ([docs/USB-AMIGA.md](docs/USB-AMIGA.md))
 - **Atari joysticks on the GPIO pins** (v1.57, Pi 4/400, by
   mcgurk): one or two Commodore/Atari joysticks through a BMC64-style adapter,
   switched on with `gpiojoy=1` or `gpiojoy=2` in `bm-amiga.ini`; the second
@@ -248,6 +250,7 @@ No Kickstart ROMs, no AmigaOS and no games are included.
 | `amiga/config` | `A4000.uae` – the Amiga's settings (your own WinUAE/Amiberry config can go in under this name) |
 | `amiga/hdf` | Hard disk images (`.hdf`), also one folder deeper |
 | `amiga/hdd` | Subfolders the Amiga sees as hard disks (read and write); `tools` holds the installers for the CD drive (`cd-rom`) and the network (`wifi`) |
+| `amiga/fs` | File systems for hard disk images without a partition table that are not FFS: `pfs3aio`, `SmartFilesystem` – see [docs/SETUP.md](docs/SETUP.md#plain-hard-disk-images-with-pfs3-or-sfs-beta-v207) |
 | `amiga/iso` | CD images for the CD drive CD0 (`.iso`, `.cue` with its `.bin`, `.bin`, `.chd`), also one folder deeper – see [docs/CDROM.md](docs/CDROM.md) |
 | `amiga/splash` | Your own start picture: `start.png` or `start.jpg` replaces the built-in picture at the start (scaled to fit, without distortion). Full HD (1920 × 1080) works since v2.06; up to v2.05 use 1280 × 720. Older cards: `amiga/startbild` still works |
 | `amiga/scr` | Screenshots: the **Print** key saves the HDMI picture here as `ShotNNN.png` (without menu and messages); also on the network share and the file page |
