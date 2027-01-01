@@ -42,7 +42,7 @@ uint32_t bm_net_rand(void){ return bm_smb_random(); }
 int bm_net_ip(char *o){ strcpy(o,"10.77.0.2"); return 1; }
 uint32_t bm_wlan_ms(void){ struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return t.tv_sec*1000+t.tv_nsec/1000000; }
 uint32_t sys_now(void){ return bm_wlan_ms(); }
-static uint8_t mac[6]={2,0,0,0,0,7}; const uint8_t *bm_wlan_mac(void){return mac;}
+static uint8_t mac[6]={2,0,0,0,0,7}; const uint8_t *bm_wlan_mac(void){return mac;} const uint8_t *bm_net_mac(void){return mac;}
 extern void bm_netsvc_start(void); extern void bm_netsvc_poll(void);
 
 /* ---- the WLAN stand-in: a TAP device, with the driver's queues ---- */

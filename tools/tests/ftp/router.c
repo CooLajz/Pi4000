@@ -23,8 +23,8 @@ uint32_t bm_wlan_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t
 uint32_t anet_us(void) { return bm_wlan_ms() * 1000; }
 void anet_irq(void) {}
 uint32_t bm_board_serial(void) { return 0x10a1b2c3u; }
-const uint8_t *bm_wlan_mac(void) { return wmac; }
-int bm_wlan_tx(const uint8_t *e, uint32_t n) { return write(fw, e, n) < 0; }
+const uint8_t *bm_net_mac(void) { return wmac; }
+int bm_net_tx(const uint8_t *e, uint32_t n) { return write(fw, e, n) < 0; }
 static ip4_addr_t dns; const ip_addr_t *dns_getserver(int i) { (void)i; return &dns; }
 struct pbuf *pbuf_alloc(int l, u16_t n, int t) { (void)l; (void)t; struct pbuf *p = calloc(1, sizeof *p); p->payload = malloc(n); p->len = p->tot_len = n; return p; }
 void pbuf_take(struct pbuf *p, const void *d, u16_t n) { memcpy(p->payload, d, n); }

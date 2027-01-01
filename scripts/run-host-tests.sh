@@ -106,6 +106,12 @@ for src in tests/*.c; do
         test_fakeid)                                                            # the real frf_fakeid.c
             sed '/^#include </d' machine/Emu68/src/boards/frf_fakeid.c > "$T/frf_fakeid_host.c"
             extra="-I$T" ;;
+        test_lan)                                                               # the real bm_net.c and lwIP
+            L=machine/arm/ext/lwip/src; mkdir -p "$T/lwip/arch"; cp machine/arm/ext/lwip/port/lwipopts.h "$T/lwip/"
+            printf '#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#define LWIP_PLATFORM_DIAG(x) do { printf x; } while (0)\n#define LWIP_PLATFORM_ASSERT(x) do { puts(x); abort(); } while (0)\n#define LWIP_RAND() ((u32_t)rand())\n' > "$T/lwip/arch/cc.h"
+            printf '#include <stdio.h>\n#include <stdlib.h>\n' > "$T/lwip/support.h"
+            printf '#include <stdlib.h>\n#define tlsf 0\n#define tlsf_malloc(t,n) malloc(n)\n#define tlsf_free(t,p) free(p)\n' > "$T/lwip/tlsf.h"
+            extra="-DBM_NET_HOST_TEST -DBM_FAT_HOST_TEST -DBM_LAN_GENET -I$T/lwip -I$L/include -ffunction-sections -fdata-sections -Wl,--gc-sections machine/arm/bm_fat.c $(ls $L/core/*.c $L/core/ipv4/*.c $L/netif/ethernet.c $L/apps/mdns/*.c $L/apps/netbiosns/*.c $L/apps/sntp/*.c | tr '\n' ' ')" ;;
         test_v185_lecrypt) extra="-Imachine/arm machine/arm/bm_crypto.c" ;;
         test_p256sig) extra="-Imachine/arm machine/arm/bm_crypto.c" ;;
         test_v184_waitnet)                                                      # the real bm_anet.c

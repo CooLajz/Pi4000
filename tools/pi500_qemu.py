@@ -227,4 +227,5 @@ def main():
     sys.exit(bool(failed))
 
 
-main()
+if __name__ == '__main__':
+    main()

@@ -1006,6 +1006,9 @@ static void card_load(void)
         fakeid = ieq(c, "uae");
         kv_get(ini_text, "amiganet", c, sizeof c);   /* v1.47: lan = the Amiga's own address in the home network */
         { extern volatile int bm_anet_lan; bm_anet_lan = ieq(c, "lan"); }
+        c[0] = 0;
+        kv_get(ini_text, "lan", c, sizeof c);        /* v2.05: the network socket, on unless it says off */
+        { extern volatile int bm_lan_on; bm_lan_on = !ieq(c, "off"); }
         kv_get(ini_text, "gpiojoy", c, sizeof c);     /* v1.57: Atari joysticks on GPIO (bm_gpio_joy.c, PR #33) */
         {
             int v = (c[0] == '1' || c[0] == '2') && !c[1] ? c[0] - '0' : 0;
@@ -2729,6 +2732,7 @@ static int save_all(const int disp[BMD_N])
         kv_set(ini_text, &ini_len, INI_CAP, "rctrl", bm_rctrl_ramiga ? "amiga" : "ctrl");
         { extern volatile int bm_bt_enable; kv_set(ini_text, &ini_len, INI_CAP, "bluetooth", bm_bt_enable ? "on" : "off"); }
         { extern volatile int bm_anet_lan; kv_set(ini_text, &ini_len, INI_CAP, "amiganet", bm_anet_lan ? "lan" : "nat"); }
+        { extern volatile int bm_lan_on; kv_set(ini_text, &ini_len, INI_CAP, "lan", bm_lan_on ? "on" : "off"); }
         { extern volatile int bm_cd_auto; kv_set(ini_text, &ini_len, INI_CAP, "cd0auto", bm_cd_auto ? "on" : "off"); }
         kv_set(ini_text, &ini_len, INI_CAP, "identify", fakeid ? "uae" : "off");
         { extern volatile int bm_usb_auto; kv_set(ini_text, &ini_len, INI_CAP, "usbauto", bm_usb_auto ? "on" : "off"); }

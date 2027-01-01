@@ -32,7 +32,8 @@ extern void frf_vcia_peek(uint32_t out[9]);      /* vectors.c: CIA-A's PRA in ou
 extern volatile uint64_t bm_hd_last_req;         /* bm_hd.c: the Amiga's last drive request */
 extern int frf_floppy_lit(void);                 /* aga_glue.c */
 extern int bm_osd_off_state(void);               /* bm_cfg.c: 2 = safe to switch off */
-extern int bm_wlan_state(void);
+extern int bm_net_state(void), bm_net_cable(void);
+extern void bm_lan_stats(uint32_t *rx, uint32_t *tx, uint32_t *errs) __attribute__((weak));
 extern void bm_wlan_stats(uint32_t *rx, uint32_t *tx, uint32_t *errs);
 
 int bm_led_pin_ok(int p) { return p >= 2 && p <= 27 && p != 14 && p != 15; }
@@ -165,8 +166,8 @@ void bm_led_service(void)
     lv[0] = bm_led_power_level(bm_osd_off_state() != 2, lit, bm_led_power_dim, t, f);
     lv[1] = bm_led_disk_level(bm_hd_last_req, t, f);
     uint32_t rx = 0, tx = 0;
-    int con = bm_wlan_state() == 4;              /* BM_WLAN_CONNECTED */
-    if (con && bm_led_pin[2] >= 0) bm_wlan_stats(&rx, &tx, 0);
+    int con = bm_net_state() == 4;               /* BM_WLAN_CONNECTED */
+    if (con && bm_led_pin[2] >= 0) { if (bm_net_cable() && bm_lan_stats) bm_lan_stats(&rx, &tx, 0); else bm_wlan_stats(&rx, &tx, 0); }
     lv[2] = bm_led_wlan_level(con, rx + tx, t, f);
     lv[3] = bm_led_pin[3] >= 0 && frf_floppy_lit();
     bm_led_share(bm_led_pin, lv);

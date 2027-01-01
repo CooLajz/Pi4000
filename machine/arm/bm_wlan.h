@@ -44,7 +44,14 @@ void bm_wlan_set_rx(void (*cb)(const uint8_t *, uint32_t));
 
 /* the network (core 2): lwIP, DHCP, the names, the file page */
 void bm_net_service(void);
-void bm_net_link(int up);
+void bm_net_link(int up);              /* the WLAN's (bm_wlan.c) */
+/* v2.05 (issue #98): the network socket (bm_lan.h) or the WLAN - the cable
+   first; one at a time. What the rest asks for and sends with: */
+int  bm_net_tx(const uint8_t *eth, uint32_t len);
+const uint8_t *bm_net_mac(void);
+int  bm_net_state(void);              /* as bm_wlan_state(), CONNECTED also with the cable */
+int  bm_net_cable(void);              /* 1 = the cable is in use */
+extern volatile int bm_lan_on;        /* bm-amiga.ini lan= (F11) */
 int  bm_net_ip(char *out16);          /* "192.168.1.23", 0 = none yet */
 uint32_t bm_net_kb(void);             /* KB moved by the file page */
 

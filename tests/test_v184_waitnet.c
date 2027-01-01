@@ -6,15 +6,16 @@ static int wst, won, card = 1;
 int bm_wlan_state(void) { return wst; }
 int bm_wlan_turning_on(void) { return won; }
 int bm_osd_sd_ok(void) { return card; }
+#include "../machine/arm/bm_lan.h"                 /* no socket */
 #include "undecided.h"                             /* from bm_net.c, as it is */
 #include <assert.h>
 static struct netif wlan; static int up; static uint32_t ms = 5000;
 struct netif *bm_net_nif(void) { return up ? &wlan : 0; }
 uint32_t bm_wlan_ms(void) { return ms; }
 uint32_t bm_board_serial(void) { return 0x10a1b2c3u; }
-const uint8_t *bm_wlan_mac(void) { static const uint8_t m[6] = { 0xdc, 0xa6, 0x32, 1, 2, 3 }; return m; }
+const uint8_t *bm_net_mac(void) { static const uint8_t m[6] = { 0xdc, 0xa6, 0x32, 1, 2, 3 }; return m; }
 const ip_addr_t *dns_getserver(int i) { static ip4_addr_t a; return &a; }
-int bm_wlan_tx(const uint8_t *e, uint32_t n) { return 0; }
+int bm_net_tx(const uint8_t *e, uint32_t n) { return 0; }
 struct pbuf *pbuf_alloc(int l, u16_t n, int t) { return 0; }
 void pbuf_take(struct pbuf *p, const void *d, u16_t n) { }
 void pbuf_free(struct pbuf *p) { }

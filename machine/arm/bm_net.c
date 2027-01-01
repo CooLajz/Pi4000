@@ -22,6 +22,7 @@
 #include <tlsf.h>
 #include "bm_fat.h"
 #include "bm_wlan.h"
+#include "bm_lan.h"
 #include "bm_update.h"
 
 #include "lwip/init.h"
@@ -138,6 +139,20 @@ void bm_net_sntp_set(unsigned long sec)
 
 static struct netif nif;
 static int lwip_up, nif_added, link_is_up;
+
+/* v2.05: which of the two it runs on */
+enum { VIA_NONE, VIA_WLAN, VIA_LAN };
+static volatile int via;
+volatile int bm_lan_on = 1;
+int bm_net_cable(void) { return via == VIA_LAN; }
+int bm_net_tx(const uint8_t *e, uint32_t n) { return via == VIA_LAN ? bm_lan_tx(e, n) : bm_wlan_tx(e, n); }
+const uint8_t *bm_net_mac(void) { return via == VIA_LAN ? bm_lan_mac() : bm_wlan_mac(); }
+int bm_net_state(void)
+{
+    if (via == VIA_LAN) return BM_WLAN_CONNECTED;
+    int w = bm_wlan_state();
+    return w == BM_WLAN_OFF && bm_lan_state() == BM_LAN_STARTING ? BM_WLAN_STARTING : w;
+}
 static uint8_t frame[1600];
 
 /* the first frames in and out, in a line each: what reaches the Pi and
@@ -174,7 +189,7 @@ static err_t linkout(struct netif *n, struct pbuf *p)
     if (p->tot_len > sizeof frame) return ERR_BUF;
     pbuf_copy_partial(p, frame, p->tot_len, 0);
     if (log_out > 0) { log_out--; frame_log("out", frame, p->tot_len); }
-    return bm_wlan_tx(frame, p->tot_len) ? ERR_MEM : ERR_OK;
+    return bm_net_tx(frame, p->tot_len) ? ERR_MEM : ERR_OK;
 }
 static err_t nif_init(struct netif *n)
 {
@@ -183,7 +198,7 @@ static err_t nif_init(struct netif *n)
     n->linkoutput = linkout;
     n->mtu = 1500;
     n->hwaddr_len = 6;
-    memcpy(n->hwaddr, bm_wlan_mac(), 6);
+    memcpy(n->hwaddr, bm_net_mac(), 6);
     n->flags = NETIF_FLAG_BROADCAST | NETIF_FLAG_ETHARP | NETIF_FLAG_ETHERNET | NETIF_FLAG_IGMP;
     return ERR_OK;
 }
@@ -198,6 +213,9 @@ static void eth_in(const uint8_t *d, uint32_t n)
     pbuf_take(p, d, (u16_t)n);
     if (nif.input(p, &nif) != ERR_OK) pbuf_free(p);
 }
+
+static void wlan_in(const uint8_t *d, uint32_t n) { if (via != VIA_LAN) eth_in(d, n); }
+static void lan_in(const uint8_t *d, uint32_t n) { if (via == VIA_LAN) eth_in(d, n); }
 
 static void http_start(void);
 static int sntp_on, mdns_on;
@@ -257,10 +275,11 @@ static void link_apply(int up)
             http_start();
             bm_netsvc_start();
         }
+        memcpy(nif.hwaddr, bm_net_mac(), 6);              /* the socket's and the WLAN's are not the same */
         netif_set_up(&nif);
         netif_set_link_up(&nif);
         dhcp_start(&nif);
-        kprintf("[NET] link up, asking for an address (DHCP)\n");
+        kprintf("[NET] link up (%s), asking for an address (DHCP)\n", via == VIA_LAN ? "cable" : "WLAN");
     } else if (nif_added) {
         if (sntp_on) { sntp_stop(); sntp_on = 0; }
         dhcp_release_and_stop(&nif);
@@ -931,7 +950,7 @@ static uint32_t net_t0;
 #define NET_START_MS 9000u
 int bm_net_undecided(void)
 {
-    if (net_booted) return bm_wlan_state() == BM_WLAN_OFF && bm_wlan_turning_on();
+    if (net_booted) return (bm_wlan_state() == BM_WLAN_OFF && bm_wlan_turning_on()) || bm_lan_state() == BM_LAN_STARTING;
     return bm_osd_sd_ok() || !net_t0 || bm_wlan_ms() - net_t0 < NET_START_MS;     /* no card: no WLAN either */
 }
 
@@ -953,14 +972,26 @@ void bm_net_service(void)
     }
     if (cfg_dirty) { cfg_dirty = 0; cfg_write(); }
     bm_wlan_service();
-    if (bm_wlan_state() == BM_WLAN_OFF && !lwip_up) return;
+    bm_lan_service(bm_lan_on);
+    if (bm_wlan_state() == BM_WLAN_OFF && bm_lan_state() != BM_LAN_UP && !lwip_up) return;
     if (!lwip_up) {
         lwip_init();
-        bm_wlan_set_rx(eth_in);
+        bm_wlan_set_rx(wlan_in);
+        bm_lan_set_rx(lan_in);
         lwip_up = 1;
     }
     int lr = link_req;
-    if (lr >= 0) { link_req = -1; link_apply(lr); }
+    static int wl_up;
+    if (lr >= 0) { link_req = -1; wl_up = lr; }
+    static uint32_t lan_ms;
+    int to = wl_up ? VIA_WLAN : VIA_NONE, ls = bm_lan_state();
+    if (ls == BM_LAN_UP) { lan_ms = t; to = VIA_LAN; }
+    else if (ls == BM_LAN_NOCABLE && via == VIA_LAN && t - lan_ms < 3000u) to = VIA_LAN;   /* a short gap: what is running goes on */
+    if (to != via) {
+        link_apply(0);                                   /* over the old one: the address is given back */
+        via = to;
+        if (to) link_apply(1);
+    }
     static uint32_t tt;
     if (t - tt >= 5) { tt = t; sys_check_timeouts(); }
     bm_netsvc_poll();

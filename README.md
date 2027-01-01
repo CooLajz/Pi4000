@@ -136,7 +136,11 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   share `\\PI4000\amiga` (Mac: `smb://pi4000.local/amiga`), any user name,
   password `amiga`. The A4000's battery clock is set from the internet time.
   Works on the [Pi 500](#raspberry-pi-500) too (by hrwath)
-- **Update from the menu** (v1.94; F11 → System → Pi4000 update, needs WLAN): looks for a newer
+- **LAN cable** (v2.05, Pi 4 and Pi 400, not tried on a real Pi yet; idea by
+  ralph303): plug it into the Pi's own socket, and everything above and the
+  Amiga's network go over the cable instead of the WLAN
+  ([docs/NETWORK.md](docs/NETWORK.md#the-lan-cable-v205-pi-4-and-pi-400))
+- **Update from the menu** (v1.94; F11 → System → Pi4000 update, needs WLAN or a LAN cable): looks for a newer
   version on GitHub, shows what is new or fixed, and installs it when you say so. Your files and settings stay
   ([how it works](docs/SETUP.md#updating)). Nothing is looked for or sent on its own
 - **Network for the Amiga** (v1.43): a network card **`uaenet.device`** (SANA-II,
@@ -281,7 +285,7 @@ menu), **F11**/**F12** close at once. Held arrow keys repeat.
 | CD32 pad | The CD32 pad on or off, which button of your controller is which, the button that opens this menu |
 | CD32 pad | CD32 pad with seven buttons on or off; off: set up your own controller (which button is L1, R1, L2 ...) |
 | Bluetooth | On or off (at once, kept without Save), search for controllers, pair, remove all pairings (a removed controller stays out until it is paired again) |
-| WLAN | On/off, network (Enter: list of networks, then password), status, address of the file page, network share and its password |
+| WLAN / LAN | LAN cable (Pi 4/400), WLAN on/off, network (Enter: list of networks, then password), status, address of the file page, network share and its password |
 | Sound | Sound output (HDMI, jack, USB sound card), volume, CD music (0–100 %), floppy drive sounds (0–100 %), stereo, pseudo stereo (0–100 %, with delay), audio filter, sound channels |
 | Configurations | Keep the whole Amiga under a name of your own ("Workbench", "A500 games"), up to 16, and restart with another one ([how it works](docs/SETUP.md#configurations)) |
 | Menu | Language English / Deutsch / Español / Français / Italiano, or your own file |

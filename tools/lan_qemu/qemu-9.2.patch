@@ -1,0 +1,44 @@
+diff --git a/hw/arm/raspi4b.c b/hw/arm/raspi4b.c
+index 8587788..e05b60f 100644
+--- a/hw/arm/raspi4b.c
++++ b/hw/arm/raspi4b.c
+@@ -7,6 +7,9 @@
+  */
+ 
+ #include "qemu/osdep.h"
++#include "net/net.h"
++#include "exec/address-spaces.h"
++#include "hw/sysbus.h"
+ #include "qemu/units.h"
+ #include "qemu/cutils.h"
+ #include "qapi/error.h"
+@@ -70,7 +73,6 @@ static void raspi4_modify_dtb(const struct arm_boot_info *info, void *fdt)
+         "brcm,bcm2711-pcie",
+         "brcm,bcm2711-rng200",
+         "brcm,bcm2711-thermal",
+-        "brcm,bcm2711-genet-v5",
+     };
+ 
+     for (int i = 0; i < ARRAY_SIZE(nodes_to_remove); i++) {
+@@ -105,6 +107,11 @@ static void raspi4b_machine_init(MachineState *machine)
+                             board_soc_type(mc->board_rev));
+ 
+     raspi_base_machine_init(machine, &soc->parent_obj);
++    {   DeviceState *d = qdev_new("pi4000-genet");       /* Pi4000 */
++        qemu_configure_nic_device(d, true, NULL);
++        sysbus_realize_and_unref(SYS_BUS_DEVICE(d), &error_fatal);
++        memory_region_add_subregion_overlap(get_system_memory(), 0xfd580000, sysbus_mmio_get_region(SYS_BUS_DEVICE(d), 0), 10);
++    }
+ }
+ 
+ static void raspi4b_machine_class_init(ObjectClass *oc, void *data)
+diff --git a/hw/net/meson.build b/hw/net/meson.build
+index 00a9e9d..8d1d403 100644
+--- a/hw/net/meson.build
++++ b/hw/net/meson.build
+@@ -70,3 +70,5 @@ system_ss.add(when: 'CONFIG_ROCKER', if_true: files(
+ system_ss.add(files('rocker/rocker-hmp-cmds.c'))
+ 
+ subdir('can')
++
++system_ss.add(when: 'CONFIG_RASPI', if_true: files('pi4000_genet.c'))

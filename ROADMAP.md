@@ -15,10 +15,8 @@ release notes and disappear from here.
   takes one controller at a time there. Planned: a second one, each with its
   own Amiga joystick port.
 
-- **Wired network (the built-in LAN port)** – first on the Pi 4 and Pi 400: with
-  a cable plugged in it is used in place of the WLAN, for everything that works
-  over the WLAN today. Pi 500 and Pi 3 later; the Pi 3A+ and Zero 2 W have no
-  LAN port. ([#98](https://github.com/simplemusic-repo/Pi4000/issues/98))
+- **Wired network (the built-in LAN port)** on the Pi 500, Pi 5 and Pi 3; the
+  Pi 4 and Pi 400 have it since v2.05. ([#98](https://github.com/simplemusic-repo/Pi4000/issues/98))
 
 ## Later
 

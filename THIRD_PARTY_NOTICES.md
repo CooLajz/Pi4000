@@ -148,6 +148,19 @@ Its files are unchanged, except that it uses the miniz above. In it:
 dr_flac by David Reid (public domain or MIT No Attribution), the LZMA decoder of the LZMA SDK by Igor Pavlov
 (public domain) and the Zstandard decoder by Meta Platforms, Inc. and affiliates (BSD-3-Clause or GPL-2.0; used under BSD-3-Clause).
 
+## FreeBSD's GENET driver (`machine/arm/bm_lan.c`)
+
+Register names and the order of the start of the Pi 4's network chip follow FreeBSD's `if_genet.c` and `if_genetreg.h`
+(https://github.com/freebsd/freebsd-src, `sys/arm64/broadcom/genet`).
+Copyright (c) 2016, 2020 Jared McNeill, (c) 2020 Michael J Karels. BSD-2-Clause:
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following
+conditions are met: 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the
+following disclaimer. 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and
+the following disclaimer in the documentation and/or other materials provided with the distribution.
+THIS SOFTWARE IS PROVIDED BY THE AUTHOR "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES ARE DISCLAIMED. IN NO EVENT SHALL THE
+AUTHOR BE LIABLE FOR ANY DAMAGES ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE.
+
 ## Certificate authorities (`machine/arm/roots.bin`)
 
 The list of certificate authorities trusted by Mozilla, taken from the Python package `certifi` 2026.10.18 with

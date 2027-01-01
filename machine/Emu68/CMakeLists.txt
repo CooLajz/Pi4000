@@ -652,6 +652,14 @@ if(AGA_PISTORM)
                 ${CMAKE_SOURCE_DIR}/src/frf_usb/tinyusb/frf_tinyusb_floppy.c
                 PROPERTIES COMPILE_FLAGS "-Wno-unused-parameter -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0")
         endif()
+        # v2.05: the network socket of the Pi 4 / Pi 400 (issue #98); in the
+        # Pi 500 kernel for QEMU too, whose machine is a Pi 4 (scripts/test-lan-qemu.sh)
+        if(NOT AGA_PI3 AND (NOT AGA_PI5 OR AGA_PI5_QEMU))
+            target_compile_definitions(Emu68.elf PRIVATE BM_LAN_GENET=1)
+            target_sources(Emu68.elf PRIVATE ${AGA_PISTORM}/arm/bm_lan.c)
+            set_source_files_properties(${AGA_PISTORM}/arm/bm_lan.c
+                PROPERTIES COMPILE_FLAGS "-Wno-unused-parameter -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0")
+        endif()
         # v1.28: WLAN (bm_wlan.c) and the network on it (bm_net.c, lwIP - BSD)
         set(PI4000_LWIP ${AGA_PISTORM}/arm/ext/lwip)
         file(GLOB PI4000_LWIP_SRC

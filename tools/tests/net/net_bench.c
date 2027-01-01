@@ -80,10 +80,10 @@ static uint8_t sent[2048]; static uint32_t sent_n, sent_dst, n_sent;
 struct netif *bm_net_nif(void) { return wlan_up ? &wlan : 0; }
 uint32_t bm_wlan_ms(void) { static uint32_t t; return t += 10; }
 uint32_t bm_board_serial(void) { return 0x10a1b2c3u; }   /* v1.50: the Amiga's address comes from it */
-const uint8_t *bm_wlan_mac(void) { static const uint8_t m[6] = { 0xdc, 0xa6, 0x32, 0x11, 0x22, 0x33 }; return m; }
+const uint8_t *bm_net_mac(void) { static const uint8_t m[6] = { 0xdc, 0xa6, 0x32, 0x11, 0x22, 0x33 }; return m; }
 const ip_addr_t *dns_getserver(int i) { (void)i; return &dns_a; }
 static uint8_t txf[2048]; static uint32_t txn, n_tx;           /* v1.47: raw frames into the WLAN */
-int bm_wlan_tx(const uint8_t *e, uint32_t n) { memcpy(txf, e, n); txn = n; n_tx++; return 0; }
+int bm_net_tx(const uint8_t *e, uint32_t n) { memcpy(txf, e, n); txn = n; n_tx++; return 0; }
 extern volatile int bm_anet_lan;
 uint32_t bm_anet_lan_ip(void);
 struct pbuf *pbuf_alloc(int l, u16_t n, int t) { (void)l; (void)t; struct pbuf *p = calloc(1, sizeof *p); p->payload = malloc(n); p->len = p->tot_len = n; return p; }
@@ -410,7 +410,7 @@ int main(int argc, char **argv)
       check(bm_anet_from_wlan(e, l + 14) == 0, "an Port 80: geht an den Pi selbst"); }
 
     /* v1.47: amiganet=lan - the Amiga's own address in the home network */
-    const uint8_t *pm = bm_wlan_mac();
+    const uint8_t *pm = bm_net_mac();
     bm_anet_lan = 1; kernel_round();
     { uint8_t u[8 + 300] = {0}, *b = u + 8, ip[400];
       p16(u, 68); p16(u + 2, 67); p16(u + 4, 308);

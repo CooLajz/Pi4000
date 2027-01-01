@@ -361,6 +361,8 @@ void pi500_platform_init(void)
         { 0x17ff000, 0x01000, PI500_P_GPIO },      /* GPIO of the LED and the card's power */
 #ifndef PI500_QEMU
         { 0x17fb000, 0x01000, PI500_P_AVS },       /* the chip's temperature, pi500_fan.h */
+#else
+        { 0x3580000, 0x10000, 0xfd580000ul },      /* the Pi 4's network controller (bm_lan.c) */
 #endif
     };
     /* first the memory that stands for everything missing, over all a Pi 4

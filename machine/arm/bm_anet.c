@@ -53,8 +53,8 @@ static uint32_t guest_ip = GUEST_IP;
 volatile int bm_anet_lan;             /* bm-amiga.ini amiganet=lan (bm_cfg.c, F11 WLAN) */
 static int lan_mode;                  /* the mode in use: a change starts it afresh */
 static uint32_t lan_ip;               /* lan: the Amiga's address in the home network, 0 = none yet */
-int bm_wlan_tx(const uint8_t *eth, uint32_t len);
-const uint8_t *bm_wlan_mac(void);
+int bm_net_tx(const uint8_t *eth, uint32_t len);
+const uint8_t *bm_net_mac(void);
 /* F11: the Amiga's address in the home network, 0 = none (or not that mode) */
 uint32_t bm_anet_lan_ip(void) { return lan_mode ? lan_ip : 0; }
 
@@ -515,7 +515,7 @@ static int dhcp_type(const uint8_t *b, uint32_t n)
 static int lan_from_wlan(const uint8_t *e, uint32_t n)
 {
     static uint8_t b[BMHD_NET_FRAME];
-    const uint8_t *pm = bm_wlan_mac();
+    const uint8_t *pm = bm_net_mac();
     if (!ring || !pm || n < 42 || n > sizeof b) return 0;
     if (!memcmp(e + 6, pm, 6)) return 0;                  /* the Pi's or the Amiga's own, back from the access point */
     int many = e[0] & 1;                                  /* broadcast, multicast */
@@ -578,7 +578,7 @@ static void own_look(const uint8_t *e, uint32_t n)
 /* a frame of the Amiga into the home network, with the Pi's Ethernet address */
 static void lan_from_guest(uint8_t *e, uint32_t n)
 {
-    const uint8_t *pm = bm_wlan_mac();
+    const uint8_t *pm = bm_net_mac();
     struct netif *nf = bm_net_nif();
     if (!pm || !nf) return;                               /* no WLAN yet */
     uint16_t et = rd16(e + 12);
@@ -604,7 +604,7 @@ static void lan_from_guest(uint8_t *e, uint32_t n)
         }
     } else return;                                        /* IPv6 and the rest: not passed on */
     memcpy(e + 6, pm, 6);
-    bm_wlan_tx(e, n);
+    bm_net_tx(e, n);
 }
 
 /* core 2: a frame from the WLAN. 1 = an answer for the Amiga, taken. */
@@ -711,9 +711,9 @@ void bm_anet_attach(volatile struct bmhd_net *r)
        was 02:50:00:00:00:00, and a FritzBox would not take a fixed address
        for that. Locally administered (02), the same at every start. */
     extern uint32_t bm_board_serial(void);
-    extern const uint8_t *bm_wlan_mac(void);
+    extern const uint8_t *bm_net_mac(void);
     uint32_t ser = bm_board_serial();
-    const uint8_t *m = bm_wlan_mac();
+    const uint8_t *m = bm_net_mac();
     guest_mac[0] = 0x02;
     guest_mac[1] = 0x50;
     for (int i = 2; i < 6; i++)

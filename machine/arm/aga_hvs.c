@@ -2242,7 +2242,7 @@ enum { OI_SCAN, OI_SHAPE, OI_MASK, OI_LOOK, OI_SIZE, OI_SCALE, OI_BRIGHT, OI_GAM
        OI_DH10, OI_DH11, OI_DH12, OI_DH13, OI_DH14, OI_DH15, OI_HDINFO, OI_KBINFO, OI_KBTIME, OI_PICLOCK, OI_FLTURBO, OI_HDMIMODE,
        OI_PAD_INFO, OI_PAD_PORT, OI_PAD_FIRE, OI_PAD_FIRE2, OI_PAD_UP, OI_PAD_AUTO, OI_PAD_RATE, OI_KB_AUTO, OI_PAD_HELD, OI_PI_TEMP, OI_STEREO, OI_MOUSE_SPEED, OI_AFILTER, OI_HDFNEW, OI_PI_MHZ, OI_AUDCH, OI_EMURAM, OI_CPUSPEED, OI_CD0, OI_RCTRL,
        OI_BT_ON, OI_BT_STATE, OI_BT_SCAN, OI_BT_DEV0, OI_BT_DEV1, OI_BT_DEV2, OI_BT_DEV3, OI_BT_PAIRED,
-       OI_WLAN_ON, OI_WLAN_NET, OI_WLAN_STATE, OI_WLAN_ADDR, OI_WLAN_SMB, OI_WLAN_SMBPW, OI_WLAN_AMIGA, OI_CD0AUTO, OI_PAD_MENU, OI_CHIPSPEED, OI_USB, OI_USBAUTO, OI_FLSOUND, OI_CDMUSIC, OI_FOLLOW, OI_PAD_DEF, OI_PP_SET, OI_PP_SAVE, OI_PP_DEL, OI_QUICK, OI_REALFLP,
+       OI_WLAN_ON, OI_WLAN_NET, OI_WLAN_STATE, OI_WLAN_ADDR, OI_WLAN_SMB, OI_WLAN_SMBPW, OI_WLAN_AMIGA, OI_LAN, OI_CD0AUTO, OI_PAD_MENU, OI_CHIPSPEED, OI_USB, OI_USBAUTO, OI_FLSOUND, OI_CDMUSIC, OI_FOLLOW, OI_PAD_DEF, OI_PP_SET, OI_PP_SAVE, OI_PP_DEL, OI_QUICK, OI_REALFLP,
        OI_PAD_CD32, OI_PSEUDO, OI_PSDELAY, OI_Z2RAM, OI_UPDATE, OI_LOG, OI_FAKEID,
        OI_CF_SAVE, OI_CF_DEL, OI_CF_0, OI_CF_LAST = OI_CF_0 + 15,       /* v2.04: configurations (bm_conf.h) */
        OI_PS_DEV, OI_PS_ALL, OI_PS_UP, OI_PS_DOWN, OI_PS_LEFT, OI_PS_RIGHT, OI_PS_S, OI_PS_E, OI_PS_W, OI_PS_N,
@@ -2261,13 +2261,13 @@ static const char *const osd_label[OI_N] = {
     "Floppy drives", "DH0", "DH1", "DH2", "DH3", "DH4", "DH5", "DH6", "DH7", "DH8", "DH9", "DH10", "DH11", "DH12", "DH13", "DH14", "DH15", "Driver", "Keyboard info", "Times (ms)", "Pi clock", "Floppy turbo", "HDMI output",
     "Controller", "Amiga port", "Fire", "Fire 2", "Jump", "Autofire", "Autofire rate", "Keyboard autofire", "Buttons held", "Temperature", "Stereo", "Mouse speed", "Audio filter", "New hard disk", "Clock (measured)", "Sound channels", "Emu68 RAM", "CPU speed", "CD0", "Right Ctrl",
     "Bluetooth", "Status", "Search controllers", "Found 1", "Found 2", "Found 3", "Found 4", "Paired",
-    "WLAN", "Network", "Status", "File page", "Share", "Share password", "Amiga in network", "CD0 automatic", "Menu button", "Chip RAM speed", "USB stick", "USB automatic", "Floppy sounds", "CD music", "Smooth scrolling", "Set to default", "My setup", "Save setup as", "Delete my setup", "Quick start", "Real floppy",
+    "WLAN", "Network", "Status", "File page", "Share", "Share password", "Amiga in network", "LAN cable", "CD0 automatic", "Menu button", "Chip RAM speed", "USB stick", "USB automatic", "Floppy sounds", "CD music", "Smooth scrolling", "Set to default", "My setup", "Save setup as", "Delete my setup", "Quick start", "Real floppy",
     "CD32 pad", "Pseudo stereo", "Stereo delay", "Fast RAM", "Pi4000 update", "Log", "Compatibility",
     "Save as", "Delete", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
     "Device", "Assign all", "Up", "Down", "Left", "Right", "Cross / A", "Circle / B", "Square / X", "Triangle / Y",
     "L1", "R1", "L2", "R2", "L3 (stick)", "R3 (stick)", "Select", "Start", "Home / PS", "Remove setup",
     "Save", "Defaults", "Restart", "Power off", "Help",
-    "System", "Memory", "Display", "Floppy drives", "Menu", "Drives", "Controller", "Sound", "Bluetooth", "WLAN", "CD32 pad", "Configurations",
+    "System", "Memory", "Display", "Floppy drives", "Menu", "Drives", "Controller", "Sound", "Bluetooth", "WLAN / LAN", "CD32 pad", "Configurations",
 };
 static const char *const osd_label_de[OI_N] = {
     "Scanlines", "Form", "CRT-Maske", "Look", "Groesse", "Skalierung", "Helligkeit", "Gamma",
@@ -2280,13 +2280,13 @@ static const char *const osd_label_de[OI_N] = {
     "Diskettenlaufwerke", "DH0", "DH1", "DH2", "DH3", "DH4", "DH5", "DH6", "DH7", "DH8", "DH9", "DH10", "DH11", "DH12", "DH13", "DH14", "DH15", "Treiber", "Tastatur-Info", "Zeiten (ms)", "Pi-Takt", "Disketten-Turbo", "HDMI-Ausgabe",
     "Controller", "Amiga-Port", "Feuer", "Feuer 2", "Springen", "Dauerfeuer", "Dauerfeuer-Rate", "Tastatur-Dauerfeuer", "Gedrueckt", "Temperatur", "Stereo", "Maus-Tempo", "Audiofilter", "Neue Festplatte", "Takt (gemessen)", "Tonkanaele", "Emu68-RAM", "CPU-Tempo", "CD0", "Rechte Strg",
     "Bluetooth", "Status", "Controller suchen", "Gefunden 1", "Gefunden 2", "Gefunden 3", "Gefunden 4", "Gekoppelt",
-    "WLAN", "Netzwerk", "Status", "Dateiseite", "Freigabe", "Freigabe-Passwort", "Amiga im Netz", "CD0 automatisch", "Menue-Taste", "Chip-RAM-Tempo", "USB-Stick", "USB automatisch", "Floppy-Geraeusche", "CD-Musik", "Ruhiges Scrollen", "Standard setzen", "Mein Setup", "Setup speichern", "Mein Setup weg", "Schnellstart", "Echtes Laufwerk",
+    "WLAN", "Netzwerk", "Status", "Dateiseite", "Freigabe", "Freigabe-Passwort", "Amiga im Netz", "LAN-Kabel", "CD0 automatisch", "Menue-Taste", "Chip-RAM-Tempo", "USB-Stick", "USB automatisch", "Floppy-Geraeusche", "CD-Musik", "Ruhiges Scrollen", "Standard setzen", "Mein Setup", "Setup speichern", "Mein Setup weg", "Schnellstart", "Echtes Laufwerk",
     "CD32-Pad", "Pseudo-Stereo", "Stereo-Verzoeg.", "Fast-RAM", "Pi4000-Update", "Log", "Kompatibilitaet",
     "Speichern als", "Loeschen", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
     "Geraet", "Alle zuweisen", "Hoch", "Runter", "Links", "Rechts", "Kreuz / A", "Kreis / B", "Quadrat / X", "Dreieck / Y",
     "L1", "R1", "L2", "R2", "L3 (Stick)", "R3 (Stick)", "Select", "Start", "Home / PS", "Setup loeschen",
     "Speichern", "Standard", "Neustart", "Ausschalten", "Hilfe",
-    "System", "Speicher", "Bild", "Diskettenlaufwerke", "Menue", "Laufwerke", "Controller", "Ton", "Bluetooth", "WLAN", "CD32-Pad", "Konfigurationen",
+    "System", "Speicher", "Bild", "Diskettenlaufwerke", "Menue", "Laufwerke", "Controller", "Ton", "Bluetooth", "WLAN / LAN", "CD32-Pad", "Konfigurationen",
 };
 /* Areas on the left, values on the right - BMCA's F11 layout, as one list
    per level: the area list (with the actions below it) and one per area. */
@@ -2392,7 +2392,7 @@ static void ps_tick(void)
     }
 }
 static const uint8_t osd_list_mem[] = { OI_CHIPRAM, OI_Z2RAM, OI_FASTRAM, OI_EMURAM };
-static const uint8_t osd_list_wlan[] = { OI_WLAN_ON, OI_WLAN_NET, OI_WLAN_STATE, OI_WLAN_ADDR, OI_WLAN_SMB, OI_WLAN_SMBPW, OI_WLAN_AMIGA };   /* v1.28 */   /* Fast RAM: always the most (bm_cfg.c) - shown, not changeable */
+static const uint8_t osd_list_wlan[] = { OI_LAN, OI_WLAN_ON, OI_WLAN_NET, OI_WLAN_STATE, OI_WLAN_ADDR, OI_WLAN_SMB, OI_WLAN_SMBPW, OI_WLAN_AMIGA };   /* v1.28 */   /* Fast RAM: always the most (bm_cfg.c) - shown, not changeable */
 static const uint8_t osd_list_display[] = { OI_SCAN, OI_SHAPE, OI_MASK, OI_LOOK, OI_SIZE, OI_SCALE,
                                             OI_BRIGHT, OI_GAMMA, OI_FLICKER, OI_DISPLAY_DETAIL,
                                             OI_SOFT_H, OI_SOFT_V, OI_HDMIMODE, OI_FOLLOW, OI_HUD };
@@ -2595,6 +2595,7 @@ static char *osd_dots(char *p, uint32_t v)
    F11 > WLAN: on/off, the network, the state, the address of the file page.
    Enter on "Netzwerk" opens the list of the networks in range (osd_direct 6);
    Enter on one asks for its password (7), as in BMCA. */
+#include "bm_lan.h"
 #include "bm_wlan.h"
 #include <string.h>
 static int wl_row, wl_top;
@@ -2632,7 +2633,7 @@ static void wlan_state_text(char *o)
     case BM_WLAN_STARTING:  s = en ? "starting ..." : "startet ..."; break;
     case BM_WLAN_READY:     s = bm_wlan_error()[0] ? bm_wlan_error() : bm_wlan_scanning() ? (en ? "searching ..." : "sucht ...") : (en ? "not connected" : "nicht verbunden"); break;
     case BM_WLAN_JOINING:   s = en ? "connecting ..." : "verbindet ..."; break;
-    case BM_WLAN_CONNECTED: { char ip[16]; s = bm_net_ip(ip) ? (en ? "connected" : "verbunden") : (en ? "getting an address ..." : "holt Adresse ..."); break; }
+    case BM_WLAN_CONNECTED: { char ip[16]; s = bm_net_cable() || bm_net_ip(ip) ? (en ? "connected" : "verbunden") : (en ? "getting an address ..." : "holt Adresse ..."); break; }
     default:                s = bm_wlan_error()[0] ? bm_wlan_error() : (en ? "error" : "Fehler"); break;
     }
     int i = 0;
@@ -3058,6 +3059,20 @@ static void osd_value_text(int item, char *buf)
         return;
     }
     case OI_WLAN_STATE: wlan_state_text(buf); return;
+    case OI_LAN: {                                       /* v2.05: "On - 1000 Mbit/s" */
+        const int en = osd_en(), st = bm_lan_state();
+        if (!bm_lan_on) { s = en ? "Off" : "Aus"; break; }
+        if (st == BM_LAN_FAILED) { s = en ? "error" : "Fehler"; break; }
+        if (st == BM_LAN_NOCABLE) { s = en ? "On - no cable" : "An - kein Kabel"; break; }
+        if (st != BM_LAN_UP) { s = en ? "On" : "An"; break; }
+        const char *a = en ? "On - " : "An - ";
+        char *p = buf;
+        while (*a) *p++ = *a++;
+        p = osd_num(p, bm_lan_speed());
+        for (a = " Mbit/s"; *a; ) *p++ = *a++;
+        *p = 0;
+        return;
+    }
     case OI_WLAN_ADDR: {
         char ip[16];
         if (!bm_net_ip(ip)) { s = "-"; break; }
@@ -3662,6 +3677,7 @@ static void osd_change(int item, int dir)
     case OI_WLAN_ON: bm_wlan_cfg_set_on(!bm_wlan_cfg_on()); return;
     case OI_WLAN_NET: case OI_WLAN_STATE: case OI_WLAN_ADDR: case OI_WLAN_SMB: case OI_WLAN_SMBPW: return;
     case OI_WLAN_AMIGA: { extern volatile int bm_anet_lan; bm_anet_lan = !bm_anet_lan; return; }
+    case OI_LAN: bm_lan_on = !bm_lan_on; return;
     case OI_CD0AUTO: { extern volatile int bm_cd_auto; bm_cd_auto = !bm_cd_auto; return; }   /* at the next start */
     case OI_LOG: { extern int bm_osd_log(void); extern void bm_osd_log_set(int); bm_osd_log_set(!bm_osd_log()); return; }   /* v1.94: right away, noted at once */
     case OI_USBAUTO: bm_usb_auto = !bm_usb_auto; return;                 /* v1.57: right away */
@@ -3776,7 +3792,8 @@ static const uint8_t *osd_cat_list(int cat, int *n)
     case OI_CAT_PADSET:  *n = (int)sizeof osd_list_padset;  return osd_list_padset;
     case OI_CAT_BT:      return osd_bt_rows(n);
     case OI_CAT_CONF:    return osd_conf_rows(n);
-    case OI_CAT_WLAN:    *n = (int)sizeof osd_list_wlan;    return osd_list_wlan;
+    case OI_CAT_WLAN: {  int no = bm_lan_state() == BM_LAN_NONE;      /* v2.05: no row for a socket that is not there */
+                         *n = (int)sizeof osd_list_wlan - no; return osd_list_wlan + no; }
     default:             *n = (int)sizeof osd_list_top;     return osd_list_top;
     }
 }
@@ -4194,13 +4211,13 @@ static void upd_draw(const struct osd_fb *f)
         osd_text(f, tx, ly, en ? "You have the newest version: v" BM_VERSION : "Das ist die neueste Version: v" BM_VERSION, white);
     } else if (st == BM_UPD_FAILED) {
         static const char *const de[][2] = { { "", "" },
-            { "Kein WLAN.", "Bitte erst in F11 > WLAN verbinden." }, { "Die Verbindung zu GitHub klappt nicht.", "Bitte spaeter nochmal versuchen." },
+            { "Kein Netzwerk.", "Bitte erst in F11 > WLAN / LAN verbinden." }, { "Die Verbindung zu GitHub klappt nicht.", "Bitte spaeter nochmal versuchen." },
             { "Keine sichere Verbindung zu GitHub.", "Dann wird auch nichts geladen." }, { "GitHub antwortet nicht wie erwartet.", "Bitte spaeter nochmal versuchen." },
             { "Zu wenig freier Speicher.", "Pi neu starten und nochmal versuchen." }, { "Die SD-Karte laesst sich nicht lesen", "oder beschreiben." },
             { "Datum und Uhrzeit sind nicht bekannt.", "Bitte gleich nochmal versuchen." }, { "Das Paket ist beschaedigt.", "Es wurde verworfen." },
             { "Auf der SD-Karte ist zu wenig Platz.", "Bitte etwas loeschen." }, { "Noch nicht alle Dateien sind getauscht.", "Der naechste Start holt es nach." } };
         static const char *const e_[][2] = { { "", "" },
-            { "No WLAN.", "Please connect in F11 > WLAN first." }, { "GitHub cannot be reached.", "Please try again later." },
+            { "No network.", "Please connect in F11 > WLAN / LAN first." }, { "GitHub cannot be reached.", "Please try again later." },
             { "No safe connection to GitHub.", "So nothing is downloaded." }, { "GitHub does not answer as expected.", "Please try again later." },
             { "Not enough free memory.", "Restart the Pi and try again." }, { "The SD card cannot be read", "or written." },
             { "Date and time are not known yet.", "Please try again in a moment." }, { "The package is damaged.", "It was thrown away." },

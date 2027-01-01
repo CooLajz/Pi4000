@@ -1088,10 +1088,10 @@ static void cpu_service(volatile struct bmhd_shared *s)
    User-Startup failed on the first start (issue #21). */
 static void net_service(volatile struct bmhd_shared *s)
 {
-    extern int bm_wlan_state(void), bm_net_ip(char *out16), bm_net_undecided(void);
+    extern int bm_net_state(void), bm_net_ip(char *out16), bm_net_undecided(void);
     if (!s->net_req) return;
     __asm__ volatile("dmb ish" ::: "memory");
-    int w = bm_wlan_state();
+    int w = bm_net_state();                              /* v2.05: the WLAN or the cable */
     char ip[16];
     uint32_t a = 0, st = BMHD_NET_WAIT;
     if (w == 0) st = bm_net_undecided() ? BMHD_NET_WAIT : BMHD_NET_OFF;    /* BM_WLAN_OFF; v1.84: or not switched on yet */

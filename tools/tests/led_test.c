@@ -11,7 +11,7 @@ int bm_led_wlan_level(int connected, uint32_t frames, uint64_t t, uint64_t f);
 void kprintf(const char *fmt, ...) { (void)fmt; }
 volatile uint64_t bm_hd_last_req;
 int bm_osd_off_state(void) { return 0; }
-int bm_wlan_state(void) { return 0; }
+int bm_net_state(void) { return 0; } int bm_net_cable(void) { return 0; }
 void bm_wlan_stats(uint32_t *a, uint32_t *b, uint32_t *c) { (void)a; (void)b; (void)c; }
 void frf_vcia_peek(uint32_t o[9]) { (void)o; }
 

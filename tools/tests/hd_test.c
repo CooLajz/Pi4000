@@ -23,7 +23,7 @@ int bm_anet_ready(void) { return 1; }
 /* v1.54: bm_hd.c asks bm_wlan.c / bm_net.c for C:WaitNet */
 static int t_wlan, t_und; static const char *t_ip;
 int bm_net_undecided(void) { return t_und; }
-int bm_wlan_state(void) { return t_wlan; }
+int bm_net_state(void) { return t_wlan; }
 int bm_net_ip(char *out) { if (!t_ip) return 0; strcpy(out, t_ip); return 1; }
 #include "../../machine/arm/frf_cpu_speed.h"
 #include "../../machine/arm/bm_cfg.h"

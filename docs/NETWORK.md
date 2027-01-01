@@ -50,7 +50,35 @@ FTP or web servers on the Amiga, network games, and broadcasts and multicasts
 Behind the Pi, connections from the Amiga keep their source port if it is
 below 1024 (v1.47): printers that take LPD jobs only from such ports work.
 
+## The LAN cable (v2.05, Pi 4 and Pi 400)
+
+Plug a network cable into the Pi's own socket: that is all. Pi4000 gets an
+address from your router and uses the cable for everything that otherwise goes
+over the WLAN – the Amiga's network, the file page, the network share, the
+clock, the update.
+
+- **The cable comes first.** With a cable in, the WLAN is not used; it stays
+  connected if it is on, and takes over some seconds after the cable is pulled.
+  One of the two at a time. A short gap (up to 3 seconds) does not break off
+  what is running.
+- F11 → WLAN / LAN → **LAN cable** shows `On - 1000 Mbit/s` or `On - no cable`
+  and switches the socket off (`lan=off` in `amiga/dat/bm-amiga.ini`). The
+  address is in the row "File page". The WLAN may be off.
+- The Pi has a different address on the cable than on the WLAN: it is another
+  network card for your router. `pi4000.local` and `PI4000` work on both.
+- On the Amiga nothing changes: the same `uaenet.device`, both settings of
+  "Amiga in network". `amiganet=lan` in the ini file is the older "own address
+  in the home network" and has nothing to do with the cable.
+- Not on the Pi 500, Pi 5 and Pi 3 yet; the Pi 3A+ and Zero 2 W have
+  no socket.
+
+> **New and not tried on a real Pi yet.** Tested in QEMU with a copy of the
+> network chip: files both ways, FTP from the Amiga with both settings, cable
+> pulled and put back.
+
 ## First: WLAN
+
+(Not needed with a LAN cable.)
 
 F11 → WLAN → pick the network, enter the password. The status must say
 **connected**. Without WLAN the Amiga still gets its address, but nothing
@@ -175,10 +203,10 @@ rings between the Pi and the Amiga hold 32 packets in and 16 out.
 
 ## When it does not work
 
-- F11 → WLAN must say **connected**.
+- F11 → WLAN / LAN must say **connected**, or show the speed at **LAN cable**.
 - In a Shell: `ShowNetStatus` (or `GetNetStatus`) should show `uaenet` with
   address 10.0.2.15. `ping 10.0.2.2` tests the way to Pi4000, `ping 8.8.8.8`
   the way out, `ping aminet.net` the name server too.
 - Switch on F11 → System → Log, start again, try – `amiga/sys/log.txt`
-  shows `[UAENET]` (the Amiga's side) and `[ANET]` (the router) lines. Please
+  shows `[UAENET]` (the Amiga's side), `[ANET]` (the router) and `[LAN]` (the cable) lines. Please
   add it to an issue.

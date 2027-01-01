@@ -476,7 +476,8 @@ void bm_netsvc_start(void)
     /* WS-Discovery */
     new_uuid(dev_uuid);
     {   /* the same UUID every time for the same Pi: from its MAC */
-        const uint8_t *m = bm_wlan_mac();
+        const uint8_t *m = bm_wlan_mac();                /* the WLAN's also with the cable, when it is known: the same server as before */
+        if (!m || !(m[0] | m[1] | m[2] | m[3] | m[4] | m[5])) m = bm_net_mac();
         snprintf(dev_uuid, sizeof dev_uuid, "50340000-4000-4000-8000-%02x%02x%02x%02x%02x%02x", m[0], m[1], m[2], m[3], m[4], m[5]);
     }
     wsd_instance = bm_net_rand() & 0x7fffffff;
