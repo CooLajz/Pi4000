@@ -9,6 +9,9 @@
  * disc goes in; after that a read is a sector number inside the disc.
  * Audio tracks are played by bm_cdda.h (v1.68).
  *
+ * v2.05: the same from amiga/iso of a USB stick or its top folder, the path
+ * then with "usb:" in front (bm_any.h).
+ *
  * The menu asks for a change (bm_cd_insert, any core); core 2 does it
  * between two requests of the Amiga (bm_cd_poll), as a drive would.
  *
@@ -18,6 +21,7 @@
 #include "bm_fat.h"
 #include "bm_sd.h"
 #include "bm_chd.h"
+#include "bm_any.h"
 #include <stddef.h>
 #include <string.h>
 #include <support.h>
@@ -35,6 +39,8 @@ struct cdfile {
     uint32_t  ss;            /* its sector size (of its first track) */
     int       nrun;
     uint32_t *start, *count;
+    int       usb;           /* on the stick, and bm_usb.gen then */
+    uint32_t  gen;
     struct bm_chd *chd;      /* a .chd: fsec below counts its frames */
 };
 struct cdtrack {
@@ -90,15 +96,17 @@ static int file_open(struct cdfile *f, const char *path)
     memset(f, 0, sizeof *f);
     scopy(f->path, path, PATH_N, PATH_N);
     bm_file_t e;
-    if (bm_fat_find(path, &e) || e.is_dir) { kprintf("[BM-CD] %s: not found\n", path); return -1; }
+    f->usb = any_usb(path) != NULL;
+    f->gen = bm_usb.gen;
+    if (any_find(path, &e) || e.is_dir) { kprintf("[BM-CD] %s: not found\n", path); return -1; }
     f->size = e.size;
     if (!e.size) return -2;
-    int nr = bm_fat_runs(&e, NULL, NULL, 0);
+    int nr = any_runs(f->usb, &e, NULL, NULL, 0);
     if (nr <= 0) { kprintf("[BM-CD] %s: cannot map its sectors (%d)\n", path, nr); return -3; }
     f->start = tlsf_malloc(tlsf, (uint32_t)nr * sizeof(uint32_t));
     f->count = tlsf_malloc(tlsf, (uint32_t)nr * sizeof(uint32_t));
     if (!f->start || !f->count) { file_free(f); return -4; }
-    f->nrun = bm_fat_runs(&e, f->start, f->count, nr);
+    f->nrun = any_runs(f->usb, &e, f->start, f->count, nr);
     if (f->nrun <= 0) { file_free(f); return -3; }
     return 0;
 }
@@ -115,7 +123,8 @@ static uint8_t *file_read(const struct cdfile *f, uint64_t off, uint32_t len, ui
         if (s0 + got < base + c) {
             uint32_t in = (uint32_t)(s0 + got - base), k = c - in;
             if (k > n - got) k = n - got;
-            if (bm_sd_read(f->start[r] + in, k, dst + got * 512u)) return NULL;
+            if (f->usb ? bm_usb_io(f->gen, f->start[r] + in, k, dst + got * 512u, BM_USB_RD)
+                       : bm_sd_read(f->start[r] + in, k, dst + got * 512u)) return NULL;
             got += k;
         }
         base += c;
@@ -184,7 +193,7 @@ static int parse_cue(const char *text, int len, const char *dir)
             char path[PATH_N];
             scopy(path, dir, PATH_N, PATH_N);
             size_t l = strlen(path);
-            if (l + 1 < PATH_N) { path[l++] = '/'; path[l] = 0; }
+            if (l + 1 < PATH_N && !(l && path[l - 1] == ':')) { path[l++] = '/'; path[l] = 0; }
             scopy(path + l, text + s, (size_t)(b - s), PATH_N - l);
             if (cur_file >= 0) file_base += file_secs;
             if (file_open(&cf[ncf], path)) return -11;
@@ -316,16 +325,17 @@ static int load(const char *path)
     if (!buf) return -1;
     if (ieq_end(path, ".cue")) {
         bm_file_t e;
-        if (bm_fat_find(path, &e) || e.is_dir || !e.size || e.size > 16384u) return -2;
+        if (any_find(path, &e) || e.is_dir || !e.size || e.size > 16384u) return -2;
         char *t = tlsf_malloc(tlsf, (uint32_t)e.size + 1u);
         if (!t) return -1;
-        int n = bm_fat_read(&e, t, (uint32_t)e.size);
+        int n = any_file(any_usb(path) != NULL, &e, t, (uint32_t)e.size);
         int rc = -3;
         if (n > 0) {
             char dir[PATH_N];
             scopy(dir, path, PATH_N, PATH_N);
             char *sl = strrchr(dir, '/');
             if (sl) *sl = 0;
+            else if (any_usb(dir)) dir[4] = 0;       /* "usb:" - its top folder */
             rc = parse_cue(t, n, dir);
         }
         tlsf_free(tlsf, t);
@@ -352,8 +362,12 @@ static int load(const char *path)
     return 0;
 }
 
+static char     usb_want[PATH_N];         /* v2.05: the disc on the stick that belongs into the drive; "" = none */
+static uint32_t usb_seen;                 /* bm_usb.gen it was looked for with */
 static void change(const char *path)
 {
+    if (path != usb_want) scopy(usb_want, any_usb(path) ? path : "", PATH_N, PATH_N);
+    usb_seen = bm_usb.gen;
     unload();
     int rc = 0;
     if (path && path[0]) {
@@ -389,7 +403,7 @@ void bm_cd_boot(const char *t)
             else { e = v; while (e < le && *e != ',' && *e != '\r') e++; }
             while (e > v && e[-1] == ' ') e--;
             const char *b = v;                       /* the name alone, in amiga/iso */
-            int in_iso = e - v > 10 && !strncmp(v, "amiga/iso/", 10);
+            int in_iso = (e - v > 10 && !strncmp(v, "amiga/iso/", 10)) || (e - v > 4 && any_usb(v));
             if (!in_iso) for (const char *s = v; s < e; s++) if (*s == '/' || *s == '\\' || *s == ':') b = s + 1;
             char path[PATH_N] = "amiga/iso/";
             if (in_iso) scopy(path, v, (size_t)(e - v), PATH_N);
@@ -417,6 +431,18 @@ void bm_cd_insert(const char *path)
 
 void bm_cd_poll(void)
 {
+    if (usb_want[0] && usb_seen != bm_usb.gen) {     /* v2.05: its stick was pulled, or is back */
+        if (bm_usb.state == BM_USB_READY) change(usb_want);
+        else {
+            usb_seen = bm_usb.gen;
+            if (ki.present) {
+                kprintf("[BM-CD] CD0: the USB stick is gone\n");
+                unload();
+                ki.changes = ++nchanges;
+                publish();
+            }
+        }
+    }
     uint32_t s = req_seq;
     if (s == done_seq) return;
     __asm__ volatile("dmb ish" ::: "memory");
@@ -428,6 +454,7 @@ void bm_cd_poll(void)
 
 const char *bm_cd_path(int which)
 {
+    if (which == 0 && usb_want[0]) return usb_want;
     if (!ki.present) return "";
     if (which == 0) return cur;
     return which >= 1 && which <= ncf && strcmp(cf[which - 1].path, cur) ? cf[which - 1].path : "";

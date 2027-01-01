@@ -17,7 +17,7 @@ release notes and disappear from here.
 
 ## Later
 
-- **USB storage (SSD, stick) as a drive for the Amiga** – first as an extra
-  drive next to the SD card, booting from USB after that. On the Pi 3 it brings
-  robustness rather than speed (USB 2.0).
+- **USB sticks:** hard disks made of a folder, and writing to `USB0:`; sticks on
+  the Pi 3 and Zero 2 W. Images on a stick work since v2.05
+  ([docs/USB-STICK.md](docs/USB-STICK.md)).
 - **RTG:** a blitter for the uaegfx card.

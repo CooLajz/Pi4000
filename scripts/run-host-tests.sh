@@ -114,6 +114,7 @@ for src in tests/*.c; do
             extra="-DBM_ANET_HOST_TEST -DASMSTUB(...)=((void)0) -Itools/tests/net -Imachine/arm -I$T" ;;
         test_rc13_drive_id) extra="-DFRF_VIRTUAL_AGA=1 machine/core/src/disk.c" ;;
     esac
+    case "$name" in test_chd|test_configs|test_long_names|test_many_drives) extra="$extra tools/tests/stub/no_usb.c" ;; esac   # v2.05
     # shellcheck disable=SC2086
     if gcc -std=gnu11 -O1 -w $INC "$src" $extra -o "$T/t" -lm > "$T/out" 2>&1; then
         (cd "$T" && timeout 60 ./t > out 2>&1 < /dev/null); result "$name" $? "$T/out"

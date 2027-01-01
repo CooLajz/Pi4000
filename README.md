@@ -160,7 +160,9 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   In `amiga/hdd/tools/waitnet`, copy it to `C:` once
 - **USB sticks** (v1.57, Pi 4/400/500): a FAT32 or exFAT stick appears on the
   Workbench as its own drive `USB0:` – mounted and ejected in F11 → Drives →
-  USB stick, or by itself when plugged in. Read-only for now
+  USB stick, or by itself when plugged in (read-only). **Hard disk images, CDs
+  and floppies on the stick** can be used like those on the card, also to start
+  the Amiga from (v2.05, not tried on a real Pi yet)
   ([docs/USB-STICK.md](docs/USB-STICK.md))
 - **Atari joysticks on the GPIO pins** (v1.57, Pi 4/400, by
   mcgurk): one or two Commodore/Atari joysticks through a BMC64-style adapter,
@@ -274,7 +276,7 @@ menu), **F11**/**F12** close at once. Held arrow keys repeat.
 | System | Kickstart, CPU (always 68040 JIT), CPU speed (full or like a real 68000 to 68060; also from the Shell with `CPUSpeed`), Chip RAM speed (real 7 MHz like an A4000, or fast like Amiberry/WinUAE), Pi clock, measured clock and temperature, chipset AGA/ECS, video standard PAL/NTSC, Quick start, Compatibility (off, or UAE for software that looks for it, such as Coffin), Amiga reset, Log (writes `amiga/sys/log.txt`, for reports), Pi4000 update |
 | Memory | Chip RAM, Fast RAM (Max, or 8 MB Zorro II for old programs with 24-bit addresses), Zorro III RAM (128 MB), Emu68 RAM (the Pi's RAM, about 880 MB) – each free / total |
 | Display | Scanlines, shape, CRT mask, look, size, scale, brightness, gamma, flicker fixer, softening (Soft H/V), HDMI output, Smooth scrolling (no picture shown twice; the Amiga follows the display, or HDMI lockstep), Monitor (the Pi's temperature and frames per second in the top right corner: green, yellow at the temperature limit, red while the Pi throttles or gets too little voltage) |
-| Drives | Number of floppy drives, floppy turbo, hard disks DH0–DH15, the CD drive CD0 (the disc changes at once), the USB stick (mount / eject, automatic), make a new hard disk (an .hdf or a folder) |
+| Drives | Number of floppy drives, floppy turbo, hard disks DH0–DH15, the CD drive CD0 (the disc changes at once), the USB stick (mount / eject, automatic), make a new hard disk (an .hdf or a folder). Images on a USB stick are in the same lists, with `USB:` in front |
 | Controller | Amiga port, fire, fire 2, jump, autofire, setups under your own names, keyboard joystick, mouse speed |
 | CD32 pad | The CD32 pad on or off, which button of your controller is which, the button that opens this menu |
 | CD32 pad | CD32 pad with seven buttons on or off; off: set up your own controller (which button is L1, R1, L2 ...) |
@@ -355,7 +357,7 @@ default applies.
   ([notes](docs/ZERO2W-COMPOSITE-USB-AUDIO.md))
 - **Raspberry Pi 4 / 400** – their own kernel (chosen automatically): SD card,
   USB keyboard and mouse, Bluetooth controllers, WLAN, HDMI sound, USB sound
-  cards and USB sticks (read-only). [USB controller support](docs/SETUP.md#usb-controllers-on-pi-4-and-pi-400)
+  cards and USB sticks. [USB controller support](docs/SETUP.md#usb-controllers-on-pi-4-and-pi-400)
   includes the Microsoft Xbox 360 Wireless Gaming Receiver, wired Xbox 360
   input and standalone HID joysticks and gamepads with unnumbered reports.
 - **Raspberry Pi 500** – supported since v1.44, with a kernel of its own

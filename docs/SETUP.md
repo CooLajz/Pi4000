@@ -145,6 +145,9 @@ DH4 and up appear there as soon as the one before is in use.
 An image may be one folder deeper (`amiga/hdf/ClassicWB/System.hdf`). In
 `amiga/hdd` every folder is a drive of its own; loose files there are not.
 
+An image may also be on a USB stick (v2.05, Pi 4, 400 and 500), and the Amiga
+can start from it: [USB-STICK.md](USB-STICK.md).
+
 ### Use an image or folder you already have
 
 1. Copy it onto the card as in the table.

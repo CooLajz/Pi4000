@@ -109,12 +109,53 @@ static int board_up(void)                    /* what a PC's BIOS does: find, pla
 }
 static uintptr_t controller_at(unsigned n) { return 0x10000000ul + n * 0x10000u; }
 
+/* v2.05: another core asks for sectors of a USB stick, as core 2 does on the Pi:
+   what the stick's file holds, written, read back, and after it was pulled */
+static uint8_t sb[200 * 512] __attribute__((aligned(64)));
+static uint8_t pat(uint32_t i, uint32_t k) { return (uint8_t)(i * 7u + (i >> 9) * 13u + k); }
+static int is_pat(uint32_t lba, uint32_t n, uint32_t k)
+{
+    for (uint32_t i = 0; i < n * 512u; i++) if (sb[i] != pat(lba * 512u + i, k)) return 0;
+    return 1;
+}
+void asker_main(void)
+{
+    int bad = 0, w = bm_usb_boot_wait();
+    __atomic_store_n(&bm_m68k_start_tick, 1, __ATOMIC_RELEASE);
+    uint32_t g = bm_usb.gen;
+    kprintf("STICK %d %u\n", w, bm_usb.blocks);
+    for (uint32_t l = 0; l < 4000; l += 199) if (bm_usb_io(0, l, 199, sb, BM_USB_RD) || !is_pat(l, 199, 0)) bad |= 1;
+    for (uint32_t n = 1; n <= 200; n += 33) {
+        for (uint32_t i = 0; i < n * 512u; i++) sb[i] = pat((1000 + n) * 512u + i, 99);
+        if (bm_usb_io(g, 1000 + n, n, sb, BM_USB_WR)) bad |= 2;
+        for (uint32_t i = 0; i < n * 512u; i++) sb[i] = 0;
+        if (bm_usb_io(g, 1000 + n, n, sb, BM_USB_RD) || !is_pat(1000 + n, n, 99)) bad |= 4;
+    }
+    if (bm_usb_io(g, 0, 0, 0, BM_USB_SYNC)) bad |= 8;
+    if (bm_usb_io(g + 1, 500, 1, sb, BM_USB_WR) != -1 || bm_usb_io(g, bm_usb.blocks - 1, 2, sb, BM_USB_WR) != -1) bad |= 16;
+    kprintf("STICK DONE %d\n", bad);
+    uint32_t ok = 0;
+    while (!bm_usb_io(g, 2000, 128, sb, BM_USB_RD)) { ok++; for (uint64_t e = now() + hz() / 50; now() < e; ) ; }
+    kprintf("STICK GONE after %s\n", ok ? "many reads" : "none");
+    while (bm_usb_io(0, 2000, 1, sb, BM_USB_RD)) for (uint64_t e = now() + hz() / 50; now() < e; ) ;
+    kprintf("STICK BACK old %d new %d\n", bm_usb_io(g, 2000, 1, sb, BM_USB_WR), bm_usb_io(bm_usb.gen, 0, 4, sb, BM_USB_RD) || !is_pat(0, 4, 0));
+    for (;;) __asm__ volatile("wfe");
+}
+__asm__(".globl asker_entry; asker_entry: movz x0, #0x4500, lsl #16; mov sp, x0; mrs x1, sctlr_el1; orr x1, x1, #(1 << 25); msr sctlr_el1, x1; isb; bl asker_main; 1: b 1b");
+extern void asker_entry(void);
+static void asker_start(void)
+{
+    register uint64_t x0 __asm__("x0") = 0xc4000003u, x1 __asm__("x1") = 2, x2 __asm__("x2") = (uintptr_t)asker_entry, x3 __asm__("x3") = 0;
+    __asm__ volatile("hvc #0" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x3) : "memory");
+    kprintf("core 2: %d\n", (int)x0);
+}
+
 void test_main(void)
 {
     pi500_usb_start();
     kprintf("SHOW\n");
     for (uint64_t e = now() + 4 * hz(); now() < e; ) pi500_usb_show();
     kprintf("RUN\n");
-    bm_m68k_start_tick = 1;
+    asker_start();                                   /* sets bm_m68k_start_tick */
     bm_xhci_main();
 }

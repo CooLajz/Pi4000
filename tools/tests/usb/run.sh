@@ -37,3 +37,22 @@ mkfs.exfat -q -L EXSTICK "$T/p.img" >/dev/null
 dd if="$T/p.img" of="$T/exfat.img" bs=1M seek=1 conv=notrunc status=none
 truncate -s 16M "$T/empty.img"
 "$T/u" "$T/sd.img" "$T/fat32.img" "$T/exfat.img" "$T/empty.img" "$T/game.lha"
+# v2.05: hard disks, CDs and floppies on the stick, with the real menu code
+sed 's/__asm__ volatile(/ASMSTUB(/g' "$A/bm_cfg.c" > "$T/bm_cfg_host.c"
+gcc -O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=undefined -DBM_CFG_HOST_TEST -DBM_FAT_HOST_TEST -DASMSTUB\(...\)='((void)0)' \
+    -ffunction-sections -fdata-sections -Wl,--gc-sections -I"$top/tools/tests/stub" -I"$A" -I"$T" -o "$T/h" "$here/usbhd_test.c" \
+    "$top/tools/tests/sd_file.c" "$A/bm_fat.c" "$A/bm_fat_usb.c" "$T/bm_hd_host.c" "$T/bm_cd_host.c" "$top/tools/tests/stub/no_chd.c" $EXTRA
+mmd -i "$T/c.img" ::amiga/config ::amiga/hdf ::amiga/hdd ::amiga/hdd/Folder ::amiga/adf
+python3 - "$T" <<'P'
+import sys
+t = sys.argv[1]
+open(t + "/Card.hdf", "wb").write(b"\xca" * (1 << 20)); open(t + "/Card.adf", "wb").write(b"\xcb" * 901120); open(t + "/A4000.uae", "w").write("chipset=aga\n")
+P
+mcopy -i "$T/c.img" "$T/Card.hdf" ::amiga/hdf/; mcopy -i "$T/c.img" "$T/Card.adf" ::amiga/adf/; mcopy -i "$T/c.img" "$T/A4000.uae" ::amiga/config/
+mmove -i "$T/c.img" ::amiga/iso/test.iso ::amiga/iso/card.iso
+dd if="$T/c.img" of="$T/sd.img" bs=1M seek=1 conv=notrunc status=none
+for n in 1 2; do
+    dd if=/dev/zero of="$T/f$n.img" bs=1M count=64 status=none; mkfs.vfat -F 32 -n STICK "$T/f$n.img" >/dev/null
+    dd if=/dev/zero of="$T/x$n.img" bs=1M count=64 status=none; mkfs.exfat -q -L STICK "$T/x$n.img" >/dev/null
+done
+ASAN_OPTIONS=detect_leaks=0 "$T/h" "$T/sd.img" "$T/f1.img" "$T/f2.img" "$T/x1.img" "$T/x2.img" | grep -v '^\['

@@ -2529,6 +2529,7 @@ void boot(void *dtree)
        ready (aga_kbd_allowed), the welcome window never came and the USB
        core (bm_xhci.c) waited for ever */
     { extern void bm_usb_wait(void) __attribute__((weak)); if (bm_usb_wait) bm_usb_wait(); }   /* v1.77 */
+    { extern void bm_cfg_boot_usb(void); bm_cfg_boot_usb(); }   /* v2.05: drives on the USB stick */
     { extern volatile uint64_t bm_m68k_start_tick; uint64_t t; __asm__ volatile("mrs %0, CNTVCT_EL0" : "=r"(t));
       __atomic_store_n(&bm_m68k_start_tick, t, __ATOMIC_RELEASE); }
 #endif

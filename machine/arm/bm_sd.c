@@ -657,6 +657,7 @@ void bm_pi_reboot(void)
         if (bm_wlan_sign_off) bm_wlan_sign_off();
     }
     sd_last_flush();
+    { extern void bm_usb_last_sync(void) __attribute__((weak)); if (bm_usb_last_sync) bm_usb_last_sync(); }   /* v2.05 */
     volatile uint32_t *rstc = (volatile uint32_t *)(PM_BASE + 0x1c);
     volatile uint32_t *wdog = (volatile uint32_t *)(PM_BASE + 0x24);
 #ifdef __AARCH64EB__
@@ -677,6 +678,7 @@ void bm_pi_reboot(void)
 void bm_pi_poweroff(void)
 {
     sd_last_flush();
+    { extern void bm_usb_last_sync(void) __attribute__((weak)); if (bm_usb_last_sync) bm_usb_last_sync(); }
     volatile uint32_t *rstc = (volatile uint32_t *)(PM_BASE + 0x1c);
     volatile uint32_t *rsts = (volatile uint32_t *)(PM_BASE + 0x20);
     volatile uint32_t *wdog = (volatile uint32_t *)(PM_BASE + 0x24);

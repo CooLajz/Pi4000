@@ -33,5 +33,55 @@
 
 #include "bm_fat.c"
 
-int ufat_dev_read(uint32_t lba, uint32_t count, void *buf) { return bm_usb_io(lba, count, buf, 0); }
-int ufat_dev_write(uint32_t lba, uint32_t count, const void *buf) { return bm_usb_io(lba, count, (void *)buf, 1); }
+/* a kernel without the driver for sticks (Pi 3), and the tests on the PC */
+__attribute__((weak)) volatile struct bm_usb_stick bm_usb;
+__attribute__((weak)) volatile int bm_usb_host;                    /* bm_xhci.c: 1 */
+__attribute__((weak)) int bm_usb_io(uint32_t g, uint32_t lba, uint32_t n, void *buf, int op) { (void)g; (void)lba; (void)n; (void)buf; (void)op; return -1; }
+__attribute__((weak)) int bm_usb_boot_wait(void) { return bm_usb.state == BM_USB_READY; }
+
+int ufat_dev_read(uint32_t lba, uint32_t count, void *buf) { return bm_usb_io(0, lba, count, buf, BM_USB_RD); }
+/* the stick's file system itself is never written: only sectors inside a hard
+   disk image are (bm_hd.c), and those do not come this way */
+int ufat_dev_write(uint32_t lba, uint32_t count, const void *buf)
+{
+#ifdef BM_FAT_HOST_TEST
+    return bm_usb_io(0, lba, count, (void *)buf, BM_USB_WR);        /* the tests make their sticks */
+#else
+    (void)lba; (void)count; (void)buf;
+    return -1;
+#endif
+}
+
+/* v2.05: for all who want files of the stick: mounted once for each stick */
+static uint32_t fs_gen, fs_id;
+static int fs_rc = -1;
+static uint32_t id_of(uint32_t h, uint32_t lba)
+{
+    const uint8_t *s = load(lba);
+    for (int i = 0; s && i < 512; i++) {
+        if (lba == f_part && f_exfat && (i == 106 || i == 107 || i == 112)) continue;   /* "in use" and "how full", which a PC changes */
+        if (lba == f_part && !f_exfat && i == 65) continue;
+        h = (h ^ s[i]) * 16777619u;
+    }
+    return h;
+}
+int bm_usb_fs(void)
+{
+    fat_lock();
+    uint32_t g = __atomic_load_n(&bm_usb.gen, __ATOMIC_ACQUIRE);
+    if (bm_usb.state != BM_USB_READY) { fat_unlock(); return -1; }
+    if (g != fs_gen || fs_rc) {
+        fat_invalidate_nl();
+        fs_rc = fat_mount_nl(0);
+        fs_id = 0;
+        if (!fs_rc) {
+            fs_id = id_of(2166136261u ^ bm_usb.blocks, 0);
+            if (f_part) fs_id = id_of(fs_id, f_part);
+        }
+        fs_gen = g;
+    }
+    int r = fs_rc;
+    fat_unlock();
+    return r;
+}
+uint32_t bm_usb_id(void) { return fs_id; }

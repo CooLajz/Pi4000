@@ -10,6 +10,7 @@
 #include "frf_cpu_speed.h"
 #include "bm_sd.h"
 #include "bm_fat.h"
+#include "bm_any.h"
 #include <stddef.h>
 #include <string.h>
 
@@ -1205,11 +1206,17 @@ static int flp_more(void)
     return 0;
 }
 
+/* what Windows keeps on every stick */
+static int usb_pc_folder(const char *n) { return n[0] == '$' || ieq(n, "System Volume Information"); }
+/* v2.05: the USB stick has a file system we can read (not on the Pi 3) */
+static int usb_there(void) { return bm_usb_host && bm_usb.state == BM_USB_READY && !bm_usb_fs(); }
+
 static int flp_cb(const bm_file_t *f, void *v)
 {
     int vol = v != NULL;                        /* listing amiga/hdd: folders are drives */
     if (nflp >= flp_room && flp_more()) { kprintf("[BM-CFG] %s: only the first %d entries are listed\n", flp_dir, nflp); return 1; }
     if (f->name[0] == '_' || f->name[0] == '.') return 0;   /* _info.txt, hidden */
+    if (f->is_dir && usb_pc_folder(f->name)) return 0;
     if (vol) {
         if (!f->is_dir) return 0;
         scopy(flp[nflp].name, f->name, sizeof flp[0].name);
@@ -1228,9 +1235,10 @@ static int flp_cb(const bm_file_t *f, void *v)
     return 0;
 }
 
+static int flp_rank(const flp_ent_t *e) { return e->dir == 3 ? 0 : e->dir == 1 ? 1 : 2; }   /* the stick, folders, disks */
 static int flp_less(const flp_ent_t *a, const flp_ent_t *b)
 {
-    if ((a->dir == 1) != (b->dir == 1)) return a->dir == 1;
+    if (flp_rank(a) != flp_rank(b)) return flp_rank(a) < flp_rank(b);
     for (int i = 0;; i++) {
         char x = lc(a->name[i]), y = lc(b->name[i]);
         if (x != y || !x) return x < y;
@@ -1252,7 +1260,13 @@ int bm_flp_list(void)
 {
     if (!sd_ok || !flp) return -1;
     nflp = 0;
-    int rc = bm_fat_list(flp_dir, flp_cb, NULL);
+    if (bm_flp_on_usb() && !usb_there()) scopy(flp_dir, "amiga/adf", sizeof flp_dir);     /* the stick is gone */
+    int rc = any_list(flp_dir, flp_cb, NULL);
+    if (bm_flp_at_root() && !flp_hdf && usb_there() && (nflp < flp_room || !flp_more())) {   /* v2.05: the USB stick, as a folder on top */
+        scopy(flp[nflp].name, lang_en ? "USB stick" : "USB-Stick", sizeof flp[0].name);
+        flp[nflp++].dir = 3;
+        if (rc < 0) rc = 0;
+    }
     if (flp_hdf) {                              /* + the folders of amiga/hdd */
         int r2 = bm_fat_list("amiga/hdd", flp_cb, (void *)1);
         if (rc < 0 && r2 < 0) return rc;
@@ -1265,9 +1279,20 @@ int bm_flp_list(void)
 }
 int  bm_flp_count(void) { return nflp; }
 const char *bm_flp_name(int i) { return i >= 0 && i < nflp ? flp[i].name : ""; }
-int  bm_flp_is_dir(int i) { return i >= 0 && i < nflp && flp[i].dir == 1; }
+int  bm_flp_is_dir(int i) { return i >= 0 && i < nflp && (flp[i].dir == 1 || flp[i].dir == 3); }
+int  bm_flp_is_usb(int i) { return i >= 0 && i < nflp && flp[i].dir == 3; }
+int  bm_flp_on_usb(void) { return any_usb(flp_dir) != NULL; }
 int  bm_flp_is_vol(int i) { return i >= 0 && i < nflp && flp[i].dir == 2; }
-const char *bm_flp_dir(void) { return flp_dir + 6; }        /* without "amiga/" */
+const char *bm_flp_dir(void)                /* without "amiga/"; "USB", "USB/Games" */
+{
+    static char d[PATH_N];
+    const char *u = any_usb(flp_dir);
+    if (!u) return flp_dir + 6;
+    if (ieqn(u, "amiga/adf", 9) && (!u[9] || u[9] == '/')) u += 9;
+    scopy(d, u[0] && u[0] != '/' ? "USB/" : "USB", sizeof d);
+    sappend(d, u, sizeof d);
+    return d;
+}
 int  bm_flp_at_root(void) { return ieq(flp_dir, flp_hdf ? "amiga/hdf" : "amiga/adf"); }
 void bm_flp_root(int hdf)
 {
@@ -1306,7 +1331,7 @@ static int hdf_line_is(const char *q, int u, const char **path, int *pathn)
 
 const char *bm_hdf_drive_name(int u)
 {
-    static char n[BM_HD_N][2 * NAME_N + 4];
+    static char n[BM_HD_N][2 * NAME_N + 12];
     if (u < 0 || u >= BM_HD_N || cur_cfg < 0) return "";
     n[u][0] = 0;
     for (const char *p = cfgs[cur_cfg].text; p && *p; ) {
@@ -1317,10 +1342,13 @@ const char *bm_hdf_drive_name(int u)
         int kind = hdf_line_is(q, u, &path, &pn);
         if (kind) {
             int b = 0;
-            if (kind == 1 && pn > 10 && ieqn(path, "amiga/hdf/", 10)) b = 10;   /* "SUB/FILE.HDF" */
+            const char *us = kind == 1 && pn > 4 ? any_usb(path) : NULL;         /* v2.05: "USB: FILE.HDF" */
+            if (us) b = pn > 14 && ieqn(us, "amiga/hdf/", 10) ? 14 : 4;
+            else if (kind == 1 && pn > 10 && ieqn(path, "amiga/hdf/", 10)) b = 10;   /* "SUB/FILE.HDF" */
             else for (int i = 0; i < pn; i++) if (path[i] == '/' || path[i] == '\\' || path[i] == ':') b = i + 1;
             int k = 0;
             if (kind == 2) n[u][k++] = '[';
+            if (us) for (const char *s = "USB: "; *s; s++) n[u][k++] = *s;
             for (int i = b; i < pn && k < (int)sizeof n[0] - 2; i++) n[u][k++] = path[i];
             if (kind == 2) n[u][k++] = ']';
             n[u][k] = 0;
@@ -1333,8 +1361,8 @@ const char *bm_hdf_drive_name(int u)
 /* ---- hard drives in the F11 menu (like BMCA's "Festplatten" rows) -------
    The choices: off, every .hdf in amiga/hdf, every folder in amiga/hdd.
    Choosing edits the .uae in memory; "Save" writes it and restarts. */
-#define HDC_MAX 96
-typedef struct { char name[2 * NAME_N]; uint8_t vol; } hdc_t;      /* "FOLDER/FILE" */
+#define HDC_MAX 192
+typedef struct { char name[2 * NAME_N]; uint8_t vol, usb; } hdc_t; /* "FOLDER/FILE"; usb: 1 in the stick's amiga/hdf (iso), 2 its top folder */
 static hdc_t *hdc;
 static int    nhdc;
 
@@ -1343,12 +1371,13 @@ static int    nhdc;
 static char hdc_sub[16][NAME_N];
 static int  nhdc_sub;
 static const char *hdc_prefix;
+static uint8_t hdc_usb;                                            /* what is being listed */
 static int hdc_cb(const bm_file_t *f, void *v)
 {
     int vol = v == (void *)1;
     if (nhdc >= HDC_MAX || f->name[0] == '.' || f->name[0] == '_') return 0;
     if (!vol && f->is_dir) {                      /* look into it afterwards */
-        if (!hdc_prefix && nhdc_sub < 16) scopy(hdc_sub[nhdc_sub++], f->name, sizeof hdc_sub[0]);
+        if (!hdc_prefix && hdc_usb < 2 && nhdc_sub < 16) scopy(hdc_sub[nhdc_sub++], f->name, sizeof hdc_sub[0]);
         return 0;
     }
     if (vol != !!f->is_dir) return 0;
@@ -1358,11 +1387,15 @@ static int hdc_cb(const bm_file_t *f, void *v)
     if (hdc_prefix) { scopy(hdc[nhdc].name, hdc_prefix, sizeof hdc[0].name); sappend(hdc[nhdc].name, "/", sizeof hdc[0].name); }
     sappend(hdc[nhdc].name, f->name, sizeof hdc[0].name);
     hdc[nhdc].vol = (uint8_t)vol;
+    hdc[nhdc].usb = hdc_usb;
+    if (hdc_usb == 2)                             /* the same name in its amiga/hdf: that one */
+        for (int i = 0; i < nhdc; i++) if (hdc[i].usb == 1 && ieq(hdc[i].name, hdc[nhdc].name)) return 0;
     nhdc++;
     return 0;
 }
 static int hdc_less(const hdc_t *a, const hdc_t *b)
 {
+    if (!a->usb != !b->usb) return !a->usb;       /* the card's first */
     for (int i = 0;; i++) {
         char x = lc(a->name[i]), y = lc(b->name[i]);
         if (x != y || !x) return x < y;
@@ -1374,15 +1407,23 @@ int bm_osd_hd_scan(void)
     if (!sd_ok) return -1;
     if (!hdc) hdc = bm_alloc(HDC_MAX * sizeof *hdc);
     if (!hdc) return -1;
-    nhdc = 0; nhdc_sub = 0; hdc_prefix = NULL;
-    bm_fat_list("amiga/hdf", hdc_cb, NULL);
-    for (int i = 0; i < nhdc_sub; i++) {
-        char p[PATH_N] = "amiga/hdf/";
-        sappend(p, hdc_sub[i], sizeof p);
-        hdc_prefix = hdc_sub[i];
-        bm_fat_list(p, hdc_cb, (void *)2);
+    nhdc = 0;
+    for (hdc_usb = 0; hdc_usb < (usb_there() ? 2 : 1); hdc_usb++) {      /* v2.05: 1 = the USB stick */
+        const char *top = hdc_usb ? "usb:amiga/hdf" : "amiga/hdf";
+        nhdc_sub = 0; hdc_prefix = NULL;
+        any_list(top, hdc_cb, NULL);
+        for (int i = 0; i < nhdc_sub; i++) {
+            char p[PATH_N];
+            scopy(p, top, sizeof p);
+            sappend(p, "/", sizeof p);
+            sappend(p, hdc_sub[i], sizeof p);
+            hdc_prefix = hdc_sub[i];
+            any_list(p, hdc_cb, (void *)2);
+        }
+        hdc_prefix = NULL;
     }
-    hdc_prefix = NULL;
+    if (hdc_usb == 2) any_list("usb:", hdc_cb, NULL);
+    hdc_usb = 0;
     bm_fat_list("amiga/hdd", hdc_cb, (void *)1);
     for (int i = 1; i < nhdc; i++) {
         hdc_t e = hdc[i];
@@ -1399,31 +1440,53 @@ void bm_osd_hd_choice_text(int i, char *buf, int n)
 {
     if (i <= 0 || i > nhdc) { scopy(buf, lang_en ? "Off" : "Aus", n); return; }
     if (hdc[i - 1].vol) { scopy(buf, "[", n); sappend(buf, hdc[i - 1].name, n); sappend(buf, "]", n); }
-    else scopy(buf, hdc[i - 1].name, n);
+    else { scopy(buf, hdc[i - 1].usb ? "USB: " : "", n); sappend(buf, hdc[i - 1].name, n); }
 }
 /* DHu now, as a choice index (0 off), or -1 for something not in the lists */
 int bm_osd_hd_get(int u)
 {
     const char *n = bm_hdf_drive_name(u);
     if (!n[0]) return 0;
-    int vol = n[0] == '[';
-    char nm[2 * NAME_N + 4];
-    scopy(nm, n + vol, sizeof nm);
+    int vol = n[0] == '[', usb = ieqn(n, "USB: ", 5);
+    char nm[2 * NAME_N + 12];
+    scopy(nm, n + (usb ? 5 : vol), sizeof nm);
     if (vol && nm[0]) nm[strlen(nm) - 1] = 0;
     for (int i = 0; i < nhdc; i++)
-        if (hdc[i].vol == vol && ieq(hdc[i].name, nm)) return i + 1;
+        if (hdc[i].vol == vol && !!hdc[i].usb == usb && ieq(hdc[i].name, nm)) return i + 1;
     return -1;
+}
+/* v2.05: "USB: Workb...h.hdf (missing)": something the stick does not have, or
+   there is no stick. n: the row's room */
+static void usb_missing(const char *name, char *buf, int n)
+{
+    const char *m = bm_lang_tr(lang_en ? " (missing)" : " (fehlt)");
+    int l = (int)strlen(name), room = n - 1 - 5 - (int)strlen(m);
+    scopy(buf, "USB: ", n);
+    if (room < 11) room = 11;
+    if (l <= room) sappend(buf, name, n);
+    else {
+        char h[64];
+        int head = room - 10;
+        if (head > (int)sizeof h - 1) head = (int)sizeof h - 1;
+        scopy(h, name, head + 1);
+        sappend(buf, h, n);
+        sappend(buf, "...", n);
+        sappend(buf, name + l - 7, n);
+    }
+    sappend(buf, m, n);
 }
 void bm_osd_hd_text(int u, char *buf, int n)
 {
-    char t[2 * NAME_N + 4];
+    char t[2 * NAME_N + 12];
     int i = bm_osd_hd_get(u);
+    if (i < 0 && ieqn(bm_hdf_drive_name(u), "USB: ", 5)) { usb_missing(bm_hdf_drive_name(u) + 5, buf, n); return; }
     if (i >= 0) bm_osd_hd_choice_text(i, t, sizeof t);
     else scopy(t, bm_hdf_drive_name(u), sizeof t);
     const char *b = t;
     if ((int)strlen(t) >= n)                       /* too long for the row: the file alone */
         for (const char *p = t; *p; p++) if (*p == '/') b = p + 1;
-    scopy(buf, b, n);
+    if (b != t && ieqn(t, "USB: ", 5)) { scopy(buf, "USB: ", n); sappend(buf, b, n); }
+    else scopy(buf, b, n);
 }
 /* How many DH rows the menu shows: DH0-DH3 as ever, and as soon as the last of
    them is in use one more, up to DH15. While the menu stays open a row that
@@ -1473,7 +1536,7 @@ int bm_osd_hd_set(int u, int i)
         } else {
             scopy(line, "hardfile2=rw,DH", sizeof line);
             sappend(line, no, sizeof line);
-            sappend(line, ":amiga/hdf/", sizeof line);
+            sappend(line, h->usb == 2 ? ":usb:" : h->usb ? ":usb:amiga/hdf/" : ":amiga/hdf/", sizeof line);
             sappend(line, h->name, sizeof line);
             sappend(line, u == 0 ? ",0,0,0,512,0,,uae" : ",0,0,0,512,-1,,uae", sizeof line);
             sappend(line, no, sizeof line);
@@ -1515,7 +1578,7 @@ static int cdc_cb(const bm_file_t *f, void *v)
     (void)v;
     if (ncdc >= CDC_MAX || f->name[0] == '.' || f->name[0] == '_') return 0;
     if (f->is_dir) {
-        if (!cdc_prefix && ncdc_sub < 16) scopy(cdc_sub[ncdc_sub++], f->name, sizeof cdc_sub[0]);
+        if (!cdc_prefix && hdc_usb < 2 && ncdc_sub < 16) scopy(cdc_sub[ncdc_sub++], f->name, sizeof cdc_sub[0]);
         return 0;
     }
     if (!cdlist_takes(f->name, f->size)) return 0;
@@ -1523,15 +1586,18 @@ static int cdc_cb(const bm_file_t *f, void *v)
     if (cdc_prefix) { scopy(cdc[ncdc].name, cdc_prefix, sizeof cdc[0].name); sappend(cdc[ncdc].name, "/", sizeof cdc[0].name); }
     sappend(cdc[ncdc].name, f->name, sizeof cdc[0].name);
     cdc[ncdc].vol = 0;
+    cdc[ncdc].usb = hdc_usb;
+    if (hdc_usb == 2)
+        for (int i = 0; i < ncdc; i++) if (cdc[i].usb == 1 && ieq(cdc[i].name, cdc[ncdc].name)) return 0;
     ncdc++;
     return 0;
 }
 /* "x.bin" has a "x.cue" in the list? (then the .cue is the disc) */
-static int cdc_has_cue(const char *bin)
+static int cdc_has_cue(const char *bin, int usb)
 {
     int l = (int)strlen(bin);
     for (int i = 0; i < ncdc; i++)
-        if ((int)strlen(cdc[i].name) == l && cdlist_ext(cdc[i].name, ".cue") && ieqn(cdc[i].name, bin, l - 4)) return 1;
+        if (cdc[i].usb == usb && (int)strlen(cdc[i].name) == l && cdlist_ext(cdc[i].name, ".cue") && ieqn(cdc[i].name, bin, l - 4)) return 1;
     return 0;
 }
 int bm_osd_cd_scan(void)
@@ -1540,18 +1606,26 @@ int bm_osd_cd_scan(void)
     if (!cdc) cdc = bm_alloc(CDC_MAX * sizeof *cdc);
     if (!cdc) return -1;
     if (!cd_want_ok) { scopy(cd_want, bm_cd_path(0), sizeof cd_want); cd_want_ok = 1; }
-    ncdc = 0; ncdc_sub = 0; cdc_prefix = NULL;
-    bm_fat_list("amiga/iso", cdc_cb, NULL);
-    for (int i = 0; i < ncdc_sub; i++) {
-        char p[PATH_N] = "amiga/iso/";
-        sappend(p, cdc_sub[i], sizeof p);
-        cdc_prefix = cdc_sub[i];
-        bm_fat_list(p, cdc_cb, NULL);
+    ncdc = 0;
+    for (hdc_usb = 0; hdc_usb < (usb_there() ? 2 : 1); hdc_usb++) {      /* v2.05: 1 = the USB stick */
+        const char *top = hdc_usb ? "usb:amiga/iso" : "amiga/iso";
+        ncdc_sub = 0; cdc_prefix = NULL;
+        any_list(top, cdc_cb, NULL);
+        for (int i = 0; i < ncdc_sub; i++) {
+            char p[PATH_N];
+            scopy(p, top, sizeof p);
+            sappend(p, "/", sizeof p);
+            sappend(p, cdc_sub[i], sizeof p);
+            cdc_prefix = cdc_sub[i];
+            any_list(p, cdc_cb, NULL);
+        }
+        cdc_prefix = NULL;
     }
-    cdc_prefix = NULL;
+    if (hdc_usb == 2) any_list("usb:", cdc_cb, NULL);
+    hdc_usb = 0;
     int k = 0;                                     /* a .bin with its .cue: only the .cue */
     for (int i = 0; i < ncdc; i++)
-        if (!cdlist_ext(cdc[i].name, ".bin") || !cdc_has_cue(cdc[i].name)) cdc[k++] = cdc[i];
+        if (!cdlist_ext(cdc[i].name, ".bin") || !cdc_has_cue(cdc[i].name, cdc[i].usb)) cdc[k++] = cdc[i];
     ncdc = k;
     for (int i = 1; i < ncdc; i++) {
         hdc_t e = cdc[i];
@@ -1565,14 +1639,20 @@ int bm_osd_cd_choices(void) { return ncdc + 1; }              /* 0 = empty */
 void bm_osd_cd_choice_text(int i, char *buf, int n)
 {
     if (i <= 0 || i > ncdc) { scopy(buf, lang_en ? "Empty" : "Leer", n); return; }
-    scopy(buf, cdc[i - 1].name, n);
+    scopy(buf, cdc[i - 1].usb ? "USB: " : "", n);
+    sappend(buf, cdc[i - 1].name, n);
+}
+static void cdc_path(int i, char *p, int n)
+{
+    scopy(p, cdc[i].usb == 2 ? "usb:" : cdc[i].usb ? "usb:amiga/iso/" : "amiga/iso/", n);
+    sappend(p, cdc[i].name, n);
 }
 int bm_osd_cd_get(void)
 {
     if (!cd_want[0]) return 0;
     for (int i = 0; i < ncdc; i++) {
-        char p[PATH_N] = "amiga/iso/";
-        sappend(p, cdc[i].name, sizeof p);
+        char p[PATH_N];
+        cdc_path(i, p, sizeof p);
         if (ieq(p, cd_want)) return i + 1;
     }
     return -1;
@@ -1580,16 +1660,20 @@ int bm_osd_cd_get(void)
 void bm_osd_cd_text(char *buf, int n)
 {
     if (!cd_want[0]) { scopy(buf, lang_en ? "Empty" : "Leer", n); return; }
-    const char *b = cd_want + 10;                  /* without "amiga/iso/" */
+    const char *us = any_usb(cd_want), *b = us ? us : cd_want;
+    if (ieqn(b, "amiga/iso/", 10)) b += 10;
+    if (us && bm_osd_cd_get() < 0) { usb_missing(b, buf, n); return; }
+    if (us) n -= 5;
     if ((int)strlen(b) >= n) for (const char *p = b; *p; p++) if (*p == '/') b = p + 1;
-    scopy(buf, b, n);
+    if (us) { scopy(buf, "USB: ", n + 5); sappend(buf, b, n + 5); }
+    else scopy(buf, b, n);
 }
 /* in the drive at once, and into the .uae */
 int bm_osd_cd_set(int i)
 {
     if (!sd_ok || i < 0 || i > ncdc) return -1;
     char p[PATH_N] = "";
-    if (i > 0) { scopy(p, "amiga/iso/", sizeof p); sappend(p, cdc[i - 1].name, sizeof p); }
+    if (i > 0) cdc_path(i - 1, p, sizeof p);
     if (ieq(p, cd_want)) return 0;
     scopy(cd_want, p, sizeof cd_want);
     bm_cd_insert(p);
@@ -1613,8 +1697,15 @@ int  bm_osd_nfloppy_boot(void) { return nfloppy_boot; }
 int  bm_osd_hd_changed(void) { return hd_changed; }
 int  bm_flp_open(int i)
 {
+    if (bm_flp_is_usb(i)) {                      /* its amiga/adf, or else its top folder */
+        bm_file_t f;
+        scopy(flp_dir, any_find("usb:amiga/adf", &f) || !f.is_dir ? "usb:" : "usb:amiga/adf", sizeof flp_dir);
+        int r = bm_flp_list();
+        if (r < 0) { scopy(flp_dir, "amiga/adf", sizeof flp_dir); bm_flp_list(); }
+        return r;
+    }
     if (!bm_flp_is_dir(i) || strlen(flp_dir) + strlen(flp[i].name) + 2 > sizeof flp_dir) return -1;
-    sappend(flp_dir, "/", sizeof flp_dir);
+    if (flp_dir[strlen(flp_dir) - 1] != ':') sappend(flp_dir, "/", sizeof flp_dir);
     sappend(flp_dir, flp[i].name, sizeof flp_dir);
     int rc = bm_flp_list();
     if (rc < 0) bm_flp_up();
@@ -1623,8 +1714,13 @@ int  bm_flp_open(int i)
 int  bm_flp_up(void)
 {
     if (bm_flp_at_root()) return 0;
+    if (ieq(flp_dir, "usb:") || ieq(flp_dir, "usb:amiga/adf") || (bm_flp_on_usb() && !usb_there())) {   /* back to the card */
+        scopy(flp_dir, "amiga/adf", sizeof flp_dir);
+        return bm_flp_list();
+    }
     char *p = flp_dir + strlen(flp_dir);
-    while (p > flp_dir && *p != '/') p--;
+    while (p > flp_dir && *p != '/' && *p != ':') p--;
+    if (*p == ':') p++;
     *p = 0;
     return bm_flp_list();
 }
@@ -1632,16 +1728,17 @@ int  bm_flp_up(void)
 /* 1 in, -2 the disk in the drive is not saved or no ADF, -5 no memory, others: not read */
 static int load_adf(const char *path, int drive, int shared)
 {
-    extern int aga_disk_insert_image(int, const uint8_t *, uint32_t);
+    extern int aga_disk_insert_image(int, const uint8_t *, uint32_t, int);
     extern int aga_boot_insert_adf(int, const uint8_t *, uint32_t, int);
     bm_file_t f;
     if (!flp_buf) return -1;
-    int rc = bm_fat_find(path, &f);
+    const int usb = any_usb(path) != NULL;     /* v2.05: such a disk is write-protected - its stick may be gone when the Amiga writes */
+    int rc = any_find(path, &f);
     if (rc == 0 && (f.is_dir || (f.size != 901120u && f.size != 1802240u))) rc = -2;
-    if (rc == 0 && bm_fat_read(&f, flp_buf, f.size) != (int)f.size) rc = -3;
+    if (rc == 0 && any_file(usb, &f, flp_buf, (uint32_t)f.size) != (int)f.size) rc = -3;
     if (rc) return rc;
-    rc = shared ? aga_disk_insert_image(drive, flp_buf, f.size)
-                : (aga_boot_insert_adf(drive, flp_buf, f.size, 0) == 0 ? 1 : 0);   /* writable */
+    rc = shared ? aga_disk_insert_image(drive, flp_buf, f.size, usb)
+                : (aga_boot_insert_adf(drive, flp_buf, f.size, usb) == 0 ? 1 : 0);   /* the card's: writable */
     if (rc == 1) scopy(drv_path[drive], path, sizeof drv_path[0]);
     return rc == 1 ? 1 : rc == -2 ? -2 : rc == -3 ? -5 : -4;
 }
@@ -1655,7 +1752,7 @@ static volatile uint32_t wb_busy;
 int bm_adf_flush(int drive, int need_idle)
 {
     extern int aga_disk_writeback_take(int, int, uint8_t *, uint32_t, uint32_t *, uint8_t *);
-    if (!sd_ok || drive < 0 || drive > 3 || !drv_path[drive][0]) return 0;
+    if (!sd_ok || drive < 0 || drive > 3 || !drv_path[drive][0] || any_usb(drv_path[drive])) return 0;
     if (!wb_buf) return 0;
     if (__atomic_exchange_n(&wb_busy, 1u, __ATOMIC_ACQUIRE)) return -1;
     uint8_t bits[22];
@@ -1704,7 +1801,7 @@ static void block_sum(uint8_t *b, int at)        /* the long at 'at' makes the b
 }
 int bm_flp_new_blank(void)
 {
-    if (!sd_ok || !flp_buf || flp_hdf) return -1;
+    if (!sd_ok || !flp_buf || flp_hdf || bm_flp_on_usb()) return -1;
     uint8_t *d = flp_buf;
     memset(d, 0, 901120u);
     d[0] = 'D'; d[1] = 'O'; d[2] = 'S'; d[3] = 0;          /* bootblock: OFS, not bootable */
@@ -1864,7 +1961,7 @@ int bm_flp_insert(int i, int drive)
     if (drive < 0 || drive > 3 || drive == real_flp_boot || i < 0 || i >= nflp || flp[i].dir) return -1;
     char p[PATH_N + 100];
     scopy(p, flp_dir, sizeof p);
-    sappend(p, "/", sizeof p);
+    if (p[strlen(p) - 1] != ':') sappend(p, "/", sizeof p);
     sappend(p, flp[i].name, sizeof p);
     bm_adf_flush(drive, 0);                     /* what was written to the old one first */
     int rc = load_adf(p, drive, 1);
@@ -1896,7 +1993,7 @@ const char *bm_flp_drive_name(int drive)
     if (drive >= 0 && drive == real_flp_boot) return aga_disk_drive_present(drive) ? (lang_en ? "(real disk)" : "(echte Diskette)") : (lang_en ? "(real drive, empty)" : "(echtes Laufwerk, leer)");
     if (drive < 0 || drive > 3 || !aga_disk_drive_present(drive)) return "";
     const char *p = drv_path[drive], *b = p;
-    for (; *p; p++) if (*p == '/') b = p + 1;
+    for (; *p; p++) if (*p == '/' || *p == ':') b = p + 1;
     return b;
 }
 
@@ -1906,6 +2003,10 @@ static void boot_floppy(int d, const char *v)
 {
     char p[PATH_N + 100];
     if (!v[0]) return;
+    if (any_usb(v)) {
+        if (load_adf(v, d, 0) != 1) kprintf("[BM-CFG] floppy%d: %s not found\n", d, v);
+        return;
+    }
     if (ieqn(v, "amiga/adf/", 10)) { scopy(p, v, sizeof p); if (load_adf(p, d, 0) == 1) return; }
     const char *b = v;
     for (const char *q = v; *q; q++) if (*q == '/' || *q == '\\' || *q == ':') b = q + 1;
@@ -1914,6 +2015,14 @@ static void boot_floppy(int d, const char *v)
         kprintf("[BM-CFG] floppy%d: %s not found in amiga/adf\n", d, b);
 }
 
+static int usb_late;                        /* v2.05: 1 floppies, 2 hard disks or the CD on the stick */
+static int hd_wants_usb(const char *t)
+{
+    for (int u = 0; u < BM_HD_N; u++) if (ieqn(bm_hdf_drive_name(u), "USB: ", 5)) return 1;
+    char v[PATH_N + 8];
+    kv_get(t, "cdimage0", v, sizeof v);
+    return any_usb(v) != NULL;
+}
 void bm_osd_turbo_set(int on);
 void bm_osd_stereo_set(int i);
 void bm_osd_pseudo_step(int dir);
@@ -1967,14 +2076,41 @@ void bm_cfg_boot_late(void)
         char v[PATH_N], k[8] = "floppy0";
         k[6] = (char)('0' + d);
         kv_get(cfgs[cur_cfg].text, k, v, sizeof v);
+        if (any_usb(v)) { usb_late |= 1; continue; }     /* v2.05: once USB runs, below */
         boot_floppy(d, v);
         frf_boot_progress(30u + 2u * (unsigned)d);
     }
     {   /* hard disk images: noted now, handed to the Amiga by bmhd.device */
         extern void bm_hd_boot(const char *uae_text);
-        bm_hd_boot(cfgs[cur_cfg].text);
+        if (hd_wants_usb(cfgs[cur_cfg].text)) usb_late |= 2;
+        else bm_hd_boot(cfgs[cur_cfg].text);
     }
     frf_boot_progress(39);
+}
+/* v2.05: core 0, just before the Amiga is switched on. Only when the .uae has
+   a hard disk, the CD or a floppy on the USB stick: USB comes up now, and the
+   stick is waited for. Without one the Amiga starts all the same. */
+void bm_cfg_boot_usb(void)
+{
+    if (!usb_late) return;
+    extern void bm_hd_boot(const char *uae_text);
+    extern void frf_boot_task(const char *text, unsigned pct) __attribute__((weak));
+    int in = 0;
+    if (bm_usb_host) {
+        if (frf_boot_task && bm_usb.state != BM_USB_READY) frf_boot_task(bm_lang_tr(lang_en ? "Waiting for the USB stick" : "Warte auf den USB-Stick"), 0);
+        in = bm_usb_boot_wait();
+        if (frf_boot_task) frf_boot_task(0, 0);
+    }
+    kprintf("[BM-CFG] on the USB stick: %s%s%s\n", usb_late & 2 ? "drives " : "", usb_late & 1 ? "floppies " : "", in ? "- it is there" : "- NO STICK");
+    if (usb_late & 1)
+        for (int d = 0; in && d < nfloppy_boot; d++) {
+            char v[PATH_N], k[8] = "floppy0";
+            k[6] = (char)('0' + d);
+            kv_get(cfgs[cur_cfg].text, k, v, sizeof v);
+            if (d != real_flp_boot && any_usb(v)) boot_floppy(d, v);
+        }
+    if (usb_late & 2) bm_hd_boot(cfgs[cur_cfg].text);
+    usb_late = 0;
 }
 
 /* ---- F11 menu ---------------------------------------------------------- */

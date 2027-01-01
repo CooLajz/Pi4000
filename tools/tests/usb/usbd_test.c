@@ -31,8 +31,9 @@ int ufat_write_at(bm_file_t *f, uint64_t off, const void *data, uint32_t len);
 volatile struct bm_usb_stick bm_usb;
 volatile int bm_usb_host = 1;
 static FILE *stick; static int stick_fail, allow_write, nreads;
-int bm_usb_io(uint32_t lba, uint32_t n, void *buf, int wr)
+int bm_usb_io(uint32_t gen, uint32_t lba, uint32_t n, void *buf, int wr)
 {
+    if (gen && gen != bm_usb.gen) return -1;
     if (bm_usb.state != BM_USB_READY || !stick || stick_fail) return -1;
     if (wr && !allow_write) return -1;
     if (fseeko(stick, (off_t)lba * 512, SEEK_SET)) return -1;

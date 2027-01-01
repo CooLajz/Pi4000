@@ -4,7 +4,8 @@
 #   scripts/test-pi500-usb-qemu.sh [folder for the log]      default: work/out
 #
 # The driver alone, on a board with two USB 3 controllers: a keyboard on the
-# first, a mouse behind a hub on the second, a second mouse plugged in later.
+# first, a mouse behind a hub on the second, a second mouse plugged in later, and a
+# USB stick: read, written, pulled while it is read, put back (v2.05).
 # Needs qemu-system-arm and gcc-aarch64-linux-gnu.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; OUT="${1:-$ROOT/work/out}"; mkdir -p "$OUT"

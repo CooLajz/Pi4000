@@ -5,10 +5,13 @@ import json, re, socket, subprocess, sys, tempfile, time, os
 
 image, log = sys.argv[1:3]
 tmp = tempfile.mkdtemp()
-q = subprocess.Popen(['qemu-system-aarch64', '-M', 'virt,highmem=off', '-cpu', 'cortex-a72', '-m', '256', '-display', 'none',
+pat = lambda o, n, k: bytes((i * 7 + (i >> 9) * 13 + k) & 0xff for i in range(o, o + n))
+open(tmp + '/stick', 'wb').write(pat(0, 4 << 20, 0))
+q = subprocess.Popen(['qemu-system-aarch64', '-M', 'virt,highmem=off', '-cpu', 'cortex-a72', '-m', '256', '-smp', '3', '-accel', 'tcg,thread=single', '-display', 'none',
                       '-kernel', image, '-serial', f'file:{log}', '-qmp', f'unix:{tmp}/qmp,server=on,wait=off',
                       '-device', 'qemu-xhci,id=a', '-device', 'qemu-xhci,id=b',
-                      '-device', 'usb-kbd,bus=a.0', '-device', 'usb-hub,id=h,bus=b.0,port=1', '-device', 'usb-mouse,bus=b.0,port=1.2'])
+                      '-device', 'usb-kbd,bus=a.0', '-device', 'usb-hub,id=h,bus=b.0,port=1', '-device', 'usb-mouse,bus=b.0,port=1.2',
+                      '-blockdev', f'driver=file,node-name=st,filename={tmp}/stick,auto-read-only=off', '-device', 'usb-storage,id=stick,bus=b.0,port=2,drive=st'])
 def text(): return open(log, errors='replace').read() if os.path.exists(log) else ''
 def wait(pattern, seconds=20):
     end = time.time() + seconds
@@ -47,6 +50,16 @@ try:
     check('a mouse plugged in later, other controller', wait(r'RUN[\s\S]*mouse on slot', 10))
     time.sleep(.5); move(9, 9)
     check('... and it moves', wait('MOUSE 9 9 0', 5))
+    check('a USB stick was there before the Amiga: 8192 sectors', wait('STICK 1 8192'))
+    check('read, written, read back, put away, refused where it must be', wait(r'STICK DONE 0\b', 30))
+    d = open(tmp + '/stick', 'rb').read()
+    want = bytearray(pat(0, 4 << 20, 0))
+    for n in range(1, 201, 33): want[(1000 + n) * 512:(1000 + 2 * n) * 512] = pat((1000 + n) * 512, n * 512, 99)
+    check('the stick holds that and nothing else', d == bytes(want))
+    time.sleep(.5); qmp('device_del', id='stick')
+    check('pulled in the middle of reading: an error, no hang', wait('STICK GONE after many', 25))
+    time.sleep(3); qmp('device_add', driver='usb-storage', bus='b.0', port='2', id='stick2', drive='st')
+    check('back: read again; what was meant for before is refused', wait('STICK BACK old -1 new 0', 25))
 finally:
     q.kill(); q.wait()
 print('FAILED' if bad else 'PASSED')

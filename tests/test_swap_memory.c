@@ -96,15 +96,15 @@ int main(void)
     CHECK(tlsf_get_free_size(pool) == full);
     /* the same from the menu: "no memory", and the drive does not count as empty */
     aga = a; frf_disk_present[2] = 1;
-    CHECK(aga_disk_insert_image(2, img[5], HD) == -3);
+    CHECK(aga_disk_insert_image(2, img[5], HD, 0) == -3);
     CHECK(frf_disk_present[2] && holds(a, 2, 2, DD));
-    CHECK(aga_disk_insert_image(2, img[5], DD) == 1);
+    CHECK(aga_disk_insert_image(2, img[5], DD, 0) == 1);
     run_out(a);
     CHECK(frf_disk_present[2] && holds(a, 2, 5, DD));
     /* into an empty drive: it stays empty */
     aga_disk_eject(a, 2); frf_disk_present[2] = 0;
-    CHECK(aga_disk_insert_image(2, img[5], HD) == -3 && !frf_disk_present[2]);
-    CHECK(aga_disk_insert_image(2, img[2], DD) == 1 && frf_disk_present[2] && holds(a, 2, 2, DD));
+    CHECK(aga_disk_insert_image(2, img[5], HD, 0) == -3 && !frf_disk_present[2]);
+    CHECK(aga_disk_insert_image(2, img[2], DD, 0) == 1 && frf_disk_present[2] && holds(a, 2, 2, DD));
     /* what the Amiga wrote and is not saved yet is not overwritten */
     a->dsk->drv[1].dirty = 1;
     CHECK(aga_disk_swap(a, 1, img[5], DD, 0) == -4 && holds(a, 1, 1, DD));

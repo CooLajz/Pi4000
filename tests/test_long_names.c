@@ -28,7 +28,7 @@ int bm_fat_find(const char *p, bm_file_t *f)
 int bm_fat_read(const bm_file_t *f, void *b, uint32_t n) { (void)f; (void)b; return (int)n; }
 int bm_fat_write_at(bm_file_t *f, uint64_t o, const void *d, uint32_t n) { (void)f; (void)o; (void)d; (void)n; return 0; }
 int bm_fat_rewrite(bm_file_t *f, const void *d, uint32_t n) { (void)f; (void)d; (void)n; return 0; }
-int aga_disk_insert_image(int d, const uint8_t *b, uint32_t n) { (void)d; (void)b; (void)n; return 1; }
+int aga_disk_insert_image(int d, const uint8_t *b, uint32_t n, int wp) { (void)d; (void)b; (void)n; (void)wp; return 1; }
 int aga_boot_insert_adf(int d, const uint8_t *b, uint32_t n, int r) { (void)d; (void)b; (void)n; (void)r; return 0; }
 int aga_disk_drive_present(int d) { (void)d; return 1; }
 int aga_disk_writeback_take(int a, int b, uint8_t *p, uint32_t n, uint32_t *s, uint8_t *x) { (void)a; (void)b; (void)p; (void)n; (void)s; (void)x; return 0; }

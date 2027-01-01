@@ -805,7 +805,8 @@ static void ua_service(void)
    One stick at a time. Its two bulk endpoints get their own rings; the
    commands are bm_msc.c's. Core 2 (bm_hd.c, the Amiga's drive USB0:) asks
    for sectors through bm_usb_io(): the request waits here, on core 1, until
-   the loop below takes it. Read-only for now: writes are refused. */
+   the loop below takes it. Written to are only the hard disk images on it
+   (v2.05, bm_hd.c). */
 #include "bm_msc.h"
 #include "bm_usb.h"
 #define MSC_BUF (64u * 1024u)                /* one TRB: aligned, never across 64 KB */
@@ -819,7 +820,8 @@ static struct {
 } msc;
 volatile struct bm_usb_stick bm_usb;         /* what the menu and bm_hd.c see */
 volatile int bm_usb_host = 1;                  /* this build has the drive USB0: (bm_hd.c) */
-static volatile struct { uint32_t seq, done, lba, n, wr; uint8_t *buf; int32_t res; } usb_req;
+static volatile struct { uint32_t seq, done, gen, lba, n, op; uint8_t *buf; int32_t res; } usb_req;
+static volatile uint32_t usb_own;              /* the request posted: 0 waiting, 1 taken by core 1, 2 given up */
 static volatile uint32_t usb_lock;
 
 /* the TR dequeue pointer of an endpoint to where we put the next TRB */
@@ -1141,14 +1143,23 @@ static void msc_service(void)
 {
     if (__atomic_load_n(&usb_req.seq, __ATOMIC_ACQUIRE) == usb_req.done) return;
     if (!msc.on && bm_usb.state == BM_USB_READY) return;            /* Pi 500: the stick is on the other controller */
+    uint32_t z = 0;
+    if (!__atomic_compare_exchange_n(&usb_own, &z, 1u, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return;   /* given up: the buffer is no longer ours */
     int32_t res = 0;
-    uint32_t lba = usb_req.lba, n = usb_req.n;
+    uint32_t lba = usb_req.lba, n = usb_req.n, op = usb_req.op;
     uint8_t *b = usb_req.buf;
-    if (!msc.on || msc.gone || bm_usb.state != BM_USB_READY || usb_req.wr) res = -1;
+    if (!msc.on || msc.gone || bm_usb.state != BM_USB_READY || (usb_req.gen && usb_req.gen != bm_usb.gen)) res = -1;
+    else if (op == BM_USB_SYNC) res = bm_msc_sync(&msc.io) ? -2 : 0;
     else while (n && !res) {
         uint32_t k = n > MSC_BUF / 512u ? MSC_BUF / 512u : n;
-        if (bm_msc_read(&msc.io, lba, k, 512, msc.buf)) { res = -2; break; }
-        memcpy(b, msc.buf, k * 512u);
+        if (op == BM_USB_WR) {
+            memcpy(msc.buf, b, k * 512u);
+            __asm__ volatile("dsb sy" ::: "memory");
+            if (bm_msc_write(&msc.io, lba, k, 512, msc.buf)) { res = -2; break; }
+        } else {
+            if (bm_msc_read(&msc.io, lba, k, 512, msc.buf)) { res = -2; break; }
+            memcpy(b, msc.buf, k * 512u);
+        }
         b += k * 512u; lba += k; n -= k;
     }
     usb_req.res = res;
@@ -1156,20 +1167,58 @@ static void msc_service(void)
 }
 
 /* any core but 1: n sectors at lba of the stick. 0 = ok */
-int bm_usb_io(uint32_t lba, uint32_t n, void *buf, int wr)
+int bm_usb_io(uint32_t gen, uint32_t lba, uint32_t n, void *buf, int op)
 {
-    if (bm_usb.state != BM_USB_READY || wr) return -1;
-    if ((uint64_t)lba + n > bm_usb.blocks) return -1;
+    if (bm_usb.state != BM_USB_READY || (gen && gen != bm_usb.gen)) return -1;
+    if (op != BM_USB_SYNC && (uint64_t)lba + n > bm_usb.blocks) return -1;
     uint32_t z;
     for (;;) { z = 0; if (__atomic_compare_exchange_n(&usb_lock, &z, 1u, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) break; __asm__ volatile("yield"); }
-    usb_req.lba = lba; usb_req.n = n; usb_req.buf = buf; usb_req.wr = (uint32_t)wr; usb_req.res = -1;
+    usb_req.gen = gen; usb_req.lba = lba; usb_req.n = n; usb_req.buf = buf; usb_req.op = (uint32_t)op; usb_req.res = -1;
+    __atomic_store_n(&usb_own, 0u, __ATOMIC_RELEASE);
     uint32_t seq = usb_req.seq + 1;
     __atomic_store_n(&usb_req.seq, seq, __ATOMIC_RELEASE);
     uint64_t end = now() + hz() * 15;                                /* a slow stick, a hub being set up */
-    while (__atomic_load_n(&usb_req.done, __ATOMIC_ACQUIRE) != seq && now() < end) __asm__ volatile("yield");
-    int r = __atomic_load_n(&usb_req.done, __ATOMIC_ACQUIRE) == seq ? usb_req.res : -3;
+    int given_up = 0;
+    while (!given_up && __atomic_load_n(&usb_req.done, __ATOMIC_ACQUIRE) != seq) {
+        __asm__ volatile("yield");
+        if (now() < end) continue;
+        /* v2.05: not begun yet - take it back, or it would be done later with
+           what the buffer holds then. Begun: it comes to an end by itself */
+        uint32_t w = 0;
+        if (__atomic_compare_exchange_n(&usb_own, &w, 2u, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+            __atomic_store_n(&usb_req.done, seq, __ATOMIC_RELEASE);
+            given_up = 1;
+        } else end = now() + hz() * 15;
+    }
+    int r = given_up ? -3 : usb_req.res;
     __atomic_store_n(&usb_lock, 0u, __ATOMIC_RELEASE);
     return r;
+}
+
+/* before the Pi goes. Core 1 is the one that talks to the stick */
+void bm_usb_last_sync(void)
+{
+    if (bm_usb.state != BM_USB_READY) return;
+#ifndef BM_FAT_HOST_TEST
+    uint64_t me;
+    __asm__ volatile("mrs %0, mpidr_el1" : "=r"(me));
+    if ((me & 3u) == 1u || (me >> 8 & 3u) == 1u) { if (msc.on && !msc.gone) bm_msc_sync(&msc.io); return; }
+#endif
+    bm_usb_io(0, 0, 0, 0, BM_USB_SYNC);
+}
+/* v2.05: a hard disk, the CD or a floppy of the .uae is on the stick */
+volatile int bm_usb_go, bm_usb_up;
+int bm_usb_boot_wait(void)
+{
+    __atomic_store_n(&bm_usb_go, 1, __ATOMIC_RELEASE);
+    uint64_t t0 = now(), up = 0;
+    while (now() - t0 < hz() * 20u) {
+        if (__atomic_load_n(&bm_usb.state, __ATOMIC_ACQUIRE) == BM_USB_READY) return 1;
+        if (!up && __atomic_load_n(&bm_usb_up, __ATOMIC_ACQUIRE)) up = now();
+        if (up && bm_usb.state != BM_USB_PROBING && now() - up > hz() * 6u) break;   /* an SSD may take that long to come up */
+        mdelay(5);
+    }
+    return bm_usb.state == BM_USB_READY;
 }
 
 /* v1.57: a device went - its slot, its endpoints */
@@ -1845,7 +1894,6 @@ static int vl805_start(uintptr_t win, int cm4)
 }
 
 /* v1.77: the Amiga waits for the USB devices in a normal start (bm_quick.h) */
-volatile int bm_usb_go, bm_usb_up;
 void bm_usb_wait(void)                       /* core 0, just before the Amiga is switched on */
 {
     extern int bm_quick_fast(void);

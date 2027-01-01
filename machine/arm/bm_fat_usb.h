@@ -8,6 +8,8 @@
 int ufat_mount(int nth);
 int ufat_is_exfat(void);
 int ufat_find(const char *path, bm_file_t *out);
+int ufat_list(const char *dir, int (*cb)(const bm_file_t *f, void *ctx), void *ctx);
+int ufat_read(const bm_file_t *f, void *buf, uint32_t max);
 int ufat_list_dir(const bm_file_t *dir, int (*cb)(const bm_file_t *f, void *ctx), void *ctx);
 int ufat_read_at(const bm_file_t *f, uint64_t off, void *buf, uint32_t len);
 int ufat_runs(const bm_file_t *f, uint32_t *start, uint32_t *count, int max);

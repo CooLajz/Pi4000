@@ -4176,12 +4176,12 @@ int aga_disk_slot_insert(int drive,int slot)
 /* BM-Amiga F12: insert an image read from amiga/adf (the core copies it).
  * 1 ok, -2 the image in the drive was written to, -3 no memory, 0 failed.
  * If it fails, the drive is as it was before (aga_disk_swap). */
-int aga_disk_insert_image(int drive, const uint8_t *buf, uint32_t size)
+int aga_disk_insert_image(int drive, const uint8_t *buf, uint32_t size, int wprot)
 {
     if (!aga_enabled || !aga || drive < 0 || drive >= AGA_MAX_DRIVES || !buf) return 0;
     if (aga_disk_drive_dirty(drive)) return -2;
     lock();
-    int rc = aga_disk_swap(aga, drive, buf, size, 0);   /* Pi4000: writable, saved back (bm_cfg.c) */
+    int rc = aga_disk_swap(aga, drive, buf, size, wprot);   /* Pi4000: writable, saved back (bm_cfg.c); from a USB stick not */
     unlock();
     if (rc == 0) __atomic_store_n(&frf_disk_present[drive], 1u, __ATOMIC_RELEASE);
     kprintf("[AGA] F12: DF%d <- %u KB image, rc=%d%s\n", drive, size >> 10, rc, rc == -3 ? " (no memory)" : "");

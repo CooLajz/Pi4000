@@ -3082,7 +3082,7 @@ static void osd_value_text(int item, char *buf)
         if (st == BM_USBD_NONE) { s = en ? "no stick" : "kein Stick"; break; }
         if (st == BM_USBD_NOFS) { s = en ? "no FAT32/exFAT" : "kein FAT32/exFAT"; break; }
         char *p = buf;
-        if (st == BM_USBD_MOUNTED) {
+        if (st == BM_USBD_MOUNTED || st == BM_USBD_BUSY) {
             const char *l = bm_usbd_label();
             for (int i = 0; l[i] && i < 14; i++) *p++ = l[i];
         } else {
@@ -3090,7 +3090,7 @@ static void osd_value_text(int item, char *buf)
             if (mb >= 1024u) { p = osd_num(p, (int)(mb / 1024u)); *p++ = en ? '.' : ','; p = osd_num(p, (int)(mb % 1024u * 10u / 1024u)); *p++ = ' '; *p++ = 'G'; *p++ = 'B'; }
             else { p = osd_num(p, (int)mb); *p++ = ' '; *p++ = 'M'; *p++ = 'B'; }
         }
-        const char *a = st == BM_USBD_MOUNTED ? (en ? ": eject" : ": auswerfen") : (en ? ": mount" : ": einhaengen");
+        const char *a = st == BM_USBD_BUSY ? (en ? ": in use" : ": in Benutzung") : st == BM_USBD_MOUNTED ? (en ? ": eject" : ": auswerfen") : (en ? ": mount" : ": einhaengen");
         while (*a) *p++ = *a++;
         *p = 0;
         return;
@@ -3791,6 +3791,15 @@ static void osd_bt_refresh(void)
     if (osd_list_n != was && osd_row >= osd_list_n) osd_row = osd_list_n - 1;
 }
 
+/* the lists of images: read when they are first shown, and again when there is
+   a new one or (v2.05) a USB stick came or went */
+static void osd_hd_fresh(int shown)
+{
+    extern volatile int osd_hd_rescan_req;
+    if (osd_hd_rescan_req) { osd_hd_rescan_req = 0; osd_hd_scanned = 0; }
+    if (shown && !osd_hd_scanned) { osd_hd_scanned = 1; bm_osd_hd_scan(); }
+}
+
 static void osd_show(int level, int cat, int row)
 {
     osd_level = level;
@@ -3799,9 +3808,7 @@ static void osd_show(int level, int cat, int row)
     cf_said = 0;
     bm_osd_hd_rows(1);
     osd_list = osd_cat_list(level ? cat : 0, &osd_list_n);
-    {   extern volatile int osd_hd_rescan_req;
-        if (osd_hd_rescan_req) { osd_hd_rescan_req = 0; osd_hd_scanned = 0; } }
-    if (level && cat == OI_CAT_DRIVES && !osd_hd_scanned) { bm_osd_hd_scan(); osd_hd_scanned = 1; }
+    osd_hd_fresh(level && cat == OI_CAT_DRIVES);
     osd_row = row >= 0 && row < osd_list_n ? row : 0;
     osd_confirm = 0;
     osd_act_result = 0;
@@ -3881,11 +3888,12 @@ static const char *flp_in(void)               /* what is in the selected drive *
 static int flp_n(void)
 {
     if (flp_drive == FT_RESET) return 1;
-    return 2 + (bm_flp_at_root() ? 0 : 1) + bm_flp_count();
+    return 2 + (bm_flp_at_root() || bm_flp_on_usb() ? 0 : 1) + bm_flp_count();     /* no blank disk onto the stick */
 }
 static int flp_entry(int r)                      /* FLP_EJECT, FLP_UP or list index */
 {
     if (r == 0) return FLP_EJECT;
+    if (bm_flp_on_usb()) return r == 1 ? FLP_UP : r - 2;
     if (r == 1) return FLP_NEW;
     r -= 2;
     if (!bm_flp_at_root()) { if (r == 0) return FLP_UP; r--; }
@@ -4273,6 +4281,7 @@ static void osd_enter(void)
         osd_pick = -1;
         return;
     }
+    osd_hd_fresh(osd_level && osd_cat == OI_CAT_DRIVES);
     int it = osd_item();
     if (osd_level && ((it >= OI_DH0 && it <= OI_DH15) || it == OI_CD0)) {   /* open the choice list */
         osd_pick = it == OI_CD0 ? PICK_CD : it - OI_DH0;
@@ -4370,7 +4379,7 @@ static void osd_move(int d)
     osd_row = (osd_row + osd_list_n + d) % osd_list_n;
     cf_said = 0;
     if (osd_level == 0 && osd_item() == OI_CAT_CONF && !osd_cf_scanned) osd_cf_scan();
-    if (osd_level == 0 && osd_item() == OI_CAT_DRIVES && !osd_hd_scanned) { bm_osd_hd_scan(); osd_hd_scanned = 1; }
+    if (osd_pick < 0) osd_hd_fresh((osd_level == 0 && osd_item() == OI_CAT_DRIVES) || (osd_level && osd_cat == OI_CAT_DRIVES));
 }
 
 static void osd_lr(int d)
@@ -4381,6 +4390,7 @@ static void osd_lr(int d)
     if (osd_direct == 9) { upd_sel = d > 0; return; }
     if (osd_direct >= 6 && osd_direct <= 8) return;
     if (osd_pick >= 0) return;
+    osd_hd_fresh(osd_level && osd_cat == OI_CAT_DRIVES && !osd_direct);
     if (osd_direct == 1) {
         int was_dh = flp_is_dh();
         flp_drive = (flp_drive + FT_N + d) % FT_N;
@@ -4975,7 +4985,7 @@ static void flp_draw(const struct osd_fb *f)
                 for (; *v; v++) t[m++] = *v;
                 col = dim;
             } else {
-                const char *v = bm_flp_name(e);
+                const char *v = bm_flp_is_usb(e) ? bm_lang_tr(en ? "USB stick" : "USB-Stick") : bm_flp_name(e);
                 int dir = bm_flp_is_dir(e), vol = bm_flp_is_vol(e);
                 int l = osd_rawlen(v);
                 if (!dir && !vol && l > 4) l -= 4;                  /* no ".adf" */
@@ -7008,6 +7018,8 @@ void aga_reboot(int tryboot)
         if (bm_adf_flush_all) bm_adf_flush_all(); }
     {   extern void bm_wlan_sign_off(void) __attribute__((weak));   /* Pi4000: the access point is told */
         if (bm_wlan_sign_off) bm_wlan_sign_off(); }
+    {   extern void bm_usb_last_sync(void) __attribute__((weak));   /* v2.05: hard disks on the USB stick */
+        if (bm_usb_last_sync) bm_usb_last_sync(); }
 #ifdef FRF_VIRTUAL_AGA
     /* Standalone has no physical reset-line housekeeper to save the previous
        session. Save it explicitly before the Pi watchdog reset. */

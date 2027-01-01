@@ -16,6 +16,7 @@ extern void bm_native_reset(void) __attribute__((weak));    /* the tests on the 
 #include "bm_sd.h"
 #include "bm_usb.h"
 #include "bm_fat_usb.h"
+#include "bm_any.h"
 #include <stddef.h>
 #include <string.h>
 #include <support.h>
@@ -28,7 +29,9 @@ extern void *tlsf;
 #define RUN_MAX 4096            /* folder files; images get exactly what they need */
 
 struct unit {
-    char      file[224];      /* "amiga/hdf/work.hdf", or the folder "amiga/hdd/Work" */
+    char      file[224];      /* "amiga/hdf/work.hdf", "usb:amiga/hdf/work.hdf", or the folder "amiga/hdd/Work" */
+    int       usb;            /* v2.05: on the stick */
+    uint32_t  usb_gen, usb_id;  /* bm_usb.gen when it was there last; which stick */
     int       folder;
     uint32_t  blocks;
     int       readonly;
@@ -80,9 +83,10 @@ static const char *base_of(const char *p, int n, int *bn)
 
 #include "frf_hdgeom.h"
 extern uint32_t bm_boot_fakeid;                 /* bm_cfg.c: 0 off, 1 UAE */
+static int hdgeom_usb;
 static int hdgeom_rd(void *f, uint32_t block, uint8_t *b)
 {
-    return bm_fat_read_at(f, (uint64_t)block * 512u, b, 512) == 512 ? 0 : -1;
+    return any_read_at(hdgeom_usb, f, (uint64_t)block * 512u, b, 512) == 512 ? 0 : -1;
 }
 
 /* the n of "DHn", else (or without a name) the drive's place */
@@ -112,15 +116,17 @@ static int add_unit(const char *dos, int dosn, const char *path, int pathn, int 
     char name[96];
     scopy(name, b, bn, sizeof name);
     if (!name[0]) return -2;
-    if (pathn > 10 && ieqn(path, "amiga/hdf/", 10)) scopy(u->file, path, pathn, sizeof u->file);
+    u->usb = pathn > 4 && any_usb(path) != NULL;
+    if (u->usb || (pathn > 10 && ieqn(path, "amiga/hdf/", 10))) scopy(u->file, path, pathn, sizeof u->file);
     else {                                   /* any other path: that name in amiga/hdf */
         memcpy(u->file, "amiga/hdf/", 10);
         scopy(u->file + 10, name, (int)strlen(name), (int)sizeof u->file - 10);
     }
     bm_file_t f;
     int dn = dh_no(dos, dosn);
-    if (bm_fat_find(u->file, &f) || f.is_dir) {
-        kprintf("[BM-HD] %s: not found\n", u->file);
+    u->usb_gen = bm_usb.gen;
+    if (any_find(u->file, &f) || f.is_dir) {
+        kprintf("[BM-HD] %s: not found%s\n", u->file, u->usb && bm_usb.state != BM_USB_READY ? " - no USB stick" : "");
         hd_err = HE_NOTFOUND; hd_err_unit = dn;
         return -3;
     }
@@ -133,12 +139,13 @@ static int add_unit(const char *dos, int dosn, const char *path, int pathn, int 
             return 0;
         }
     if (f.size < 512u * 64u) { hd_err = HE_SMALL; hd_err_unit = dn; return -3; }
-    int nr = bm_fat_runs(&f, NULL, NULL, 0);          /* how many pieces, then room for them */
+    int nr = any_runs(u->usb, &f, NULL, NULL, 0);     /* how many pieces, then room for them */
     if (nr <= 0) { kprintf("[BM-HD] %s: cannot map its sectors (%d)\n", u->file, nr); hd_err = HE_MAP; hd_err_unit = dn; return -5; }
     u->start = tlsf_malloc(tlsf, (uint32_t)nr * sizeof(uint32_t));
     u->count = tlsf_malloc(tlsf, (uint32_t)nr * sizeof(uint32_t));
     if (!u->start || !u->count) { hd_err = HE_MEM; hd_err_unit = dn; return -4; }
-    u->nrun = bm_fat_runs(&f, u->start, u->count, nr);
+    u->nrun = any_runs(u->usb, &f, u->start, u->count, nr);
+    u->usb_id = u->usb ? bm_usb_id() : 0;
     if (u->nrun <= 0) {
         kprintf("[BM-HD] %s: cannot map its sectors (%d)\n", u->file, u->nrun);
         hd_err = HE_MAP; hd_err_unit = dn;
@@ -154,6 +161,7 @@ static int add_unit(const char *dos, int dosn, const char *path, int pathn, int 
     u->info.surfaces = surf > 0 ? (uint32_t)surf : 0;
     u->info.reserved = res > 0 ? (uint32_t)res : 0;
     if (secs <= 0 && surf <= 0) {            /* the menu's line: from 1 GiB on, fewer cylinders */
+        hdgeom_usb = u->usb;
         uint32_t k = hdgeom_surfaces(u->blocks, res > 0 ? (uint32_t)res : 2u, hdgeom_rd, &f);
         if (k) { u->info.sectors = HDGEOM_SECS; u->info.surfaces = k; }
         else if (u->blocks / HDGEOM_SECS > 65535u)
@@ -305,7 +313,9 @@ const char *bm_hd_unit_path(int u)
 const char *bm_hd_unit_file(int u)
 {
     if (u < 0 || u >= nunits) return "";
-    return units[u].file + 10;
+    const char *b = any_usb(units[u].file);
+    if (b && !ieqn(b, "amiga/hdf/", 10)) return b;
+    return (b ? b : units[u].file) + 10;
 }
 
 /* ---- the page ----------------------------------------------------------- */
@@ -379,9 +389,6 @@ uint32_t bm_hd_map(uint32_t map_base, uint32_t off)
    the stick's own FAT (bm_fat_usb.c), the sectors to the stick. Mounting and
    ejecting happen here on core 2, between requests; the menu only asks. */
 #define USB_ROOT "U:"
-__attribute__((weak)) volatile struct bm_usb_stick bm_usb;
-__attribute__((weak)) int bm_usb_io(uint32_t lba, uint32_t n, void *buf, int wr) { (void)lba; (void)n; (void)buf; (void)wr; return -1; }
-__attribute__((weak)) volatile int bm_usb_host = 0;                /* bm_xhci.c: 1 */
 volatile int bm_usb_auto;                    /* bm-amiga.ini usbauto=on */
 static volatile int usbd_req;                /* the menu: 1 mount, 2 eject */
 static int usbd_mounted, usbd_nofs;
@@ -439,8 +446,7 @@ static void usbd_unmount(const char *why)
 static void usbd_mount(void)
 {
     if (usbd_mounted || bm_usb.state != BM_USB_READY) return;
-    ufat_invalidate();
-    int r = ufat_mount(0);
+    int r = bm_usb_fs();
     if (r) { usbd_nofs = 1; kprintf("[USB] USB0: no FAT32 / exFAT on the stick (%d)\n", r); return; }
     char lab[40];
     ufat_label(lab, sizeof lab);
@@ -453,6 +459,54 @@ static void usbd_mount(void)
     usbd_publish(page);
     kprintf("[USB] USB0: \"%s\" mounted (%s, read-only)\n", usbd_vol, ufat_is_exfat() ? "exFAT" : "FAT32");
 }
+/* v2.05: hard disk images on the stick. Written right away; half a second
+   after the last write the stick is told to put away what it still holds in
+   its own memory, as a PC does */
+static int usb_dirty;
+static uint64_t usb_wrote;
+static uint64_t tick(uint64_t *hz)
+{
+    uint64_t t = 0, f = 0;
+    __asm__ volatile("mrs %0, cntvct_el0" : "=r"(t));
+    __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(f));
+    *hz = f;
+    return t;
+}
+static void usbd_sync(void)
+{
+    uint64_t f, t;
+    if (!usb_dirty) return;
+    t = tick(&f);
+    if (t - usb_wrote < f / 2) return;
+    usb_dirty = 0;
+    bm_usb_io(0, 0, 0, NULL, BM_USB_SYNC);
+}
+/* is this image still where it was? The stick was pulled, or went for a
+   moment, and is back: only the same one, with the file in the same place */
+static int usb_back(struct unit *u)
+{
+    uint32_t g = __atomic_load_n(&bm_usb.gen, __ATOMIC_ACQUIRE);
+    if (g == u->usb_gen) return 1;
+    bm_file_t f;
+    if (bm_usb.state != BM_USB_READY || bm_usb_fs() || bm_usb_id() != u->usb_id || any_find(u->file, &f) ||
+        f.is_dir || f.size / 512u != u->blocks || any_runs(1, &f, NULL, NULL, 0) != u->nrun) return 0;
+    uint32_t *st = tlsf_malloc(tlsf, (uint32_t)u->nrun * 8u), *ct = st + u->nrun;
+    int same = 0;
+    if (st) {
+        same = any_runs(1, &f, st, ct, u->nrun) == u->nrun;
+        for (int i = 0; same && i < u->nrun; i++) same = st[i] == u->start[i] && ct[i] == u->count[i];
+        tlsf_free(tlsf, st);
+    }
+    if (!same || g != __atomic_load_n(&bm_usb.gen, __ATOMIC_ACQUIRE)) return 0;
+    u->usb_gen = g;
+    kprintf("[BM-HD] %s: its USB stick is back\n", u->info.dosname);
+    return 1;
+}
+static int usb_in_use(void)
+{
+    for (int i = 0; i < nunits; i++) if (units[i].usb && units[i].usb_gen == bm_usb.gen) return 1;
+    return any_usb(bm_cd_path(0)) != NULL;
+}
 /* core 2, between requests */
 static void usbd_poll(void)
 {
@@ -464,19 +518,22 @@ static void usbd_poll(void)
         usbd_nofs = 0;
         if (ready) usbd_mb_v = bm_usb.blocks / 2048u;
         if (ready && bm_usb_auto) usbd_mount();
+        {   extern volatile int osd_hd_rescan_req __attribute__((weak));   /* the menu's lists: the stick's files too */
+            if (&osd_hd_rescan_req) osd_hd_rescan_req = 1; }
     }
+    usbd_sync();
     int rq = usbd_req;
     if (rq) {
         usbd_req = 0;
         if (rq == 1) usbd_mount();
-        else usbd_unmount("ejected - the stick can be pulled");
+        else if (!usb_in_use()) usbd_unmount("ejected - the stick can be pulled");
     }
 }
 /* the menu */
 int bm_usbd_state(void)
 {
     if (bm_usb.state != BM_USB_READY) return BM_USBD_NONE;
-    if (usbd_mounted) return BM_USBD_MOUNTED;
+    if (usbd_mounted) return usb_in_use() ? BM_USBD_BUSY : BM_USBD_MOUNTED;
     return usbd_nofs ? BM_USBD_NOFS : BM_USBD_IN;
 }
 const char *bm_usbd_label(void) { return usbd_mounted ? usbd_vol : (const char *)bm_usb.name; }
@@ -484,16 +541,18 @@ uint32_t bm_usbd_mb(void) { return bm_usb.state == BM_USB_READY ? bm_usb.blocks 
 void bm_usbd_mount(void) { usbd_req = 1; }
 void bm_usbd_eject(void) { usbd_req = 2; }
 
-/* image sectors lba .. lba+n-1 to/from the card, run by run */
+/* image sectors lba .. lba+n-1 to/from the card or the stick, run by run */
 static int xfer(struct unit *u, uint32_t lba, uint32_t n, uint8_t *buf, int wr)
 {
     uint32_t base = 0;
+    if (u->usb && !usb_back(u)) return -31;
+    if (u->usb && wr) { uint64_t f; usb_dirty = 1; usb_wrote = tick(&f); }
     for (int r = 0; r < u->nrun && n; r++) {
         uint32_t len = u->count[r];
         if (lba < base + len) {
             uint32_t in = lba - base, k = len - in;
             if (k > n) k = n;
-            int rc = wr ? bm_sd_write_hold(u->start[r] + in, k, buf) : bm_sd_read(u->start[r] + in, k, buf);
+            int rc = u->usb ? bm_usb_io(u->usb_gen, u->start[r] + in, k, buf, wr ? BM_USB_WR : BM_USB_RD) : wr ? bm_sd_write_hold(u->start[r] + in, k, buf) : bm_sd_read(u->start[r] + in, k, buf);
             if (rc) return rc;
             buf += k * 512u; lba += k; n -= k;
         }

@@ -9,6 +9,9 @@ in the F11 menu at any time, as on a real drive.
 Put the images into **`amiga/iso`** on the card (drive PI4000, network share
 or file page), also one folder deeper:
 
+CDs can also be on a USB stick (v2.05, Pi 4, 400 and 500), in its `amiga/iso` or
+at its top: [USB-STICK.md](USB-STICK.md).
+
 | File | What it is |
 |---|---|
 | `.iso` | 2048-byte sectors (the usual CD image) |

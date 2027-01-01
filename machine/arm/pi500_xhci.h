@@ -221,8 +221,10 @@ void bm_xhci_main(void)
 {
     __asm__ volatile("msr daifset, #4" ::: "memory");                /* as on the Pi 4 */
     extern volatile uint64_t bm_m68k_start_tick;
-    while (!__atomic_load_n(&bm_m68k_start_tick, __ATOMIC_ACQUIRE)) mdelay(10);
+    while (!__atomic_load_n(&bm_m68k_start_tick, __ATOMIC_ACQUIRE) &&
+           !__atomic_load_n(&bm_usb_go, __ATOMIC_ACQUIRE)) mdelay(10);
     pi500_usb_start();
+    __atomic_store_n(&bm_usb_up, 1, __ATOMIC_RELEASE);
     extern void bm_native_idle(uint32_t us) __attribute__((weak));   /* the tests on the PC have none */
     extern void bm_pi_reboot(void);
     uint64_t rescan = now() + hz() * 2;
