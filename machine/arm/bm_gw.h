@@ -26,6 +26,12 @@ struct gw_io {
     void (*track)(void *c, int track, unsigned nbits, int good);    /* it is there */
     void (*log)(const char *what, int a, int b, int d);
     void (*reset)(void *c);                  /* start the adapter again (DrawBridge: DTR); may be 0 */
+    /* writing (DrawBridge so far); all may be 0: read only */
+    int  (*wwant)(void *c, const uint16_t **words, unsigned *n, unsigned *gen);   /* a track the Amiga wrote, -1 none */
+    void (*wdone)(void *c, unsigned gen, int ok);                                 /* it is on the disk, or not */
+    void (*wprot)(void *c, int wp);          /* the disk's write-protect tab, each time it is seen */
+    unsigned (*tx_room)(void *c);            /* bytes send() takes at once now; 0 pointer: any */
+    void (*nochange)(void *c, int on);       /* no disk change line: what is kept is read anew at each motor start; may be 0 */
 };
 
 struct gw {
@@ -51,6 +57,13 @@ struct gw {
     uint8_t *bits;                           /* 2 * GW_RAW: this turn, and the best so far */
     unsigned best_bits; int best;
     uint32_t reads, retries;
+    /* a track the Amiga wrote, sent as flux times while it is coded (two bytes a pulse: no room for all of it) */
+    int wtrack, wok, wstat, wend, wpc, wpl;   /* wpl: pin 28 as last read, 0: protected */
+    int amotor, tabnow;                      /* the Amiga's motor as last seen; read the tab now (no pin 34) */
+    unsigned wgen, wn, wbit, wtot;
+    const uint16_t *ww;
+    uint32_t wacc; int32_t wsp; uint8_t wfill0;
+    uint32_t writes, wfails, wnodisk;        /* wnodisk: ms since a write waits with no disk in, 0 none */
 };
 #define GW_RAW 20480u                        /* a turn and what comes after it */
 

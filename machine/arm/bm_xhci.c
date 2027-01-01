@@ -900,6 +900,8 @@ static struct {
     volatile struct trb *rin_mem, *rout_mem;
     uint8_t *ibuf, *obuf;
     uint32_t mps, at, oat;
+    volatile uint32_t oinfl;                 /* packets out on their way: 8 places of 64 bytes */
+    uint64_t stat_at; uint32_t stat_ops;     /* what went through, for log.txt: every 10 s while it works */
     uint64_t retry;
     struct gw gw;
     int db;                                  /* 1: a DrawBridge */
@@ -910,19 +912,36 @@ volatile int bm_gw_state;                    /* for the menu: enum gw_state */
 extern uint8_t *bm_real_bits(void) __attribute__((weak));       /* aga_glue.c: memory, when a real drive is set in the menu */
 extern int  bm_real_want(int *motor) __attribute__((weak));
 extern void bm_real_media(int in) __attribute__((weak));
+extern void bm_real_gone(void) __attribute__((weak));
 extern uint8_t *bm_real_room(int track) __attribute__((weak));
 extern void bm_real_track(int track, unsigned nbits, int good) __attribute__((weak));
+extern int  bm_real_write(void) __attribute__((weak));                   /* writing switched on: CTS flow control */
+extern int  bm_real_wwant(const uint16_t **w, unsigned *n, unsigned *gen) __attribute__((weak));
+extern void bm_real_wdone(unsigned gen, int ok) __attribute__((weak));
+extern void bm_real_wprot(int wp) __attribute__((weak));
+extern void bm_real_nochange(int on) __attribute__((weak));
+static int gwu_writing(void) { return bm_real_write && bm_real_wwant && bm_real_write(); }
 static uint32_t gwu_ms(void) { return (uint32_t)(now() / (hz() / 1000u)); }
 static void gwu_send(void *c, const uint8_t *b, unsigned n)
 {
     (void)c;
-    uint8_t *o = gwu.obuf + 64u * gwu.oat;
-    gwu.oat = (gwu.oat + 1u) & 7u;
-    for (unsigned i = 0; i < n; i++) ((volatile uint8_t *)o)[i] = b[i];
-    uint64_t a = dma_addr(o);
-    ring_put(&gwu.rout, (uint32_t)a, (uint32_t)(a >> 32), n, (TRB_NORMAL << 10) | (1u << 5));
-    ring_db((uint32_t)gwu.slot, (uint32_t)gwu.out_dci);
+    while (n) {                              /* a packet a place; bm_db.c asks gwu_tx_room() first for many */
+        unsigned k = n > 64u ? 64u : n;
+        uint8_t *o = gwu.obuf + 64u * gwu.oat;
+        gwu.oat = (gwu.oat + 1u) & 7u;
+        for (unsigned i = 0; i < k; i++) ((volatile uint8_t *)o)[i] = b[i];
+        uint64_t a = dma_addr(o);
+        __atomic_add_fetch(&gwu.oinfl, 1u, __ATOMIC_RELAXED);
+        ring_put(&gwu.rout, (uint32_t)a, (uint32_t)(a >> 32), k, (TRB_NORMAL << 10) | (1u << 5));
+        ring_db((uint32_t)gwu.slot, (uint32_t)gwu.out_dci);
+        b += k; n -= k;
+    }
 }
+static unsigned gwu_tx_room(void *c) { (void)c; uint32_t f = gwu.oinfl; return f < 8u ? (8u - f) * 64u : 0u; }
+static int gwu_wwant(void *c, const uint16_t **w, unsigned *n, unsigned *g) { (void)c; return bm_real_wwant(w, n, g); }
+static void gwu_wdone(void *c, unsigned g, int ok) { (void)c; bm_real_wdone(g, ok); }
+static void gwu_wprot(void *c, int wp) { (void)c; bm_real_wprot(wp); }
+static void gwu_nochange(void *c, int on) { (void)c; if (bm_real_nochange) bm_real_nochange(on); }
 static int gwu_want(void *c, int *m) { (void)c; return bm_real_want(m); }
 static void gwu_media(void *c, int in) { (void)c; bm_real_media(in); }
 static uint8_t *gwu_room(void *c, int t) { (void)c; return bm_real_room(t); }
@@ -937,7 +956,6 @@ static void dbu_reset(void *c)               /* DTR off and on again: the Arduin
     control(&gwu.d, 0x40, 1, 0x0101, 0, 0, 0);
 }
 static int gwu_state(void) { return gwu.db ? gwu.dbs.state : gwu.gw.state; }
-static int gwu_had(void) { return gwu.db ? gwu.dbs.had : gwu.gw.had; }
 static void gwu_ask(uint32_t i)              /* packet i of the ring of requests */
 {
     uint64_t a = dma_addr(gwu.ibuf + i * gwu.mps);
@@ -962,7 +980,10 @@ static void gwu_event(uint32_t slot, uint32_t dci, uint32_t code, uint32_t left)
             ring_db((uint32_t)gwu.slot, (uint32_t)gwu.in_dci);
             if (++gwu.at >= GWU_N) gwu.at = 0;
         } else if (ep_stopped(code)) { LOG("[GW] in: completion %u\n", code); gwu.in_bad = 1; gwu.retry = now() + hz() / 50; }
-    } else if ((int)dci == gwu.out_dci && ep_stopped(code)) { LOG("[GW] out: completion %u\n", code); gwu.out_bad = 1; gwu.retry = now() + hz() / 50; }
+    } else if ((int)dci == gwu.out_dci) {
+        if (code == 1 || code == 13) { if (gwu.oinfl) __atomic_sub_fetch(&gwu.oinfl, 1u, __ATOMIC_RELAXED); }
+        else if (ep_stopped(code)) { LOG("[GW] out: completion %u\n", code); gwu.out_bad = 1; gwu.retry = now() + hz() / 50; }
+    }
 }
 static void gwu_service(void)
 {
@@ -975,15 +996,24 @@ static void gwu_service(void)
             ring_init_at(&gwu.rin, gwu.rin_mem, 64, 1);
             if (ep_restart(gwu.slot, gwu.in_dci, &gwu.rin)) { gwu.in_bad = 0; gwu.gw.dead = gwu.dbs.dead = 1; gwu_ask_all(); }
         }
-        if (gwu.out_bad && ep_restart(gwu.slot, gwu.out_dci, &gwu.rout)) { gwu.out_bad = 0; gwu.gw.dead = gwu.dbs.dead = 1; }
+        if (gwu.out_bad && ep_restart(gwu.slot, gwu.out_dci, &gwu.rout)) { gwu.out_bad = 0; gwu.oinfl = 0; gwu.gw.dead = gwu.dbs.dead = 1; }
         return;
     }
     if (gwu.db) db_run(&gwu.dbs, gwu_ms()); else gw_run(&gwu.gw, gwu_ms());
     bm_gw_state = gwu_state();
+    if (now() >= gwu.stat_at) {
+        uint32_t r = gwu.db ? gwu.dbs.reads : gwu.gw.reads, a = gwu.db ? gwu.dbs.retries : gwu.gw.retries,
+                 w = gwu.db ? gwu.dbs.writes : gwu.gw.writes, f = gwu.db ? gwu.dbs.wfails : gwu.gw.wfails;
+        gwu.stat_at = now() + 10u * hz();
+        if (r + w != gwu.stat_ops) {
+            gwu.stat_ops = r + w;
+            LOG("[GW] state %d: reads %u, retries %u, writes %u (%u failed)\n", gwu_state(), r, a, w, f);
+        }
+    }
 }
 static void gwu_gone(void)
 {
-    if (gwu_state() == GW_DISK || gwu_had()) bm_real_media(0);
+    bm_real_gone();
     gwu.on = 0; bm_gw_state = GW_NONE;
     LOG("[GW] unplugged\n");
 }
@@ -1031,7 +1061,7 @@ static int gwu_probe(struct dev *d, const uint8_t *c, uint32_t total, uint8_t cf
         control(d, 0x40, 0, 0, 0, 0, 0);
         control(d, 0x40, 3, 1, 0, 0, 0);
         control(d, 0x40, 4, 8, 0, 0, 0);
-        control(d, 0x40, 2, 0, 0, 0, 0);
+        control(d, 0x40, 2, 0, gwu_writing() ? 0x0100 : 0, 0, 0);        /* writing: RTS/CTS - the firmware holds the bytes back */
         control(d, 0x40, 9, 1, 0, 0, 0);
         control(d, 0x40, 1, 0x0303, 0, 0, 0);
     } else {
@@ -1045,9 +1075,14 @@ static int gwu_probe(struct dev *d, const uint8_t *c, uint32_t total, uint8_t cf
         }
     }
     gwu.d = *d; gwu.slot = d->slot; gwu.in_dci = din; gwu.out_dci = dout; gwu.mps = (uint32_t)mi;
-    gwu.in_bad = gwu.out_bad = 0; gwu.oat = 0;
+    gwu.in_bad = gwu.out_bad = 0; gwu.oat = 0; gwu.oinfl = 0; gwu.stat_at = 0; gwu.stat_ops = 0;
     gwu.db = db;
-    struct gw_io io = { 0, gwu_send, gwu_want, gwu_media, gwu_room, gwu_track, db ? dbu_log : gwu_log, db ? dbu_reset : 0 };
+    struct gw_io io = { .send = gwu_send, .want = gwu_want, .media = gwu_media, .room = gwu_room, .track = gwu_track,
+                        .log = db ? dbu_log : gwu_log, .reset = db ? dbu_reset : 0, .nochange = gwu_nochange };
+    if (gwu_writing()) {                     /* writing: a DrawBridge (with CTS, set above) or a Greaseweazle */
+        io.wwant = gwu_wwant; io.wdone = gwu_wdone; io.wprot = gwu_wprot; io.tx_room = gwu_tx_room;
+        LOG("[GW] %s: writing on%s\n", db ? "DrawBridge" : "Greaseweazle", db ? " (CTS flow control)" : "");
+    }
     if (db) db_init(&gwu.dbs, &io, gwu.bits); else gw_init(&gwu.gw, &io, gwu.bits);
     gwu.on = 1; bm_gw_state = GW_STARTING;
     gwu_ask_all();
