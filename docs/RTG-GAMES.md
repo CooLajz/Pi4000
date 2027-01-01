@@ -33,6 +33,9 @@ Works in RTG with the shareware files and with the registered version 1.3D.
   Amiga. Without it Picasso96 gives these games a BGRA mode, and they only work
   with ARGB. On older versions of Pi4000 the small patch in
   [#102](https://github.com/simplemusic-repo/Pi4000/issues/102) does the same.
+- Afterwards the Workbench may have lost its screen mode: choose the `Pi4000:` mode
+  again in Prefs/ScreenMode. Amigamerlin tried all this with v2.06 on a Pi 400, both
+  games with their original files.
 - Give them a large stack (`Stack 500000`) and more disk buffers
   (`AddBuffers DH1: 6000`, with your own drive).
 
