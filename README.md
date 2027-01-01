@@ -1,23 +1,16 @@
 <h1 align="center">Pi4000 – An Amiga 4000 on your Raspberry Pi</h1>
 
-<!-- THANKS: user names only (no real names), in alphabetical order. Everyone whose
-     pull request, report, idea or test brought a new function or mended a fault is added. -->
+<!-- THANKS: user names only (no real names), in alphabetical order. Everyone whose code - a pull
+     request, a patch, a fix sent in an issue - brought a new function or mended a fault is added. -->
 <table align="center"><tr><td align="center">
   <h2>💛 Thank you to everyone who contributes! 💛</h2>
   <p><b>Without you, a project like this would not be as beautiful as it is now.</b></p>
   <p>
-  <kbd>⭐&nbsp;alynna</kbd> <kbd>⭐&nbsp;Amiga666</kbd> <kbd>⭐&nbsp;andreaz70</kbd> <kbd>⭐&nbsp;AndyBruce</kbd>
-  <kbd>⭐&nbsp;apaczi</kbd> <kbd>⭐&nbsp;blacksheep220</kbd> <kbd>⭐&nbsp;CDoggyDog62</kbd> <kbd>⭐&nbsp;CooLajz</kbd>
-  <kbd>⭐&nbsp;Foxxxxman</kbd> <kbd>⭐&nbsp;gheydon</kbd> <kbd>⭐&nbsp;gibbsjoh</kbd> <kbd>⭐&nbsp;GK&#8209;ICP</kbd>
-  <kbd>⭐&nbsp;GrafKrolock</kbd> <kbd>⭐&nbsp;gtv3000</kbd> <kbd>⭐&nbsp;Higgy69</kbd> <kbd>⭐&nbsp;hrwath</kbd>
-  <kbd>⭐&nbsp;Jumpman64</kbd> <kbd>⭐&nbsp;katrav2</kbd> <kbd>⭐&nbsp;Lord&#8209;1976</kbd> <kbd>⭐&nbsp;mardn1978</kbd>
-  <kbd>⭐&nbsp;McCarthy83</kbd> <kbd>⭐&nbsp;mcgurk</kbd> <kbd>⭐&nbsp;Munjetta</kbd> <kbd>⭐&nbsp;nobody</kbd>
-  <kbd>⭐&nbsp;ozdemir&#8209;mehmet</kbd> <kbd>⭐&nbsp;pentode1</kbd> <kbd>⭐&nbsp;PerspexSphinx</kbd> <kbd>⭐&nbsp;PTz0uAH</kbd>
-  <kbd>⭐&nbsp;ralph303</kbd> <kbd>⭐&nbsp;retromiga</kbd> <kbd>⭐&nbsp;snummelruff</kbd> <kbd>⭐&nbsp;SteveElbows</kbd>
-  <kbd>⭐&nbsp;theshinyknight</kbd> <kbd>⭐&nbsp;vanfanel</kbd> <kbd>⭐&nbsp;VelocityNL</kbd> <kbd>⭐&nbsp;Whirlinurd</kbd>
-  <kbd>⭐&nbsp;xinteksik</kbd>
+  <kbd>⭐&nbsp;<b>CooLajz</b>&nbsp;⭐</kbd> <kbd>⭐&nbsp;<b>Foxxxxman</b>&nbsp;⭐</kbd> <kbd>⭐&nbsp;<b>gheydon</b>&nbsp;⭐</kbd> <kbd>⭐&nbsp;<b>hrwath</b>&nbsp;⭐</kbd>
+  <kbd>⭐&nbsp;<b>katrav2</b>&nbsp;⭐</kbd> <kbd>⭐&nbsp;<b>mcgurk</b>&nbsp;⭐</kbd> <kbd>⭐&nbsp;<b>nobody</b>&nbsp;⭐</kbd> <kbd>⭐&nbsp;<b>ozdemir&#8209;mehmet</b>&nbsp;⭐</kbd>
+  <kbd>⭐&nbsp;<b>SteveElbows</b>&nbsp;⭐</kbd> <kbd>⭐&nbsp;<b>xinteksik</b>&nbsp;⭐</kbd>
   </p>
-  <p><sub>🕹️ Patches · ideas · bug reports · tests on real hardware – every single one counts. 🕹️</sub></p>
+  <p><sub>🕹️ They wrote code for Pi4000: new functions and fixes. 🕹️</sub></p>
 </td></tr></table>
 
 <p align="center">
