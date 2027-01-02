@@ -1,54 +1,52 @@
-# M1 – experiment s externími moduly
+# M1 – external module experiment
 
-Tento adresář obsahuje izolovaný experiment. Běžné sestavení Pi4000 jej
-nepoužívá. Rozhraní zatím není určeno k distribuci pluginů.
+This isolated experiment is excluded from regular Pi4000 builds. Its interface
+is experimental. Do not distribute plugins targeting this profile yet.
 
-## Test na počítači
+## Run on a computer
 
-Spusťte `bash plugin-sdk/experimental/m1/test.sh` s Pythonem 3,
-Node.js a překladačem C s podporou ASan a UBSan. Skript v dočasné složce
-vygeneruje standardní moduly Wasm a sdílenou knihovnu C, ověří moduly
-v Node.js, načte obě varianty v procesu testu a změří jejich obsluhu.
-Pro měření použijte první běh bez sanitizérů. Čas načtení knihovny zahrnuje
-i práci zavaděče hostitelského systému.
+From the repository root, run `bash plugin-sdk/experimental/m1/test.sh`
+with Python 3, Node.js and a C compiler supporting ASan and UBSan. The script
+generates standard Wasm modules and a shared C library in a temporary
+directory, checks the modules in Node.js, loads both implementations and
+measures them. Use the first run without sanitizers for performance numbers.
+Library load time includes the host operating system's dynamic loader.
 
-## Co se spouští
+## Profile
 
-Každý modul exportuje pouze `tick(i32) -> i32`. Vstupem je simulovaná
-aktivita disků (bit 0) a motoru disket (bit 1). První příklad vrací
-bit 0, druhý obrací oba nejnižší bity. Výstup je pouze číslo. Nezapisuje
-se na piny. Příklady lze vyrobit příkazem `python3 examples.py ADRESÁŘ`
-z tohoto adresáře. Cílový adresář musí existovat.
+Each module exports only `tick(i32) -> i32`. The synthetic input uses bit 0
+for drive activity and bit 1 for the floppy motor. The first example returns
+bit 0. The second inverts the two low bits. The numeric result never drives
+physical pins. Run `python3 examples.py DIRECTORY` from this folder to generate
+the examples. The destination directory must already exist.
 
-Interpret přijímá přesnou hlavičku z vm.c, jedinou funkci bez lokálních
-proměnných, instrukce local.get 0, i32.const 0 až 63, i32.add, i32.sub,
-i32.and, i32.or, i32.xor, loop bez výsledku a vnoření, br 0
-s prázdným zásobníkem a end. Limit je 128 bajtů celého souboru, osm
-hodnot na zásobníku a 64 instrukcí na volání. Bez importů, lineární
-paměti, ukazatelů a systémových volání. Jde o omezený výzkumný profil,
-nikoli o obecný runtime pro výstup kompilátorů C nebo Rust.
+The interpreter accepts the exact header in `vm.c`, one function with no
+extra locals, `local.get 0`, `i32.const` from 0 to 63, `i32.add`, `i32.sub`,
+`i32.and`, `i32.or`, `i32.xor`, a non-nested `loop` with no result, `br 0`
+with an empty stack, and `end`. Limits are 128 bytes per file, eight stack
+values and 64 instructions per invocation. There are no imports, linear
+memory, pointers or system calls. General C or Rust compiler output will
+usually exceed this subset.
 
-## Zkouška na Pi 4
+## Reproduce the Pi 4 experiment
 
-Do jednorázové kopie sestavení přidejte vm.c, native.c, pi4.c a vm.h
-k souborům v machine/arm. Přilinkujte všechny tři zdroje k Emu68.elf.
-V servisní smyčce jádra 2 za bm_led_service() zavolejte m1_service().
-Nespouštějte při tom aktualizaci. Pouze pro tuto zkoušku očekává program
-oba moduly v amiga/config na datovém oddílu. Ověřte jejich zpětné čtení
-a před odstraněním porovnejte obsah. Tato složka je dostupná přes
-původní webové rozhraní a nepatří do návrhu produkčního zavaděče.
+In a disposable build tree, add `vm.c`, `native.c`, `pi4.c` and `vm.h` to
+`machine/arm`. Link all three sources into `Emu68.elf`. On core 2 call
+`m1_service()` after `bm_led_service()` in the service loop. Keep the updater
+idle. Only this experiment expects both modules under `amiga/config` on
+the data partition. Read them back for verification and compare their
+contents before removal. The built-in web interface exposes this directory.
+Keep production plugin loading separate from it.
 
-Po deseti sekundách načte měřicí kód každý soubor právě jednou.
-Přibližně 50krát za sekundu provede po 16 voláních každé varianty.
-V logu hledejte řádky začínající [M1]. Pořadí hodnot je disk, flip,
-nativní flip. Čas v ns na volání je ticks × 10⁹ / hz / calls.
-Max16 udává nejdelší dávku šestnácti volání v taktech časovače.
-Po 1 500 dávkách se měření zastaví. Nativní funkce je na Pi přilinkovaná,
-žádný strojový kód z datového oddílu se nespouští.
+After ten seconds the benchmark loads each file once. About 50 times per
+second it makes 16 calls per implementation. Look for `[M1]` log entries.
+The columns are disk, flip and native flip. Calculate nanoseconds per call
+as ticks × 10⁹ / Hz / calls. Max16 is the longest batch of 16 calls in timer
+ticks. Measurement stops after 1,500 batches. The native reference is
+linked into the kernel. No native program is loaded from the card.
 
-Před vyhodnocením jsme podle čtyř 30sekundových oken DEV1 na Pi 4
-stanovili pro klidovou zkoušku meze 49,9–50,1 FPS v průměru, nula
-vynechaných snímků, nejvýše 21 ms mezi snímky a nulový počet chybných
-výsledků. Cílový rozpočet měřených výpočtů je 100 µs na dávku všech
-tří variant dohromady. Konzervativně sečtěte maxima jednotlivých variant.
-Čtení z SD měřte samostatně. Zkouška nevypovídá o výkonu během hry.
+Four 30-second DEV1 windows on the Pi 4 established the idle criteria before
+evaluation. Require 49.9–50.1 FPS on average, zero skipped frames, no frame
+gap over 21 ms and zero wrong results. The combined computation budget is
+100 µs per batch. Sum the individual maxima for a conservative estimate.
+Measure SD reads separately. Game performance needs a separate test.

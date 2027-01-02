@@ -1,25 +1,32 @@
-# Pi4000 – práce na větvi plugins
+# Working on the Pi4000 plugins branch
 
-Před změnou podpory pluginů si přečtěte [plán vývoje](PLAN.md),
-[pravidla kompatibility](COMPATIBILITY.md) a [pravidla autora](../../CONTRIBUTING.md).
-Pro vlastní ukázku začněte [návodem SDK](../../plugin-sdk/README.md).
-Tento soubor patří pouze do forku.
+Read the [development plan](PLAN.md), [compatibility rules](COMPATIBILITY.md)
+and [upstream contribution guidelines](../../CONTRIBUTING.md) before making
+changes. To build an example, start with the [SDK guide](../../plugin-sdk/README.md).
+This page belongs to the fork.
 
-- Začněte prvním nesplněným krokem dohodnuté etapy. Plán není povolením
-  k vydání firmwaru, změně SD karty ani otevření issue nebo PR.
-- Udržujte větev `plugins` přenositelnou na původní projekt. Úpravy OTA,
-  označení edice a číslování forku patří pouze do odvozené větve `plugin-edition`.
-- Kód konkrétních zařízení ponechte mimo jádro. Každý zásah do původního
-  souboru zdůvodněte v přehledu změn. Neměňte nesouvisející kód ani formátování.
-- Při změně rozhraní upravte společně SDK, příklady, dokumentaci a testy.
-  Před ukončením etapy aktualizujte stav, důkazy a otevřené otázky v plánu.
-- Před sloučením i po převzetí změn autora spusťte
-  `bash plugin-sdk/experimental/m1/test.sh` a `bash tools/tests/plugins/run.sh`.
-  Referenční balíčky zachovejte beze změny. Pro nový profil přidejte další.
-  Stejné příkazy obsahuje [kontrola forku](../../.github/workflows/plugin-compatibility.yml)
-  pro větve `plugins`, `feature/plugin-*` a návrhy změn do `plugins`.
-- Rozlišujte výsledky z počítače, emulátoru a fyzické desky. Selhání nebo
-  chybějící ověření zaznamenejte výslovně. Nikdy neodvozujte povolení
-  k odpojení napájení z časovače, LED nebo samotného stavu menu.
-- Před commitem ověřte seznam souborů. Nepřidávejte uživatelská média,
-  obrazy karet, logy ani lokální testovací data.
+- Start with the next outstanding step of the agreed milestone. The plan
+  alone does not authorize releases, SD card changes, issues or pull requests.
+- Keep the `plugins` branch portable to upstream. Edition branding, version
+  numbering and changes to the update channel belong on `plugin-edition`.
+- Keep device-specific code outside the kernel. Account for every edit to
+  an upstream file. Leave unrelated code and formatting untouched.
+- Write guides, examples, diagnostics, test reports and project notes in
+  English. Update the SDK, examples, documentation and tests together when
+  an interface changes. Record evidence and open questions in the plan.
+- Before a merge and after importing upstream changes, run the commands
+  below. Keep existing reference packages unchanged. Add fixtures for new
+  profiles. The [fork workflow](../../.github/workflows/plugin-compatibility.yml)
+  checks `plugins`, `feature/plugin-*` and pull requests targeting `plugins`.
+- Report host tests, emulation and physical board results separately.
+  Record failed and missing checks. A timer, LED or menu state alone can
+  never authorize a power cut.
+- Review the file list before committing. Exclude user media, disk images,
+  logs and local test data.
+
+```sh
+bash plugin-sdk/experimental/m1/test.sh
+bash tools/tests/plugins/run.sh
+bash tools/tests/fat/directory.sh
+bash tools/tests/plugins/discovery.sh
+```

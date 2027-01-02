@@ -1,84 +1,82 @@
-# Pi4000 – plán vývoje externích pluginů
+# Pi4000 external plugins – development plan
 
-**Stav vývoje** – M1 byl vyzkoušen na Pi 4, M2 má první
-[testy kompatibility na počítači](COMPATIBILITY.md) a
-[pracovní nástroj SDK](../../plugin-sdk/README.md). Výchozí stav je Pi4000 2.08,
-`simplemusic-repo/Pi4000` na commitu `61cb092`. Na Pi 4 byly spuštěny
-dva externí moduly v jednorázovém sestavení. [Měření M1](M1.md)
-popisuje omezení a dosud neověřené scénáře. Správce balíčků, veřejné
-SDK a aktualizační kanál zatím nejsou součástí běžného sestavení.
+**Status** — M1 and the first M2 trial ran on a physical Pi 4. The base is
+Pi4000 2.08 at `simplemusic-repo/Pi4000` commit `61cb092`. Review the
+[M1 measurements](M1.md), [M2 discovery and Pi 4 results](M2.md),
+[compatibility policy](COMPATIBILITY.md) and [SDK preview](../../plugin-sdk/README.md).
+The regular build still excludes the plugin host. The public SDK and fork
+update channel are pending.
 
-**Cíl:** uživatel přidá podporu nového zařízení zkopírováním balíčku na
-datový oddíl SD karty. Vývojáři stačí veřejné SDK, příklady a testovací
-prostředí. Pokud zařízení využívá již podporované rozhraní, jeho přidání
-nesmí vyžadovat úpravu ani nové sestavení jádra.
+**Goal** — users add hardware support by copying a package to the data
+partition. Developers should need only the public SDK, examples and a test
+environment. A device using available services should require no kernel
+changes or rebuild.
 
-**Další krok M2** – nad vyzkoušenou kontrolou balíčku připravte čtení
-více složek přes stávající FAT rozhraní. Ověřte nouzové vypnutí před
-prvním načtením, kolize ID, neúplné čtení a souběh vadného a platného
-balíčku. Oddělte hledání od spuštění a čtení rozložte mezi průchody
-servisní smyčkou. Zachovejte omezený profil Wasm z [M1](M1.md).
-Přímé nasazení z Macu nyní pokrývá vývojové aktualizace. Vlastní
-kanál OTA v M4 je odložený a není podmínkou M2 ani M3.
+**Next step** — complete M2 recovery testing on hardware. The host checks
+cover a simulated cold start with `disabled.flag` already present and
+recovery from an interrupted load. Verify these on a test board. Keep
+the limited M1 profile until the pre-release exercises in section 6 establish
+what the public interface needs. Direct deployment from a development
+computer covers test builds. A separate OTA channel in M4 is deferred and
+does not block M2 or M3.
 
-## 1. Pravidla pro malé a převzatelné změny
+## 1. Keep changes small and easy to adopt
 
-1. Vycházejte z čistého `upstream/main`. U každé etapy uveďte výchozí
-   commit, rozsah, měření, omezení a postup vypnutí nebo odebrání změny.
-2. Nový kód soustřeďte do `machine/arm/plugins/`, veřejnou část do
-   `plugin-sdk/`, dokumentaci do `docs/plugins/`. Používejte styl,
-   sestavovací postup a licenční pravidla původního projektu.
-3. V původním kódu ponechte pouze nezbytné volání adaptéru nebo předání
-   již existujícího údaje. Před novým voláním prověřte, zda údaj nelze
-   získat ze stávajícího rozhraní. Nepřidávejte rozsáhlé podmínky,
-   plošné změny formátování, kopie ovladačů ani nesouvisející opravy.
-4. Plugin nesmí odkazovat na soukromé symboly, adresy registrů nebo
-   vnitřní struktury emulátoru. Jádro nesmí znát značku příslušenství,
-   jeho adresu, protokol, teplotní křivku ani grafiku.
-5. Udržujte sestavení bez pluginů. V sestavení se správou pluginů a bez
-   balíčků nesmí přibýt položka F11, rezervace pinů, síťový provoz ani
-   pravidelné dotazování periferií. Změřte i cenu prázdného průchodu.
-6. Zpracování událostí nesmí blokovat CPU Amigy, zvuk, obraz ani obsluhu
-   úložiště. Do časově citlivých cest nevkládejte volání cizího kódu,
-   alokace, čekání na zámek, textové logování ani síťové operace.
-7. Jeden commit řeší jeden problém. Oddělte import závislosti, integraci,
-   rozhraní, ovladače a úpravy forku. Historii sdílené větve nepřepisujte.
-8. Pro každou změnu původního souboru evidujte důvod, zvažovanou cestu bez
-   zásahu, vlastníka dat, náklady při nečinnosti a regresní test. Před PR
-   odstraňte nepotřebné zásahy a prověřte celý rozdíl proti autorovu main.
-9. Dodržujte [pravidla kompatibility](COMPATIBILITY.md). Po každém sloučení
-   od autora ověřte nezměněné starší balíčky a původní oprávnění. Selhání
-   vyřešte před předáním. Nepřepisujte vzorový balíček podle nového chování.
+1. Base each series on a clean upstream revision. Record the base commit,
+   scope, measurements, limits and removal procedure for each milestone.
+2. Keep host code in `machine/arm/plugins/`, public tools in `plugin-sdk/`
+   and documentation in `docs/plugins/`. Follow upstream style, build and
+   licensing rules. Write all plugin project material in English.
+3. Reuse existing interfaces before adding hooks. Limit edits in upstream
+   files to essential adapter calls or passing an existing value. Avoid
+   broad conditionals, copied drivers, formatting churn and unrelated fixes.
+4. Plugins must have no access to private emulator symbols, registers or
+   internal structures. Keep accessory brands, addresses, protocols, fan
+   curves and artwork out of the kernel.
+5. Preserve a build without plugin support. An enabled host with no packages
+   should add no F11 entry, reserved pins, network activity or regular
+   peripheral polling. Measure the idle cost.
+6. Keep foreign code, allocations, lock waits, logging and network calls out
+   of timing-sensitive paths. Event processing must keep the emulated CPU,
+   sound, display and storage responsive.
+7. Give each commit one purpose. Separate dependency imports, integration,
+   interfaces, drivers and fork changes. Preserve shared branch history.
+8. For each edit to an upstream file, record the reason, alternatives,
+   data owner, idle cost and regression test. The first example is the
+   [standalone FAT fix](M2.md#why-the-fat-reader-changed). Before proposing
+   a patch, remove unnecessary edits and review the full upstream diff.
+9. Follow the [compatibility rules](COMPATIBILITY.md). Test the same old
+   package bytes and previous grants after every upstream merge. Investigate
+   failures before delivery. Preserve the reference fixtures.
 
-## 2. Větve, aktualizace a předání autorovi
+## 2. Branches, synchronization and upstream review
 
-| Větev | Účel |
+| Branch | Purpose |
 |---|---|
-| `upstream/main` | Referenční historie autora |
-| `origin/main` | Čistá kopie autora aktualizovaná pouze rychlým posunem vpřed |
-| `origin/plugins` | Dlouhodobá integrační větev, obecné API, SDK a testy |
-| `feature/plugin-*` | Krátkodobé práce na jednotlivých etapách |
-| `fix/*` | Samostatně převzatelné opravy původního Pi4000 |
-| `plugin-edition` | Budoucí větev odvozená z plugins pro vlastní OTA a označení vydání |
+| `upstream/main` | Author's reference history |
+| `origin/main` | Clean mirror advanced only by fast-forward |
+| `origin/plugins` | Long-running integration branch for generic interfaces, SDK and tests |
+| `feature/plugin-*` | Short-lived work on a milestone |
+| `fix/*` | Standalone Pi4000 fixes |
+| `plugin-edition` | Future downstream branch for edition branding and the fork's update channel |
 
-Při synchronizaci načtěte oba vzdálené repozitáře a prověřte rozchod
-historie. Pokud nelze main posunout pomocí `--ff-only`, zastavte synchronizaci
-a zjistěte příčinu. Sloučení nového základu nejprve ověřte v dočasné větvi.
-Přenášejte změny od autora přes `plugins` do `plugin-edition` vždy tímto
-směrem. Po každém sloučení zopakujte sestavení, testy a kontrolu zásahů.
-Změny OTA nikdy neslučujte zpět do obecné větve. Rozpracované funkce
-z jiných větví forku nepřibírejte jako skryté závislosti.
+Fetch both remotes and inspect divergence. Investigate any failure to
+fast-forward main before continuing. Test each new upstream base on a
+temporary branch. Move changes from upstream through `plugins` to
+`plugin-edition` in that direction only. Repeat builds, tests and the diff
+review after each merge. Keep edition updates out of the generic branch
+and avoid hidden dependencies on unrelated work.
 
-Při přípravě PR vyjděte z aktuálního main autora a přeneste pouze příslušné
-commity. Vynechte tento interní plán, [pravidla větve](README.md),
-automatizaci forku `.github/workflows/plugin-compatibility.yml`, případný katalog,
-značku edice, vlastní čísla verzí i adresu forku. Dokumentaci určenou autorovi
-připravte v jazyce projektu. Ověřte sestavení z čistého klonu bez souborů
-z pracovního adresáře. Podle [CONTRIBUTING.md](../../CONTRIBUTING.md)
-autor žádá nejprve issue k větším změnám. Před předložením série s ním
-projednejte rozsah a pořadí. Experiment ve forku neznamená souhlas autora.
+Prepare each pull request from current upstream main with only the relevant
+commits. Omit this internal plan, [fork rules](README.md), the fork workflow
+`.github/workflows/plugin-compatibility.yml`, any catalog, edition branding,
+version numbers specific to the fork and its update URL. Build from a clean
+checkout without local artifacts. Under [CONTRIBUTING.md](../../CONTRIBUTING.md),
+discuss large changes with the author in an issue before submitting a
+series. Agree on scope and ordering. The fork experiment carries no upstream
+endorsement.
 
-### Kontrola před každým předáním
+### Pre-handoff checks
 
 ```sh
 git fetch --no-tags upstream main
@@ -89,279 +87,282 @@ git diff --check upstream/main...HEAD
 git diff upstream/main...HEAD -- machine/arm/bm_update.c scripts/make-update.sh VERSION
 bash plugin-sdk/experimental/m1/test.sh
 bash tools/tests/plugins/run.sh
+bash tools/tests/fat/directory.sh
+bash tools/tests/plugins/discovery.sh
 ```
 
-Rozdíl v aktualizacích a souboru VERSION má být prázdný. Při kontrole
-nezapomeňte na jiné změny autora od společného předka a na nové soubory.
+The updater and VERSION diff should be empty. Include newly added files
+and any upstream changes since the common ancestor in the review.
 
-## 3. Hranice mezi jádrem, správcem a pluginem
+## 3. Boundaries between emulator, host and package
 
-| Místo v současném projektu | Navržený rozsah integrace | Ověření |
+| Integration point to review | Proposed scope | Verification |
 |---|---|---|
-| Sestavení jádra | Jedna volba a seznam zdrojů, prázdný adaptér při vypnutí | Obě varianty pro cíle 3, 4 a 500 |
-| `machine/Emu68/src/aarch64/start.c` | Inicializace po zpřístupnění dat a omezená obsluha v servisní smyčce | Čas na jádře 2 a latence disků |
-| `machine/arm/bm_fat.h` | Stávající čtení adresářů a souborů přes vlastníka úložiště | FAT32, exFAT, chybějící a poškozené soubory |
-| `machine/arm/aga_hvs.c` | Jediný vstup F11 a vykreslení obecných ovládacích prvků | Bez balíčků beze změny, dlouhé texty a návrat |
-| `machine/arm/bm_led.c`, `aga_glue.c` | Nejprve využít existující zdroje stavů bez závislosti na přidělení LED pinu | Funguje také bez fyzických LED |
-| `machine/arm/bm_cfg.c`, `bm_sd.c`, `bm_xhci.c` | Oddělit začátek vypínání a prokázané dokončení zápisů | Selhání, restart, aktualizace a běžné vypnutí |
+| Kernel build | One option, a source list and a no-op adapter when disabled | Both variants for targets 3, 4 and 500 |
+| `machine/Emu68/src/aarch64/start.c` | Initialize after storage becomes available and service bounded work | Core 2 time and disk latency |
+| `machine/arm/bm_fat.h` | Use existing directory and file reads through the storage owner | FAT32, exFAT, missing and corrupt files |
+| `machine/arm/aga_hvs.c` | One F11 entry and generic controls | Unchanged menu with no packages, long text and navigation |
+| `machine/arm/bm_led.c`, `aga_glue.c` | Reuse signal sources independently of LED pin allocation | Verify with all physical LEDs disabled |
+| `machine/arm/bm_cfg.c`, `bm_sd.c`, `bm_xhci.c` | Distinguish shutdown requests from confirmed storage completion | Failure, reboot, update and power-off |
 
-Tabulka vymezuje místa k prověření. Není nutné měnit každý uvedený soubor.
-Správce vlastní životní cyklus, fronty, rozpočty a oprávnění. Adaptéry
-zajišťují přístup k prostředkům jménem pluginu. Zařízení obsluhuje
-samostatný balíček. Menu na jádře 3 čte konzistentní snímek dat a změny
-předává frontou. Nespouští plugin ani nezapisuje na kartu během vykreslení.
+Inspect these points before deciding which files need changes. The host
+owns lifecycle, queues, budgets and permissions. Adapters access resources
+on a plugin's behalf. Each device lives in a separate package. The menu on
+core 3 reads a consistent snapshot and queues changes. Never run plugins or
+write the card while rendering.
 
-## 4. Rozhodnutí o formátu a spouštění
+## 4. Program format and execution
 
-První prototyp porovná malý interpret s omezením počtu instrukcí
-(včetně možnosti WASM) a nativní modul pro AArch64 big-endian. U každé
-varianty zaznamenejte velikost programu, RAM, čas načtení a obsluhy,
-nároky na nástroje, licenci, možnosti ukončení chybného programu
-a přenositelnost mezi deskami. Ověřte dostupnost potřebných funkcí
-bez operačního systému, zarovnání a pořadí bajtů.
+M1 compared a bounded interpreter and a trusted native reference for
+big-endian AArch64. [The results](M1.md) support using restricted Wasm
+for M2. Before selecting a public profile, compare program size, RAM, load
+and execution times, tool requirements, licenses, termination of faulty
+code and portability across boards. Verify bare-metal availability,
+alignment and byte order.
 
-- U interpretu ověřte meze paměti, zákaz nedovolených importů, vyčerpání
-  rozpočtu a instrukční smyčku. Omezte také dobu poskytovaných služeb.
-- U nativního modulu ověřte relokace, vstupní bod, ABI a synchronizaci
-  instrukční a datové cache. Nativní kód bez izolace může poškodit celý
-  systém. Seznam oprávnění ani časovač jej bezpečně nezastaví. Takový
-  prototyp používejte pouze s důvěryhodným kódem a označte omezení.
-- Pro jednoduché vazby LED a tlačítek zvažte deklarativní profil nad
-  stejnými službami. Nenahrazuje zkoušku načtení skutečného externího kódu.
-- Pro první vydání vyberte jediný programovatelný formát. Rozhodnutí
-  zapište včetně naměřených výsledků a důvodů odmítnutí ostatních variant.
-  Nezavádějte tři samostatná běhová prostředí.
+- Check memory bounds, forbidden imports, instruction budgets and infinite
+  loops. Limit time spent in host services too.
+- Native code requires relocation, entry-point, ABI and instruction/data
+  cache checks. A native module shares the kernel address space. A timer
+  and a permissions list cannot safely stop it. Keep native experiments
+  restricted to trusted code and document their limits.
+- For simple LED or button mappings, evaluate a declarative option backed
+  by the same services. Keep a test of loading real external code.
+- Ship one programmable format initially. Record the evidence, trade-offs
+  and reasons for declining alternatives. Avoid maintaining multiple
+  independent execution engines.
 
-## 5. Balíčky, aktivace a zotavení
+## 5. Packaging, activation and recovery
 
-Nástroj pro M2 zpracovává dva soubory v jedné složce. Na datovém oddílu
-je pro ně navrženo následující umístění.
+The proposed layout on the data partition is as follows.
 
 ```text
 amiga/plugins/<id>/plugin.ini
 amiga/plugins/<id>/plugin.wasm
+amiga/plugins/disabled.flag
 ```
 
-Spustitelný příklad manifestu a postup zkoušky udržujte na jednom místě
-v [návodu SDK](../../plugin-sdk/README.md). Před přidáním `settings.ini`
-a `lang/<jazyk>.ini` vyřešte jejich kontrolu při schvalování balíčku.
-Uživatelskou konfiguraci uchovávejte mimo balíček v
-`amiga/dat/plugins/<id>/config.ini`, aby přežila jeho výměnu.
+The optional stop marker belongs alongside the package directories.
+Keep the runnable manifest and exercise in the [SDK guide](../../plugin-sdk/README.md).
+Before adding `settings.ini` or `lang/<language>.ini`, define how approval
+covers their contents. Keep user-owned settings outside the package at
+`amiga/dat/plugins/<id>/config.ini` so they survive replacement.
 
-1. **Objevení:** před načtením kódu zkontrolujte délky, počet balíčků,
-   velikosti, shodu ID s adresářem, kolize bez ohledu na velikost písmen,
-   oddělovače cest, verze a dostupné funkce. Neprovádějte kód při skenování.
-2. **Schválení:** nový plugin je vypnutý. Zobrazte původ, verzi a požadované
-   prostředky. Schválení se vztahuje na konkrétní obsah a prostředky.
-   Po změně balíčku či rozšíření oprávnění vyžádejte nové potvrzení.
-3. **Detekce:** ověřte kompatibilitu desky a volné prostředky před detekcí.
-   Neprovádějte plošné skenování sběrnic ani zkušební řídicí zápisy.
-   Nedostupné zařízení skryjte z běžného menu, důvod ponechte v diagnostice.
-4. **Spuštění:** rezervujte prostředky jako celek, inicializujte a přihlaste
-   odběry. Při chybě vraťte i částečně přidělené prostředky do původního stavu.
-5. **Provoz:** obsluhujte jen přihlášené události a časovače. Evidujte
-   spotřebu času, maximum paměti, přetečení front a poslední chybu.
-6. **Vypnutí:** zastavte nové požadavky, zrušte časovače a odběry, dokončete
-   rozpracované operace a uvolněte piny. Pokud nelze zaručit bezpečné
-   vyložení kódu, změnu proveďte po restartu a sdělte to v menu.
-7. **Obnova:** ještě před načtením pluginů zkontrolujte nouzové vypnutí
-   z karty, navržené jako `amiga/plugins/disabled.flag`. Musí fungovat
-   i při pádu před otevřením F11. Ověřte odstranění vadného balíčku,
-   návrat ke starší verzi a zachování konfigurace.
+1. **Discovery.** Check limits, file sizes, directory identity, case-insensitive
+   collisions, path separators, versions and available services before
+   loading code. Run no program while scanning.
+2. **Approval.** New plugins start disabled. Display the origin, version and
+   requested resources. Bind consent to specific content and resources.
+   Request new consent when the package changes or privileges expand.
+3. **Detection.** Check the board and available resources first. Avoid bulk
+   bus probing and speculative control writes. Hide absent devices from the
+   main menu while keeping the reason visible in diagnostics.
+4. **Activation.** Reserve resources as a group, initialize and subscribe.
+   Undo partial allocations on failure.
+5. **Operation.** Dispatch only subscribed events and timers. Track time,
+   peak memory, queue overflow and the last error.
+6. **Deactivation.** Stop new requests, cancel timers and subscriptions,
+   finish in-flight operations and release pins. If safe unloading cannot
+   be guaranteed, apply the change at restart and say so in the menu.
+7. **Recovery.** Check `amiga/plugins/disabled.flag` before reading any
+   package, including after a crash before F11 opens. Verify removal of a
+   bad package, rollback and preservation of settings.
 
-## 6. Modulární SDK a data z Amigy
+## 6. Modular SDK and Amiga data
 
-Každá služba má identifikátor, vlastní verzi a dotaz na dostupnost.
-Povinná chybějící funkce zabrání aktivaci s uvedením důvodu. Volitelná
-funkce může chybět. Oddělte verzi firmware, API, balíčku a konfigurace.
-U každého údaje určete jednotku, platnost, čas vzorku, vlastnictví paměti
-a chování při resetu. Stav „není známo“ nesmí být zaměněn za nulu.
+Each service has an ID, version and availability query. An unavailable
+required function blocks activation with an explanation. Optional functions
+can be absent. Keep firmware, API, package and settings versions independent.
+Define units, validity, sample time, memory ownership and reset behavior for
+each value. Distinguish an unknown value from zero.
 
-| Služba | První ověřitelný rozsah | Další samostatná rozšíření |
+| Service | Initial testable scope | Independent extensions |
 |---|---|---|
-| Systém | Deska, verze, monotónní čas, časovač, log | Teplota, frekvence, stav sítě |
-| Amiga | Napájení, filtr, souhrnná aktivita disků a motoru disket | DF0–DF3, médium, stopa, čtení a zápis, HDD a CD zvlášť |
-| Události | Počáteční snímek, změny, reset, ukončení | Video, FPS, AGA/RTG, paměť, audio a vstupy |
-| Hardware | GPIO výstup a rezervace | GPIO vstup, PWM, I²C, SPI, UART, USB podle desky |
-| Síť | Samostatná volitelná služba UDP | TCP, řízené sdílení údajů mezi pluginy |
-| Uživatelské rozhraní | F11, přepínač, číslo, výběr pinu, test | Podmenu, překlady, závislosti, diagnostika |
-| Úložiště | Omezená konfigurace vlastního ID | Kvóty, export a obnova |
-| Ovládání | V první etapě pouze čtení stavů Amigy | Samostatně povolené požadavky na pauzu, média, restart a vypnutí |
+| System | Board, version, monotonic clock, timer, log | Temperature, frequency and network state |
+| Amiga | Power, filter, aggregate drive activity and floppy motor | DF0–DF3, medium, track, read/write, separate HDD and CD |
+| Events | Initial snapshot, changes, reset and shutdown | Video, FPS, AGA/RTG, memory, audio and input |
+| Hardware | GPIO output and reservations | GPIO input, PWM, I²C, SPI, UART and board-specific USB |
+| Network | Optional UDP service | TCP and controlled inter-plugin data sharing |
+| User interface | F11, toggle, number, pin selector and test | Submenus, translations, dependencies and diagnostics |
+| Storage | Bounded settings for the plugin's own ID | Quotas, export and recovery |
+| Control | Read-only Amiga state initially | Separate grants for pause, media, restart and power-off requests |
 
-V základu 2.08 se `bm_hd_last_req` používá pro společnou indikaci disků
-a CD. `frf_floppy_lit()` vyjadřuje běh motoru. Z těchto signálů nelze
-odvodit konkrétní mechaniku, směr přenosu ani stopu. Stav filtru CIA
-odebírejte před převodem na PWM. Podrobnější události přidávejte až
-s ověřeným zdrojem dat a testem správnosti.
+In base 2.08, `bm_hd_last_req` represents combined drive and CD activity.
+`frf_floppy_lit()` reflects the floppy motor. Neither identifies a specific
+drive, transfer direction or track. Read the CIA filter state before PWM
+conversion. Expose more detailed events only after validating their source.
 
-Fronty musí mít horní mez. Slučujte opakované indikace aktivity, krátké
-impulzy zachyťte časem poslední aktivity nebo čítačem. Při ztrátě změn
-vyžádejte nový snímek. Kritické přechody vypnutí nevoďte přes ztrátovou
-frontu. Omezte počet obsloužených zpráv i čas na jeden průchod.
+Bound each queue. Coalesce repeated activity and capture short pulses with
+a last-activity time or counter. Request a fresh snapshot after lost changes.
+Keep critical shutdown transitions out of lossy queues. Limit the number of
+messages and the time spent on each service pass.
 
-### Před stabilizací prvního API
+### Before stabilizing the first API
 
-Ještě před M3 ověřte v simulátoru tři rozdílné způsoby použití ze sekce 7.
-Použijte stejnou správu balíčků, oprávnění a konfigurace. Nahraďte jen
-zdroje dat a fyzické výstupy. Výsledek zaznamenejte před vyhlášením
-kompatibility pro veřejné pluginy.
+Before M3, simulate the three distinct use cases from section 7 with the same
+package manager, permissions and settings. Replace only the sources of data
+and physical outputs. Record results before promising public compatibility.
 
-| Příklad | Co musí rozhraní unést |
+| Example | What the interface must support |
 |---|---|
-| LED | Jednoduchá vazba signálu, volba volného pinu a polarita bez ručního psaní instrukcí Wasm |
-| Displej | Výběr více údajů v menu, první snímek, krátký impulz, omezení četnosti a obnova po odpojení |
-| Ventilátor | Stav mezi voláními, časovač, hystereze, chybějící čidlo, zamítnutá rezervace a chyba přenosu |
+| Indicator LED | Bind a signal, select an available pin and choose polarity without hand-writing Wasm instructions |
+| Display | Select several fields in the menu, receive a first snapshot, capture short pulses, limit refresh rate and recover after disconnect |
+| Fan | Retain state across calls, use a timer and hysteresis, handle a missing sensor, denied reservation and transfer failure |
 
-Ověřte vzájemné soužití a odebrání jednoho pluginu za provozu ostatních.
-Vývojář musí vystačit s názvy služeb a typy ze SDK. Číslování bitů,
-vnitřní struktury ani ruční úprava binárního souboru do běžného návodu
-nepatří. Profil M2 zatím pokrývá jen část těchto scénářů. Pokud bude
-nutné přidat stav nebo obecný přenos zpráv, změňte před vydáním profil
-a jeho adaptér. Zachovejte společnou kontrolu balíčků a služeb.
+Check simultaneous operation and removal of one plugin while the others
+continue. Authors should work with service names and SDK types. Keep bit
+positions, internal layouts and binary editing out of routine authoring.
+The M2 profile covers only part of these requirements. If state or a general
+message transport is needed, revise the profile and adapter before release
+while keeping common package and service checks independent.
 
-## 7. Hardware a bezpečné vypínání
+## 7. Hardware and safe shutdown
 
-Správce prostředků musí znát i zařízení původního jádra. Prověřte
-[GPIO joysticky](../GPIO_ATARI.md), [LED](../LEDS.md), sériový port,
-přepínání funkcí pinů a rozdíly RP1 na Pi 5. Vyhraďte pin včetně režimu,
-pro I²C rezervujte kombinaci sběrnice a adresy, pro SPI řadič a výběr
-zařízení. Sdílenou sběrnici obsluhujte sériově s časovým limitem.
-Odmítněte konflikt před změnou elektrického režimu a zobrazte vlastníka.
-Ověřte kolizi pluginu s jádrem i dvěma dalšími pluginy a návrat po chybě.
+The resource manager must account for devices already owned by Pi4000.
+Review [GPIO joysticks](../GPIO_ATARI.md), [LEDs](../LEDS.md), serial I/O,
+pin multiplexing and RP1 differences on Pi 5. Reserve the pin and its mode,
+the bus and address for I²C, or the controller and chip select for SPI.
+Serialize shared bus access with a timeout. Report the owner of any conflict
+before changing the electrical mode. Test conflicts with the kernel and
+two other plugins plus cleanup after failure.
 
-### Samostatná oprava pořadí při PowerOFF
+### Separate PowerOFF sequencing fix
 
-Ve výchozím commitu nastaví `bm_cfg.c` hodnotu `off_state = 2` před
-`bm_log_flush()`. V `aga_hvs.c` to stačí pro zobrazení výzvy k odpojení.
-Teprve poté volá `bm_pi_poweroff()` v `bm_sd.c` funkce `sd_last_flush()`
-a `bm_usb_last_sync()`. Tyto funkce nevracejí potvrzení úspěchu.
-Při čekání na zámek SD může funkce skončit před provedením synchronizace.
+At the base revision, `bm_cfg.c` sets `off_state = 2` before `bm_log_flush()`.
+That state is enough for `aga_hvs.c` to show the disconnect prompt. Only
+afterwards does `bm_pi_poweroff()` in `bm_sd.c` call `sd_last_flush()` and
+`bm_usb_last_sync()`. Neither returns a success confirmation. A timeout
+while waiting for the SD lock can skip synchronization.
 
-- Opravu připravte odděleně od podpory pluginů. Nejprve ověřte pořadí
-  pomocí testu se zpožděním a chybou synchronizace. Změřte chování se
-  zapnutým i vypnutým logem a se zápisy na SD i USB.
-- Při požadavku na vypnutí zastavte nové zápisy a dejte pluginům omezenou
-  možnost dokončit práci ještě před uzavřením logu a síťových služeb.
-  Ověřte dokončení všech aktivních úložišť včetně chybových návratů.
-- Až po úspěchu zobrazte výzvu k odpojení a povolte jednu předem schválenou
-  akci řadiče napájení. Po tomto bodě už neprovádějte zápisy ani do logu.
-  Při chybě nebo vypršení limitu nehlašte bezpečné odpojení, zobrazte
-  důvod a zablokujte automatické odpojení napájení.
-- Odlište vypnutí, restart, změnu konfigurace a aktualizaci. Ověřte, že
-  k odpojení nedojde při restartu ani během OTA. Ovládání napájení
-  nezpřístupňujte, dokud není tento postup ověřený na zařízení.
+- Keep this correction separate from plugin support. First test delayed
+  and failed synchronization with logging on and off and writes on SD
+  and USB.
+- Stop new writes on a shutdown request. Give plugins a bounded opportunity
+  to finish before closing log and network services. Confirm completion
+  for every active storage device and propagate all errors.
+- Only after success display the disconnect prompt and allow a single
+  previously approved power-controller action. Perform no further writes,
+  including logs. On a timeout or error, explain the failure, withhold
+  the safe-to-disconnect message and block automatic power removal.
+- Distinguish shutdown, restart, configuration change and firmware update.
+  Verify that a reboot or OTA never triggers power removal. Keep power
+  control unavailable until the sequence is verified on hardware.
 
-### Referenční pluginy
+### Reference packages
 
-1. **Externí LED:** nejprve jeden výstup pro aktivitu disků, potom Power,
-   motor disket, polarita a délka impulzu. Uživatel vybere volný pin
-   a ověří jej tlačítkem v F11. Zachovejte původní vestavěné nastavení LED.
-2. **Argon ONE:** začněte Pi 4 a V2. Nejprve otestujte řízení ventilátoru
-   včetně hystereze, chybějící teploty a selhání komunikace. Adresa
-   `0x1A` sama nedokazuje identitu zařízení. Tlačítko a odpojení napájení
-   ověřujte zvlášť. Pi 5 a V3 vyžadují vlastní ověření protokolu a firmwaru.
-   Pro zkoušky nepoužívejte produkční instalaci Home Assistantu.
-3. **Waveshare:** jako příklad síťového odběratele posílejte pouze stav
-   a změny. Vyzkoušejte obnovu po ztrátě paketů a odpojení displeje.
-   Displej nesmí zpomalit emulaci. Příjem ovládacích příkazů zvenčí
-   do tohoto příkladu nepatří.
+1. **External LED.** Start with one drive-activity output. Add power,
+   floppy motor, polarity and pulse duration. Let users select an available
+   pin and test it in F11. Preserve the existing built-in LED configuration.
+2. **Argon ONE.** Begin with Pi 4 and V2. Test fan control with hysteresis,
+   missing temperature readings and communication failure. Address `0x1A`
+   alone cannot identify the device. Test the button and actual power
+   removal separately. Pi 5 and V3 require independent protocol and
+   firmware validation. Keep the production Home Assistant device out of
+   testing.
+3. **Waveshare.** For the network display example, send only state and
+   changes. Test reconnects and packet loss. Keep emulation responsive
+   when the display is slow or disconnected. Exclude inbound control
+   commands from this example.
 
-## 8. Dokumentace pro uživatele, programátory a AI
+## 8. Documentation for users, developers and AI assistants
 
-S prvním použitelným API dodejte následující součásti `plugin-sdk/`:
+Deliver the following under `plugin-sdk/` with the first usable API.
 
-- `README.md` a `QUICKSTART.md` s instalací, nabídkou F11, výměnou,
-  zálohou, odinstalací, nouzovým startem a konkrétní zkouškou LED.
-- `API_REFERENCE.md`, `EVENTS.md`, `HARDWARE.md` a `SETTINGS.md`
-  s typy, příklady, jednotkami, limity, chybami a tabulkou desek.
-  Uvádějte dostupnost podle skutečného sestavení a verze API.
-- `AI_INSTRUCTIONS.md` s postupem od požadavku přes výběr služeb
-  a šablony po sestavení, validaci balíčku a testy. Zakazujte odhadovat
-  neexistující funkce. Při chybějící službě popište omezení a návrh
-  rozšíření API bez přímého zásahu do vnitřních struktur.
-- Šablonu, minimální příklad bez hardwaru, příklad externí LED a nástroje
-  pro vytvoření projektu, sestavení, kontrolu balíčku a simulaci událostí.
-  Testujte stejné příklady, které jsou zveřejněné v návodu.
-- Připravte zkoušku s čistým SDK bez přístupu ke zdrojům jádra. Vývojář
-  nebo AI vytvoří nový plugin se dvěma volitelnými piny podle návodu,
-  sestaví jej, ověří kolizi pinů a spustí simulaci. Zaznamenejte každé
-  místo, kde bylo nutné dohledat údaj mimo SDK, a návod doplňte.
+- `README.md` and `QUICKSTART.md` covering installation, F11, replacement,
+  backups, removal, emergency startup and a concrete LED test.
+- `API_REFERENCE.md`, `EVENTS.md`, `HARDWARE.md` and `SETTINGS.md` listing
+  types, examples, units, limits, errors and supported boards. Document
+  what each build and API version actually provides.
+- `AI_INSTRUCTIONS.md` explaining requirement analysis, service selection,
+  templates, builds, validation and testing. Never guess missing functions.
+  For unavailable services, explain the limitation and propose an API
+  extension without reaching into emulator internals.
+- A template, a minimal hardware-free example, an external LED example
+  and tools for scaffolding, building, validating and simulating events.
+  Test the exact examples shown in the guide.
+- A clean SDK exercise without kernel sources. A developer or AI assistant
+  should create a plugin with two optional pins, build it, detect a conflict
+  and simulate events. Record everything that needed an external lookup and
+  add that information to the guide.
 
-## 9. Aktualizace testovací edice z vlastního GitHubu
+## 9. Updates from the fork's GitHub releases
 
-Tato část patří pouze do `plugin-edition`. Zachovejte ruční otevření
-F11 → System → Update a výslovné potvrzení instalace. Zdroj nastavujte
-při sestavení edice na GitHub Releases repozitáře `CooLajz/Pi4000`.
-Výchozí sestavení obecné větve musí používat původní zdroj autora.
+This work belongs only to `plugin-edition`. Preserve the explicit
+F11 → System → Update action and confirmation before installation. Select
+GitHub Releases for `CooLajz/Pi4000` at edition build time. The generic
+branch retains the author's update source.
 
-- V `bm_update.c` ověřte výběr kanálu, tag, název a původ balíčku.
-  Dosavadní parser přijímá dvě číselné části a přeskakuje prerelease.
-  Před použitím označení typu `2.08-p3` zaveďte samostatné porovnání
-  základní verze a revize edice. Otestujte p9 → p10, změnu základu,
-  shodnou verzi, cizí tag, návrat, chybějící ZIP a prázdný seznam.
-  Nikdy automaticky nenahrazujte chybějící vydání balíčkem jiného kanálu.
-- Před prvním balíčkem zkontrolujte skutečně distribuované verze,
-  `scripts/update-base/from.txt` a `scripts/make-update.sh`. Hodnota
-  1.93 ve výchozím stromu popisuje základ autora. Podporované přechody
-  edice určete podle jejích vlastních vydání. Zachovejte potřebné migrace,
-  při nejistotě je neodstraňujte. Dočasné převody testovacích dat vytvářejte
-  pouze na výslovnou žádost a odstraňte před veřejným vydáním.
-- Zachovejte ověření SHA-256, kontrolu po zápisu, obnovu po výpadku
-  a návrat k předchozí verzi. Ověřte čistou instalaci, přeskočení vydání,
-  nekompatibilní konfiguraci bez přepsání, plnou kartu a poškozený ZIP.
-  Aktualizace nesmí přepisovat uživatelské pluginy ani jejich data.
-- První přechod na edici vyžaduje samostatnou instalaci. Předem ověřte
-  aktivní `kernel=` v `config.txt`. Aktualizátor mění standardní obrazy,
-  nikoli volbu jádra. Při nestandardním názvu může počítač dál spouštět
-  staré jádro. Po restartu ověřte skutečnou verzi, kanál a konfiguraci.
-- Případnou automatizaci omezte nejprve na sestavení, testy a přípravu
-  návrhu vydání. Před distribucí ověřte zdroje, licence, obsah archivu
-  a vyloučení soukromých dat. Aktualizace samotných pluginů a katalog
-  představují samostatný budoucí návrh.
+- In `bm_update.c`, validate the channel, tag, package name and origin.
+  The current parser accepts two numeric components and skips prereleases.
+  Before adopting a label such as `2.08-p3`, compare base versions and edition
+  revisions separately. Test p9 → p10, a changed base, equal versions,
+  foreign tags, downgrade, missing ZIP and empty release lists. Never
+  silently substitute a different channel.
+- Before the first package, inspect actual distributed versions,
+  `scripts/update-base/from.txt` and `scripts/make-update.sh`. The 1.93 value
+  in the baseline describes upstream. Derive edition support from its own
+  releases. Preserve required migrations and retain them if uncertain.
+  Only introduce temporary test-data conversions on request. Remove them
+  before public release.
+- Preserve SHA-256 verification, read-back, recovery after interruption and
+  rollback. Test clean installation, skipped releases, incompatible settings
+  without overwriting them, a full card and a corrupt ZIP. Leave user
+  packages and their data intact.
+- Moving to the edition initially needs a separate installation. Check
+  the active `kernel=` in `config.txt`. The updater replaces standard
+  images and leaves the kernel selection unchanged. With a custom name,
+  the previous kernel may still boot. Verify the running version, channel
+  and configuration after restart.
+- Initially limit automation to builds, tests and draft releases. Check
+  sources, licenses, archive contents and exclusion of private material
+  before distribution. Package updates and a catalog are separate proposals.
 
-## 10. Etapy a podmínky dokončení
+## 10. Milestones and acceptance criteria
 
-Stav měňte až po doložení výsledků. Pro každou etapu připojte odkaz
-na commit, postup zkoušky, skutečný výsledek a zbývající rizika.
+Record each milestone's commit, method, observed result and remaining risks.
+Update status only with evidence.
 
-- [x] **M0 – základ.** Oddělená větev ze stejného základu jako autor,
-  plán, pravidla a přehled integračních míst.
-- [ ] **M1 – měření a volba technologie.** [První experiment](M1.md)
-  a volba Wasm pro M2 jsou hotové. Úplné srovnání s originálem,
-  prázdným správcem a zátěží zůstává otevřené do dostupnosti těchto variant.
-- [ ] **M2 – minimální průchod na Pi 4.** Dva různé externí balíčky se
-  stejným jádrem, ověření manifestu, časovač, log, aktivační přepínač,
-  diagnostika a nouzový start. Bez přístupu k fyzickým pinům.
-- [ ] **M3 – první veřejné rozhraní ve forku.** F11, uložení nastavení,
-  odběry stavů, GPIO, simulátor a příklad LED vytvořený z čistého SDK.
-  Změna pluginu nevyžaduje výměnu jádra. Ověřené konflikty a deaktivace.
-- [ ] **M4 – dlouhodobá zkouška edice.** V odvozené větvi ověřený
-  přechod mezi dvěma testovacími verzemi z vlastního GitHubu a návrat.
-  Zaznamenané sloučení nových změn autora bez úniku úprav OTA do jádra.
-- [ ] **M5 – další zařízení.** Postupně přidávejte služby podle případů
-  použití. Samostatně otestujte I²C a ventilátor, bezpečné vypnutí a UDP.
-  Každé rozhraní musí mít vlastní testy a dokumentaci.
-- [ ] **M6 – předvedení a předání.** Dlouhodobý záznam stability, srovnání
-  výkonu, ukázka instalace, tabulka podporovaných desek, diskuse s autorem
-  a návrh malých navazujících PR. Každý PR musí být sestavitelný a testovatelný.
+- [x] **M0 – foundation.** Separate branch based on upstream, plan, working
+  rules and integration map.
+- [ ] **M1 – measurements and technology selection.** The [first trial](M1.md)
+  and Wasm selection for M2 are complete. Full comparisons against stock,
+  an empty host and loaded configurations are pending.
+- [ ] **M2 – minimal path on Pi 4.** [The trial](M2.md) ran two external
+  packages under one kernel with manifest checks, timer dispatch, logging,
+  activation control and an emergency rescan. No physical pin access.
+  Cold-start recovery and interrupted startup still require board verification.
+- [ ] **M3 – first public fork interface.** F11, persistent settings, signal
+  subscriptions, GPIO, simulator and an LED example built with the standalone
+  SDK. Replace plugins without replacing the kernel. Verify conflicts and
+  deactivation.
+- [ ] **M4 – extended edition trial.** Update between two test releases
+  from the fork and roll back. Record upstream merges and keep edition OTA
+  edits separate from the generic code.
+- [ ] **M5 – more devices.** Extend services in response to concrete use
+  cases. Test I²C and the fan, safe shutdown and UDP independently. Give
+  each interface tests and documentation.
+- [ ] **M6 – demonstration and handoff.** Provide a stability record,
+  performance comparison, installation demonstration, board matrix,
+  upstream discussion and a series of small buildable, testable patches.
 
-### Povinné srovnání před uzavřením etapy
+### Required comparison before closing a milestone
 
-Na stejné desce se stejnou kartou, konfigurací a zátěží porovnejte originál,
-sestavení bez pluginů, prázdného správce, aktivní LED a zatíženou frontu.
-Před vyhodnocením stanovte podle opakovaných výchozích běhů přípustnou
-odchylku a časový rozpočet. Zaznamenejte velikost obrazu, volnou a špičkovou
-RAM, čas startu, časy snímků včetně nejhorších případů, výpadky zvuku,
-latenci I/O, počet zahozených zpráv a dobu obsluhy pluginů. Ověřte opakované
-zapnutí a vypnutí, přepínání konfigurací, hry s přístupy na disk, dlouhý
-běh a obnovu po chybě. Při regresi etapu neuzavírejte bez vyřešení příčiny.
+On the same board with the same card, settings and workload compare stock,
+support compiled out, an empty manager, an active LED and a loaded queue.
+Set tolerances and time budgets using repeated baseline runs before
+evaluation. Record image size, free and peak RAM, startup time, frame times
+including outliers, audio dropouts, I/O latency, dropped messages and plugin
+service time. Check repeated activation and deactivation, configuration
+switches, games with disk access, extended use and fault recovery. Investigate
+any regressions before closing the milestone.
 
-Využijte [návod k sestavení](../BUILDING.md), `tools/tests/run_led_test.sh`
-a testy v `tools/tests/update/`. Hostitelské testy, QEMU a fyzické desky
-vykazujte odděleně. Neověřenou kombinaci označte jako neověřenou.
+Use the [build guide](../BUILDING.md), `tools/tests/run_led_test.sh` and
+`tools/tests/update/` as appropriate. Separate results from the host, QEMU
+and physical boards. Mark untested combinations explicitly.
 
-| Etapa | Základ a prostředí | Důkaz | Otevřené body |
+| Stage | Base and environment | Evidence | Open items |
 |---|---|---|---|
-| M0 | 61cb092, statická kontrola zdrojů | Tento plán a pravidla větve | Volba technologie, měření a veškeré zkoušky na deskách |
-| M1 | Pi 4, DEV1 IPF4 a M1 IPF4, Mac | [Měření a rozhodnutí](M1.md) | Úplná zátěžová matice, RAM, zvuk, doba startu a I/O |
-| M2, část 1 | 8a08555, Mac a křížový překlad objektů pro Pi 4 | [Testy kompatibility](COMPATIBILITY.md), [návod SDK](../../plugin-sdk/README.md) | Čtení více balíčků z karty, souhlas a obnova na Pi, časovač, log, měření |
+| M0 | `61cb092`, source review | This plan and branch rules | Technology choice and measurements at the time |
+| M1 | `e9a1e56`, Pi 4 DEV1 IPF4, M1 IPF4 and Mac | [Measurements and decision](M1.md) | Load matrix, RAM, audio, startup time and I/O |
+| M2 part 1 | `8a08555`, Mac and Pi 4 object builds | [Compatibility](COMPATIBILITY.md), [SDK guide](../../plugin-sdk/README.md) | Standalone SDK and persistence |
+| M2 part 2 | `74c4076`, `79eb6c6`, `ee1a268`, `ab7e694`, Mac and Pi 4 M2 IPF4 | [Directory tests, physical trial and rollback](M2.md) | Physical cold start, recovery after interruption and loaded measurements |

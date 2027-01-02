@@ -1,154 +1,152 @@
-# Kompatibilita pluginů Pi4000
+# Pi4000 plugin compatibility
 
-**Pracovní pravidla pro M2.** Cílem je, aby uživatel po běžné aktualizaci
-firmwaru nemusel shánět nový plugin, znovu jej sestavovat ani obnovovat jeho
-nastavení. Během vývoje to ověřujte na stejných bajtech starého balíčku.
+**M2 working policy** — routine firmware updates should keep existing
+plugins usable without a rebuild, a replacement download or a settings
+reset. Test this with the exact bytes of an earlier package.
 
-V době přípravy návrhu nebylo ve vydáních autora do 2.08 ani ve vydáních
-forku nalezeno distribuované rozhraní pro tyto pluginy. M1 a M2 jsou
-experimenty. Čísla 1.0 v příkladech slouží k ověření pravidel. Před prvním
-veřejným vydáním ověřte historii distribuce znovu a zaznamenejte skutečně
-podporované verze. Interní formáty do této množiny automaticky nepatří.
+When this policy was written, upstream releases through 2.08 and the fork's
+releases contained no previously distributed interface for these plugins.
+M1 and M2 are experiments. The 1.0 labels in the examples exercise the
+policy. Before the first public release, review the actual distribution
+history again and list the supported versions. Internal builds alone do
+not establish a compatibility obligation.
 
-## Co musí zůstat stabilní
+## What stays stable
 
-| Údaj | Význam při aktualizaci |
+| Field | Role during an update |
 |---|---|
-| Verze firmwaru | Slouží pro diagnostiku. Změna čísla Pi4000 sama neovlivní rozhodnutí. |
-| `id` | Trvalá identita pluginu a klíč k jeho nastavení. Název zobrazený v menu se může změnit. |
-| `version` | Verze vydání pluginu ve tvaru `x.y.z`. Sama neurčuje požadavky na hostitele ani oprávnění. |
-| `format` | Gramatika manifestu a soubory balíčku. Čtečka musí daný formát výslovně podporovat. |
-| `profile` | Přesný způsob spuštění, povolené instrukce, vstupy, výstupy a meze. |
-| `api` | Minimální verze rozhraní hostitele v dané hlavní řadě. |
-| `[requires]`, `[optional]` | Minimální verze každé služby samostatně. Změna jedné služby nevyžaduje změnu všech ostatních. |
-| `config` | Verze schématu nastavení konkrétního pluginu. Vynechte ji, pokud plugin nastavení nemá. |
+| Firmware version | Diagnostics only. A change to the Pi4000 version alone has no effect on admission. |
+| `id` | Persistent identity and settings key. The display name may change. |
+| `version` | Plugin release number in `x.y.z` form. It grants no permissions and implies no host requirements. |
+| `format` | Manifest grammar and package files. The reader must explicitly support this format. |
+| `profile` | Execution model, supported instructions, inputs, outputs and resource limits. |
+| `api` | Minimum host interface version in the requested major series. |
+| `[requires]` and `[optional]` | Minimum version of each individual service. Services evolve independently. |
+| `config` | Schema version for this plugin's settings. Omit it for a stateless package with no saved settings. |
 
-Porovnávejte čísla po složkách. Požadavek 1.9 splní 1.9 i 1.10. Verze
-2.0 jej sama nesplní. Hostitel může současně nabídnout adaptér řady 1
-a řady 2. Pro každou dvojici profilu a hlavní řady API zveřejněte jediný
-adaptér s nejvyšší skutečně podporovanou vedlejší verzí. Každý adaptér
-má vlastní nabídku služeb. Nekombinujte požadavky mezi adaptéry.
+Compare numeric components. A 1.9 request accepts 1.9 and 1.10. A host
+offering only 2.0 cannot satisfy it. A host can provide both major series
+through separate adapters. Advertise one adapter per profile and API major
+with the highest minor version actually supported. Each adapter has its own
+service catalog. Resolve the whole package against a single adapter.
 
-- V rámci stejné hlavní řady přidávejte funkce se zachováním všech
-  starých významů. Zachovejte i jednotky, pořadí bajtů, platnost, chybové
-  stavy, oprávnění, životnost dat a chování při resetu. Změna z motoru
-  disketové mechaniky na zápis na disketu vyžaduje nový signál.
-- Změnu jediného údaje izolujte do jeho služby. Při změně binárního
-  rozhraní použijte nový profil. Starou variantu poskytujte v adaptéru,
-  dokud patří mezi podporované. Pokud starou funkci nelze věrně zajistit,
-  ohlaste nedostupnost. Nepoužívejte náhradní hodnotu s jiným významem.
-- Vyšší verze smí rozšířit nabídku. Zachovejte minimální limity již
-  podporovaného profilu. Při nutné výjimce kvůli bezpečnosti popište
-  konkrétní důvod, dotčené verze a postup pro uživatele.
-- Před ukončením podpory uveďte v přehledu vydání náhradu, poslední
-  podporovanou verzi, dopad na konfiguraci a postup návratu. Po dobu
-  podpory uchovávejte zkoušky původních balíčků. Změna čísla verze
-  firmwaru ani sloučení změn autora nejsou důvodem k vyřazení adaptéru.
+- Within a major series, preserve all previous meanings when adding features.
+  This includes units, byte order, validity, error handling, permissions,
+  data lifetimes and reset behavior. Floppy motor activity and writes need
+  separate signals.
+- Isolate a change to an individual measurement in its service. Use a new
+  profile for a changed binary interface. Keep an adapter for each supported
+  version. If an old behavior cannot be reproduced faithfully, report it as
+  unavailable. Never substitute a different measurement under an existing ID.
+- Preserve the minimum resource guarantees of a supported profile. For a
+  necessary safety exception, publish the reason, affected versions and
+  recovery procedure.
+- Before retiring support, publish the replacement, last supported release,
+  effect on settings and rollback instructions. Retain the original package
+  tests throughout the support period. Neither a firmware version change
+  nor an upstream merge justifies dropping an adapter.
 
-## Jak omezit zásahy do Pi4000
+## Minimize changes to upstream
 
-Při změně autora upravte pouze převod mezi interním zdrojem a službou.
-Využijte již existující data. Jádro předá snímek stavu nebo krátkou událost.
-Správce řeší výběr adaptéru, přístup, časové limity a životní cyklus.
-Znalost zařízení, jeho protokolu a vzhledu patří do balíčku.
+When upstream changes an internal source, update its mapping to a service.
+Reuse existing data. The emulator supplies a snapshot or a short event.
+The manager owns adapter selection, access, budgets and lifecycle. Device
+protocols, presentation and device-specific knowledge belong in packages.
 
-Rozhraním pluginu jsou pojmenované služby a definovaný přenos dat.
-Struktury C, ukazatele, čísla položek interní tabulky, adresy registrů
-a privátní funkce zůstávají uvnitř hostitele. Změna jejich uspořádání
-nesmí změnit data, která obdrží plugin. U nových služeb zdokumentujte typ,
-jednotku, platnost, dobu vzorku, chování při přetečení a maximální náklady.
-Přidejte příklad i zkoušku výpadku služby. Rozhodnutí o kompatibilitě
-používejte společně v nástroji SDK a v budoucím správci na desce.
+Use named services with a documented data representation. Keep C structures,
+pointers, internal table indices, register addresses and private functions
+inside the host. A change to their layout must leave plugin inputs unchanged.
+Document each new service's type, units, validity, sample time, overflow
+behavior and maximum cost. Add an example and a test for unavailable service.
+Share the same compatibility logic between the SDK and the device host.
 
-## Co se stane s jedním balíčkem
+## Decisions for a single package
 
-| Situace | Výsledek |
+| Situation | Result |
 |---|---|
-| Novější hostitel stále nabízí potřebné rozhraní | Stejný balíček funguje se stejnými schválenými vstupy. |
-| Chybí povinná služba nebo vyhovující verze | Aktivace se zastaví. Diagnostika uvede službu, požadovanou verzi a řádek. |
-| Chybí volitelná služba nebo oprávnění | Zbytek pluginu běží. Příslušný vstup je neplatný. |
-| Po aktualizaci se objeví dříve nedostupná služba | Bez dřívějšího výslovného souhlasu zůstane nepřístupná. |
-| Nový nebo změněný balíček | Vyžaduje souhlas i při zachování ID a čísla verze. |
-| Neznámý formát, profil, hlavní řada API nebo chybný program | Balíček se nespustí. Ostatní lze nadále používat. |
-| Vyčerpání rozpočtu instrukcí | Zastaví se jen příslušná instance. Její výsledek se nepoužije. |
-| Příliš nová konfigurace nebo chybějící převod ze starší | Aktivace se zastaví bez přepsání dat. |
+| A newer host still provides the requested interface | The same package keeps its approved inputs. |
+| Missing required service or incompatible service version | Block activation. Identify the service, version and line in diagnostics. |
+| Missing optional service or grant | Keep running with that input marked invalid. |
+| A new host provides a previously missing service | Keep it inaccessible until explicitly granted. |
+| New package or changed content | Require review even if the ID and version are unchanged. |
+| Unknown format, unsupported profile or API major, invalid code | Reject this package. Other valid candidates can still be used. |
+| Instruction budget exhausted | Stop the affected instance and discard its output. |
+| Newer settings or missing upgrade path | Stop before any write to the settings file. |
 
-Kontrola balíčku nespouští program. Oprávnění platí pro konkrétní obsah.
-Pro formát 1 se počítá SHA-256 z posloupnosti `Pi4000/package/1`, nulového
-bajtu, původních bajtů manifestu, nulového bajtu a původních bajtů Wasm.
-Tento otisk zachytí i změnu komentáře. Původ autora tím nelze ověřit.
-Schválení je v prototypu pouze v paměti. Bity oprávnění se vztahují
-k pořadí deklarací v daném manifestu. Do souhlasu lze zahrnout pouze
-dostupné položky. Po kontrole se spouští vlastní kopie ověřených instrukcí.
+Inspection executes no plugin code. Consent covers exact content. For format
+1, hash the concatenation of the ASCII string `Pi4000/package/1`, one zero
+byte, the original manifest bytes, one zero byte and the original Wasm bytes
+with SHA-256. Even a comment change alters the digest. The digest cannot
+authenticate the publisher. M2 stores grants only in memory. Grant bits
+follow declaration order in that exact manifest. Only available services
+can be granted. Run a private copy of the validated instructions.
 
-Ještě před trvalým uložením souhlasu doplňte verzovaný záznam, odvolání,
-ověření konkrétních prostředků a řešení konfliktů. Souhlas s jedním pinem
-nesmí povolit jiný pin při změně nastavení. Každý další soubor ovlivňující
-chování nebo obrazovku schválení musí být pokryt pravidly příslušného
-formátu. Při neúplném čtení nic nespouštějte. Všechny kolidující balíčky
-vyřaďte před aktivací. Nouzové vypnutí zkontrolujte před čtením balíčků.
+Before persisting consent, define a versioned record, revocation, checks for
+specific resources and conflict handling. A grant for one pin must never
+authorize a different pin after a settings change. Cover every future file
+that affects behavior or the approval prompt in its package format. Reject
+incomplete reads and all colliding candidates before activation. Check
+emergency disable before reading package contents.
 
-## Nastavení a návrat
+## Settings and rollback
 
-Konfiguraci uchovávejte odděleně od instalace. Při první instalaci použijte
-aktuální schéma. Rozlišujte nepřítomný soubor, chybu čtení a nepodporované
-schéma. Prototyp dostává číslo schématu od volajícího, nula vyjadřuje
-výhradně nepřítomnost souboru. Při shodě lze pokračovat. Při rozdílu
-prototyp vrátí důvod a do souboru nezasahuje. Dosud nemá čtečku nastavení
-ani žádnou migraci.
+Store settings separately from the installation. Use the current schema
+on first installation. Distinguish an absent file from an I/O failure and
+an unsupported schema. The resolver accepts an existing schema number.
+Zero means the file is known to be absent. A match can proceed. A mismatch
+returns a reason without changing data. M2 has no settings reader or
+migration, so the trial host declines packages declaring a settings schema.
 
-Před zavedením zápisu vyžadujte ověření celého souboru, zápis do nové kopie,
-kontrolu výsledku a možnost obnovit poslední použitelnou dvojici balíčku
-a konfigurace i po výpadku napájení. Ověřte přímý přechod ze všech
-podporovaných verzí, plnou kartu, poškozený soubor a návrat. Starší plugin
-nesmí přepsat novější schéma výchozím nastavením. Před prvním vydáním
-odstraňte případné převody výhradně interních dat.
+Before enabling writes, validate the entire file, write a separate copy,
+verify it and retain a way to restore the last working package and settings
+pair after power loss. Test direct upgrades from every supported version,
+full media, corrupt files and downgrade. Never let an older plugin replace a
+newer schema with defaults. Remove internal-only migration code before the
+first public release.
 
-## Přesný rozsah prototypu M2
+## Current prototype limits
 
-- Formát 1 používá `plugin.ini` a `plugin.wasm`. Ostatní soubory nástroj
-  neinterpretuje. Ukázku najdete v [návodu SDK](../../plugin-sdk/README.md).
-- Manifest má nejvýše 2 048 bajtů, řádek 127 bajtů bez konce řádku.
-  Čtečka přijímá LF, CRLF a volitelný úvodní UTF-8 BOM. Ignoruje mezery
-  a tabulátory na krajích, prázdné řádky a celé řádky komentářů začínající
-  `#` nebo `;`. První sekce je `[plugin]`. Další dvě jsou volitelné.
-  Neznámé položky v hlavičce, neznámé sekce a duplicity jsou chybou.
-- ID odpovídá názvu adresáře bez rozlišení velikosti písmen. V manifestu
-  musí obsahovat alespoň dvě části oddělené tečkou. Používejte malá písmena
-  ASCII, číslice a spojovníky uvnitř částí. `disabled.flag` je vyhrazeno.
-  ID a zobrazovaný název mají nejvýše 63 bajtů, název používá tisknutelné
-  ASCII. Pro plnohodnotné menu zbývá vyřešit lokalizaci.
-- Profil a názvy služeb mají nejvýše 31 bajtů. Celkem lze uvést 16 služeb.
-  Číselné složky verzí jsou desetinné v rozsahu 0 až 65 535 bez úvodních
-  nul. Hlavní řada API a služeb i číslo schématu začínají jedničkou.
-- Profil `wasm.tick.v1` používá omezení [M1](M1.md), nejvýše 128 bajtů
-  programu, osm hodnot na zásobníku a 64 instrukcí na volání. Stav disků
-  a motoru obsazuje bity 0 a 1, platnost bity 4 a 5. Zbylé bity jsou
-  nulové. Rozšíření o stavové ovladače, další signály a přenos větších dat
-  vyžaduje návrh širšího profilu a ověření nákladů před stabilizací SDK.
+- Format 1 reads `plugin.ini` and `plugin.wasm`. Other package files are
+  ignored. See the [SDK guide](../../plugin-sdk/README.md) for a tested example.
+- The manifest limit is 2,048 bytes. Each line allows 127 bytes excluding
+  the line ending. The reader accepts LF, CRLF and an optional leading UTF-8
+  BOM. It trims surrounding spaces and tabs, skips empty lines and accepts
+  whole-line comments starting with `#` or `;`. The first section must be
+  `[plugin]`. Both service sections are optional. Unknown header fields,
+  unknown sections and duplicate declarations are errors.
+- Match the ID against its folder ignoring ASCII case. A manifest ID has
+  at least two dot-separated labels using lowercase ASCII letters, digits
+  and internal hyphens. The name `disabled.flag` is reserved. The ID and
+  printable ASCII display name each allow 63 bytes. UI localization remains
+  open.
+- Profile and service names allow 31 bytes. A package can declare up to
+  16 services. Numeric components are decimal integers from 0 to 65,535
+  without leading zeros. API and service majors and the settings schema
+  must be positive.
+- Profile `wasm.tick.v1` uses the [M1 limits](M1.md) of 128 program bytes,
+  eight stack values and 64 instructions per call. Bits 0 and 1 carry
+  drive and motor state. Bits 4 and 5 indicate validity. Other input bits
+  are zero. Stateful drivers, additional signals and bulk data transfers
+  require a broader profile and cost measurements before the SDK is stable.
 
-## Kontrola před sloučením a vydáním
+## Checks before merging and releasing
 
-```sh
-bash plugin-sdk/experimental/m1/test.sh
-bash tools/tests/plugins/run.sh
-```
+Run the [branch checks](README.md) before merging. The
+[reference package](../../tools/tests/plugins/v1.h) contains fixed bytes
+and a prior approval. Never regenerate it with the SDK under test. Add
+separate fixtures for later supported versions. Starting with the first
+release, also keep distributed packages, stored settings and recorded
+expected behavior for all supported transitions.
 
-[Referenční balíček](../../tools/tests/plugins/v1.h) obsahuje pevné bajty
-a očekávaný souhlas. Nepřegenerovávejte jej aktuálním SDK. Pro další
-podporované verze přidávejte samostatné vzorky. Od prvního vydání
-používejte také původní distribuované balíčky, uložené konfigurace a
-zaznamenané očekávané chování pro všechny podporované přechody.
+On the Mac, revision `8a08555` passed optimized, ASan and UBSan tests.
+The same package ran on a 1.0 host, a simulated 1.10 host alongside major 2,
+and back on 1.0. Tests cover service reordering, a host with only major 2,
+permission changes, incompatible settings, budget exhaustion and 40,960
+manifest mutations or truncations. A disposable build with deliberately
+swapped drive and motor inputs failed the regression test as intended.
 
-Na Macu prošly u revize `8a08555` testy se zapnutou optimalizací i s ASan
-a UBSan. Stejný balíček prošel simulací 1.0 → 1.10 souběžně s řadou 2 → 1.0.
-Test pokrývá jiné pořadí služeb, samostatnou řadu 2, změnu oprávnění,
-nekompatibilní konfiguraci, vyčerpání rozpočtu a 40 960 změn nebo zkrácení
-manifestu. V dočasné kopii zachytil i záměrnou záměnu disků a motoru.
-
-Překlad jednotlivých objektů pro Cortex-A72 v režimu big-endian s GCC
-15.2.Rel1 a `-O2` vykázal 2 083 B pro čtečku, 929 B pro kompatibilitu
-a 1 017 B pro adaptér. Údaje zahrnují kód a konstanty těchto objektů.
-Interpret M1 a knihovna `bm_crypto` jsou počítány zvlášť. Skutečná velikost
-firmwaru, běh na Pi, práce s kartou, zátěž a chování skutečných zařízení
-zůstávají pro M2 neověřené.
+GCC 15.2.Rel1 at `-O2` for big-endian Cortex-A72 reported 2,083 bytes for
+the parser, 929 for compatibility and 1,017 for the adapter. These figures
+include text and constants in individual objects at that revision. They
+exclude the M1 interpreter and `bm_crypto`. See [M2](M2.md) for the later
+card discovery and trial implementation.

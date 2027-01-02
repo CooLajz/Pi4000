@@ -1,14 +1,14 @@
-# Pi4000 – první plugin na počítači
+# Pi4000 plugin SDK preview
 
-Tato pracovní verze SDK umožňuje vytvořit a vyzkoušet jednoduchý ukazatel
-aktivity. Vstupy jsou simulované. Běžný firmware Pi4000 zatím tyto balíčky
-nenačítá. Na SD kartu nic nekopírujte.
+Build a drive activity indicator on your computer. The simulator supplies the
+input signals and prints the output. The regular Pi4000 firmware does not yet
+load these packages. Keep the examples on your computer.
 
-## Vyzkoušejte si ukazatel
+## Try it
 
-V kořeni repozitáře spusťte následující příkazy. Potřebujete Python 3.9+
-a překladač C11 dostupný jako `cc`. Balíčky z internetu ani vývojové
-prostředí pro Raspberry Pi nejsou potřeba.
+Run these commands from the repository root with Python 3.9 or later and
+a C11 compiler available as `cc`. The preview needs no external Python packages
+or Raspberry Pi toolchain.
 
 ```sh
 python3 plugin-sdk/preview.py new org.example.monitor --source both
@@ -16,13 +16,14 @@ python3 plugin-sdk/preview.py check org.example.monitor
 python3 plugin-sdk/preview.py simulate org.example.monitor
 ```
 
-- `new` vytvoří složku s popisem `plugin.ini` a programem `plugin.wasm`.
-  Zvolte vlastní jedinečné ID, např. `cz.example.panel`. Rodičovská složka
-  musí existovat. Nástroj odmítne přepsat existující balíček.
-- `check` zkontroluje popis, verze služeb a instrukce programu bez spuštění.
-  U chybějící povinné služby vypíše její název, verzi a řádek.
-- `simulate` povolí dostupné vstupy pouze po dobu zkoušky. Výsledek
-  popisuje logické kontrolky. Žádné piny se nemění.
+- `new` creates a folder containing a description in `plugin.ini` and a program
+  in `plugin.wasm`. Pick a unique ID such as `org.example.panel`. The parent
+  directory must exist. The tool refuses to overwrite an existing package.
+- `check` validates the manifest, service versions and program instructions
+  without running the module. For an unavailable required service, it reports
+  the service name, requested version and line number.
+- `simulate` grants access to the available synthetic inputs for this run
+  only. The numbers represent indicator states. No GPIO pins are involved.
 
 ```text
 drive=0 motor=0 -> 0
@@ -31,18 +32,18 @@ drive=0 motor=1 -> 2
 drive=1 motor=1 -> 3
 ```
 
-Parametr `--source drive` sleduje aktivitu disků včetně CD, `--source motor`
-běh motoru disketové mechaniky a `--source both` oba signály. Hodnota 2
-označuje zapnutou druhou kontrolku. Běh motoru sám o sobě nedokládá zápis.
-Soubor `disabled.flag` vedle složek pluginů zablokuje simulaci. Kontrola
-bez spuštění zůstane dostupná.
+Use `--source drive` to monitor drive activity including CD, `--source motor`
+for the floppy motor, or `--source both` for both signals. A result of 2 means
+only the second indicator is on. The motor can run without a disk write.
+A file named `disabled.flag` alongside the package folders blocks simulation.
+You can still use `check` to diagnose the packages.
 
-## Jak upravit první plugin
+## Make the motor signal optional
 
-Popis a program mají různé úlohy. Program určuje chování, popis uvádí
-jeho potřeby. Přesuňte v ukázce s oběma signály řádek `floppy.motor=1.0`
-do samostatné sekce `[optional]`. Zkuste následující podobu souboru
-`org.example.monitor/plugin.ini`.
+The program defines what the plugin does. The manifest declares what it
+needs. Keep the program from the two-signal example. In the file
+`org.example.monitor/plugin.ini`, move the motor requirement into its own
+`[optional]` section.
 
 ```ini
 [plugin]
@@ -60,30 +61,31 @@ drives.activity=1.0
 floppy.motor=1.0
 ```
 
-Nyní změňte jen `floppy.motor=1.0` na `floppy.motor=2.0` a zopakujte
-`check` a `simulate`. Uvidíte `unavailable`. Disková kontrolka stále funguje,
-výsledky jsou 0, 1, 0, 1. Přesunete-li stejný požadavek do `[requires]`,
-kontrola odmítne aktivaci. Pro další práci vraťte ukázku do původního stavu.
+Change just `floppy.motor=1.0` to `floppy.motor=2.0` and run `check` and
+`simulate` again. The simulator reports `unavailable`. The drive indicator
+still works and the outputs are 0, 1, 0, 1. Remove the `[optional]` header
+to make the same service required. The check now fails. Restore the example
+before continuing.
 
-## Pravidla pro vývojáře a AI
+## Guidelines for developers and AI assistants
 
-1. Vyberte nejnižší potřebnou verzi každé služby. V tomto simulátoru jsou
-   k dispozici pouze `drives.activity` a `floppy.motor`, obě 1.0.
-   Verze Pi4000 ani model desky se v manifestu neuvádějí.
-2. Do `[requires]` zapište služby nutné pro smysluplnou funkci. Pro každou
-   položku `[optional]` popište chování při výpadku a vyzkoušejte ho.
-   Ukázkový program nechává kontrolku s neplatným vstupem zhasnutou.
-3. Pro změnu výpočtu vycházejte z [generátoru](preview.py) a
-   [omezeného profilu Wasm](experimental/m1/README.md). Rozhraní
-   `tick(i32) -> i32` přenáší stav disků a motoru v bitech 0 a 1.
-   Bity 4 a 5 určují platnost odpovídajících údajů. Při chybějící platnosti
-   se příslušný stav vynuluje. Výsledek je číslo pro simulátor.
-4. Neodvozujte další služby z názvů funkcí emulátoru. Při chybějícím údaji
-   popište konkrétní požadavek, jednotku, platnost a očekávaný výsledek.
-   GPIO, displeje, menu a ukládání nastavení jsou v [plánu](../docs/plugins/PLAN.md).
-5. Spusťte kontrolu i simulaci. Nástroj používá stejnou knihovnu C jako
-   [testy kompatibility](../tools/tests/plugins/run.sh). Zatím vyžaduje
-   pracovní kopii projektu. Samostatně distribuovatelné SDK teprve vznikne.
+1. Request the lowest version of each service that supplies the required
+   behavior. The simulator provides `drives.activity` and `floppy.motor`,
+   both at 1.0. Omit firmware and board versions from the manifest.
+2. Use `[requires]` for services essential to the plugin. For each optional
+   service, document and test the behavior when it is unavailable. The
+   example leaves the indicator off when its signal is invalid.
+3. For custom computations, see the [generator](preview.py) and the
+   [restricted Wasm profile](experimental/m1/README.md). In `tick(i32) -> i32`,
+   bits 0 and 1 carry drive and motor states. Bits 4 and 5 indicate whether
+   the corresponding state is valid. An invalid state bit is cleared.
+4. Only use documented services. If a signal is missing, describe its
+   intended meaning, units, validity and expected output. GPIO, displays,
+   menus and persistent settings are on the [roadmap](../docs/plugins/PLAN.md).
+5. Check and simulate the package. The tool uses the same C implementation
+   as the [compatibility tests](../tools/tests/plugins/run.sh). This preview
+   requires the project source tree. A standalone SDK is planned.
 
-Přesné limity, verze a pravidla pro aktualizace najdete v
-[pravidlech kompatibility](../docs/plugins/COMPATIBILITY.md).
+See [compatibility rules](../docs/plugins/COMPATIBILITY.md) for precise
+limits, version negotiation and upgrade behavior, and the
+[discovery tests](../docs/plugins/M2.md) for the read-only card experiment.
