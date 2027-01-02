@@ -88,6 +88,57 @@ that affects behavior or the approval prompt in its package format. Reject
 incomplete reads and all colliding candidates before activation. Check
 emergency disable before reading package contents.
 
+### Resource approval experiment
+
+The [host experiment](../../plugin-sdk/experimental/m2/access.h) at
+`f17514b` adds a second check after the existing package and service
+review. It is an in-memory prototype. The public manifest, the original
+approval record and the inputs to `wasm.tick.v1` remain unchanged.
+
+1. The host resolves each setting into an object and a generation.
+   The host must allocate fresh generations when a volume changes or an
+   object identifier is reused. Zero means unavailable. A volume label,
+   path, port or pin number alone cannot identify the approved resource.
+2. One service owner issues a new session for every approval. Requests
+   capture that session when queued. Drain outstanding work before
+   discarding the owner. The session counter refuses to wrap.
+3. Before each operation, including each transfer chunk, the owner
+   checks the session, package digest, available services and selected
+   targets. Keep the selection stable until the operation completes.
+   The service must check its own bit in the resulting mask.
+4. Losing a required target returns the package to review. Changing an
+   optional target removes only its permission. Restoring the previous
+   setting does not grant it again. A late request from an old session
+   cannot use or revoke a newer approval.
+
+Run `bash tools/tests/plugins/discovery.sh` to exercise the
+[four-package scenario](../../tools/tests/plugins/resources.c) on RAM-backed
+FAT32 and exFAT. The real scanner, manifest parser, resolver and Wasm
+interpreter are used. A test-only profile and the existing echo module
+make the granted mask observable. The preview adapter rejects this profile.
+No new permissions are available to installed plugins.
+
+| Simulated client | Check |
+|---|---|
+| LED | Selecting another pin invalidates the grant. |
+| Display | A lost optional signal stays unavailable until approved again. |
+| Fan | An unavailable bus target blocks activation. |
+| WebDAV | Listing alone cannot authorize reading. Changing a listener or root requires review. |
+
+The test interleaves all four clients during a 64 KiB transfer in 128
+chunks. A second transfer starts before replacing the RAM volume with a
+fresh one containing different bytes at the same path. The old request
+causes no block reads even after a new approval. A newly opened request
+reads the replacement bytes. Revoking the file service leaves the other
+three clients operational. Both optimized and ASan/UBSan builds passed.
+
+With GCC 15.2.Rel1 at `-O2` for big-endian Cortex-A72, the approval record
+occupied 304 bytes per instance, a selection 256 bytes, and the shared
+session counter 8 bytes. These are object sizes, excluding queues, buffers
+and stack usage. The mock owner supplies identities and generations.
+Real reservations, persisted settings, USB detach detection, protocol
+handling and performance under load still need separate tests.
+
 ## Settings and rollback
 
 Store settings separately from the installation. Use the current schema

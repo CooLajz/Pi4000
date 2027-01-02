@@ -13,9 +13,11 @@ partition. Developers should need only the public SDK, examples and a test
 environment. A device using available services should require no kernel
 changes or rebuild.
 
-**Next step** — test the four examples in section 6 together, including
-[WebDAV](#webdav-reference-package) for long-running requests and removable
-storage. Keep the limited M1 profile intact. Measure the emulator under
+**Next step** — extend the [four-package permission test](COMPATIBILITY.md#resource-approval-experiment)
+with resource reservations, bounded queues and cancellation. Simulate
+the behavior of all four examples in section 6, including a slow
+[WebDAV](#webdav-reference-package) client. Keep the limited M1 profile
+intact. Measure the emulator under
 load before closing M1 and M2. A controlled restart with a stop marker
 passed on the board. A cold start after removing power remains unverified.
 Direct deployment from a development computer covers test builds. The
@@ -382,6 +384,8 @@ Update status only with evidence.
   A full power cycle and the comparison under load remain open.
 - [ ] **Before M3 – four reference simulations.** Record the results for
   the LED, Waveshare display, Argon ONE fan and WebDAV service together.
+  Their shared [permission exercise](COMPATIBILITY.md#resource-approval-experiment)
+  covers a volume swap, changed settings and requests after revocation.
   Resolve profile and permission gaps before committing to an API.
 - [ ] **M3 – first public fork interface.** F11, persistent settings, signal
   subscriptions, GPIO, simulator and an LED example built with the standalone
@@ -421,3 +425,4 @@ and physical boards. Mark untested combinations explicitly.
 | M2 part 2 | `74c4076`, `79eb6c6`, `ee1a268`, `ab7e694`, Mac and Pi 4 M2 IPF4 | [Directory tests, physical trial and rollback](M2.md) | Further recovery checks below |
 | M2 recovery | `4eb5c7d`, Mac and Pi 4 M2R IPF4 | [Interrupted scan, startup block and return to review](M2.md#interrupted-discovery-on-pi-4) | Full power cycle and loaded measurements |
 | Upstream integration | `1f172c0` merged in `fb65da3` | [Regression checks and three regular kernel builds](M2.md#upstream-integration) | Board tests used the earlier base |
+| Before M3 | `f17514b`, Mac and Cortex-A72 object checks | [Four packages, resource selection and stale requests](COMPATIBILITY.md#resource-approval-experiment) | Reservations, cancellation, protocol behavior and load tests |
