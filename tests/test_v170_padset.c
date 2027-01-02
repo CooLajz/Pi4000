@@ -78,6 +78,16 @@ int main(void)
     uint32_t ks[] = { K, 5, 100, 101, 102 };
     for (int i = 0; i < 5; i++) { j = 0; bm_pad_setup(ks[i], 0, 0, 1, &j); n += bm_padset_has(); }
     assert(n == 4 && bm_padset_has());
+    /* v2.09 (issue #118): "Assign all" that stopped after the stick and one button: the
+       others keep their numbers, fire is fire; one that has another name has that alone */
+    bm_padset_put(K, NULL); bm_pad_up = bm_pad_auto = bm_pad_menu = 0; bm_pad_fire = 1; bm_pad_fire2 = 2;
+    memset(m, 0, sizeof m); m[13] = 29; m[14] = 30; m[15] = 31; m[16] = 32; m[4] = 3;
+    bm_padset_put(K, m);
+    j = 0; assert((bm_pad_map(bm_pad_setup(K, 2, 1, 1, &j), 1, &u, &a) & 3) == 1);
+    j = 0; assert((bm_pad_map(bm_pad_setup(K, 2, 1, 2, &j), 1, &u, &a) & 3) == 2);
+    j = 0; assert((bm_pad_setup(K, 2, 1, 1u << 2, &j) & 0x0fffffffu) == 1u << 4);
+    j = 0; assert(!(bm_pad_setup(K, 2, 1, 1u << 4, &j) & 0x0fffffffu));     /* that name is taken */
+    bm_padset_put(K, NULL);
     puts("controller setup: ok");
     return 0;
 }

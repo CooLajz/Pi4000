@@ -896,8 +896,6 @@ static void pad_out(void)
     if (sh == pad_shown) return;
     pad_shown = sh;
     bt_chg_n++;
-    bm_log_ev(10, 0, (int)(sh >> 16), sh & 0xffffu);
-
     uint32_t raw = sh & 0x1fffu;
     int left = !!(sh & D_L), right = !!(sh & D_R), up = !!(sh & D_U), down = !!(sh & D_D);
     int jump = 0, autof = 0;
@@ -911,6 +909,7 @@ static void pad_out(void)
         up = left ^ !!(j & 0x0100u); down = right ^ !!(j & 0x0001u);
     }
     uint32_t l = bm_pad_map(raw, 1, &jump, &autof);
+    bm_log_ev(10, 0, (int)(sh >> 16), (sh & 0x1fffu) | (l & 0xfffu) << 16 | (jump ? 1u << 28 : 0u) | (autof ? 1u << 29 : 0u));
     if (jump) up = 1, down = 0;
     int p2 = bm_pad_port1 ? 0 : 1;               /* like the first USB pad */
     uint16_t joy = (uint16_t)((left ? 0x0200u : 0u) | ((left ^ up) ? 0x0100u : 0u) |
