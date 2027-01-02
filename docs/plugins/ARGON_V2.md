@@ -29,7 +29,7 @@ explicit second action repeated the inspection and started the sequence.
 | 32 s | First Wasm evaluation with the real temperature | 40% |
 | 62 s | End of trial after consecutive cool readings | 0% |
 
-The controller sampled the SoC 32 times. The development client observed
+The test harness sampled the SoC 32 times. The development client observed
 41.831–44.753 °C across the samples it retrieved. The final sample was
 42.805 °C. The Wasm module ran 15 times at two-second intervals and
 selected the lower level throughout. Repeated values caused no additional
@@ -104,3 +104,24 @@ fallback, user-selected cooling settings and a repeatable handover.
 Measure on a warm Pi under emulator load and verify recovery on restart
 and loss of the sensor. Keep the case button, power removal, Pi 5 and
 Argon ONE V3 outside the fan trial.
+
+## Controller update after the trial
+
+The merge at `3bdb09f` incorporates the controller mapping changes in
+`9c220a4` and the four-player adapter in `b6c07f4`. The GPIO joystick
+pin parser and driver were unchanged. The real fan trial used the
+preceding base.
+
+The six [branch checks](README.md) passed from a clean archive, as did
+the LED, Copper jump and configuration tests. The Mac also passed
+`test_v209_joy4`, `test_pi4_gpio_joy`, `test_pi4_gpio_joy_one`,
+`test_v208_gpiopins`, `test_v208_gpiopins_rp1`, `test_pi4_usb_pad`,
+`test_bt_joy4` and `test_v170_padset`. The first USB test link failed
+on the optional `kprintf` symbol. The successful host run supplied a
+no-op logger for it. No firmware source needed a workaround.
+
+Following the [existing Mac procedure](M2.md#upstream-integration),
+the regular kernel sizes were 6,914,080 bytes for Pi 3, 6,787,104 for
+Pi 4 and 6,778,912 for Pi 500. The linked images excluded the plugin
+host and I²C adapter. Existing build warnings remain. These images
+were not installed on a board.

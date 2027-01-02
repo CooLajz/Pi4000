@@ -5,7 +5,9 @@ Pi 4 using Pi4000 2.08 at `61cb092`. The [service owner and fan simulation](SCHE
 also ran on the Pi 4 with upstream `1f172c0`. The branch includes the
 [F11 changes at `f1e087a`](SCHEDULING.md#upstream-configuration-changes),
 tested on the host, in regular builds and in the first
-[physical Argon ONE V2 fan trial](ARGON_V2.md). Review the
+[physical Argon ONE V2 fan trial](ARGON_V2.md). The subsequent
+[controller update](ARGON_V2.md#controller-update-after-the-trial)
+at `b6c07f4` passed the host checks and regular builds. Review the
 [M1 measurements](M1.md), [M2 discovery and Pi 4 results](M2.md),
 [compatibility policy](COMPATIBILITY.md) and [SDK preview](../../plugin-sdk/README.md).
 The regular build still excludes the plugin host. The public SDK and fork
@@ -449,5 +451,6 @@ and physical boards. Mark untested combinations explicitly.
 | Upstream integration | `1f172c0` merged in `fb65da3` | [Regression checks and three regular kernel builds](M2.md#upstream-integration) | Board tests used the earlier base |
 | Before M3 | `f17514b`, Mac and Cortex-A72 object checks | [Four packages, resource selection and stale requests](COMPATIBILITY.md#resource-approval-experiment) | Live volume and device changes |
 | Before M3 | `f50213c`, `fcacb72`, Mac and Pi 4 M2Q IPF4 | [Reservations, queues, shutdown and Argon ONE V2 simulation](SCHEDULING.md#verification) | Live inventory, real fan, protocols and load tests |
-| Upstream integration | `f1e087a` merged in `ba6cba6` | [F11 configuration regression and regular builds](SCHEDULING.md#upstream-configuration-changes) | Board trial predates this merge |
+| Upstream integration | `f1e087a` merged in `ba6cba6` | [F11 configuration regression and regular builds](SCHEDULING.md#upstream-configuration-changes) | Physical F11 dialog check |
 | Before M3 | `70099a5`, `ad91335`, Mac and Pi 4B FAN1 IPF4 | [Physical Argon ONE V2 fan control and rollback](ARGON_V2.md) | External loading, warm-board thresholds, fallback and restart |
+| Upstream integration | `b6c07f4` merged in `3bdb09f` | [Controller and GPIO regressions, regular builds](ARGON_V2.md#controller-update-after-the-trial) | Physical fan trial predates this merge |
