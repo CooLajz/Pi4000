@@ -1,7 +1,8 @@
 # Pi4000 external plugins – development plan
 
-**Status** — M1 and the first M2 trial ran on a physical Pi 4. The base is
-Pi4000 2.08 at `simplemusic-repo/Pi4000` commit `61cb092`. Review the
+**Status** — M1, M2 and the interrupted discovery trial ran on a physical
+Pi 4 using Pi4000 2.08 at `61cb092`. The branch also incorporates upstream
+`1f172c0`, checked on the host and in kernel builds. Review the
 [M1 measurements](M1.md), [M2 discovery and Pi 4 results](M2.md),
 [compatibility policy](COMPATIBILITY.md) and [SDK preview](../../plugin-sdk/README.md).
 The regular build still excludes the plugin host. The public SDK and fork
@@ -12,15 +13,13 @@ partition. Developers should need only the public SDK, examples and a test
 environment. A device using available services should require no kernel
 changes or rebuild.
 
-**Next step** — complete M2 recovery testing on hardware. The host checks
-cover a simulated cold start with `disabled.flag` already present and
-recovery from an interrupted load. Verify these on a test board. Keep
-the limited M1 profile until the pre-release exercises in section 6 establish
-what the public interface needs. Include [WebDAV](#webdav-reference-package)
-in those exercises to cover long-running requests and removable storage.
-Direct deployment from a development computer covers test builds.
-A separate OTA channel in M4 is deferred and
-does not block M2 or M3.
+**Next step** — test the four examples in section 6 together, including
+[WebDAV](#webdav-reference-package) for long-running requests and removable
+storage. Keep the limited M1 profile intact. Measure the emulator under
+load before closing M1 and M2. A controlled restart with a stop marker
+passed on the board. A cold start after removing power remains unverified.
+Direct deployment from a development computer covers test builds. The
+deferred M4 update channel does not block M2 or M3.
 
 ## 1. Keep changes small and easy to adopt
 
@@ -378,7 +377,9 @@ Update status only with evidence.
 - [ ] **M2 – minimal path on Pi 4.** [The trial](M2.md) ran two external
   packages under one kernel with manifest checks, timer dispatch, logging,
   activation control and an emergency rescan. No physical pin access.
-  Cold-start recovery and interrupted startup still require board verification.
+  A [separate board trial](M2.md#interrupted-discovery-on-pi-4) interrupted
+  discovery and verified a fresh startup with the stop marker present.
+  A full power cycle and the comparison under load remain open.
 - [ ] **Before M3 – four reference simulations.** Record the results for
   the LED, Waveshare display, Argon ONE fan and WebDAV service together.
   Resolve profile and permission gaps before committing to an API.
@@ -417,4 +418,6 @@ and physical boards. Mark untested combinations explicitly.
 | M0 | `61cb092`, source review | This plan and branch rules | Technology choice and measurements at the time |
 | M1 | `e9a1e56`, Pi 4 DEV1 IPF4, M1 IPF4 and Mac | [Measurements and decision](M1.md) | Load matrix, RAM, audio, startup time and I/O |
 | M2 part 1 | `8a08555`, Mac and Pi 4 object builds | [Compatibility](COMPATIBILITY.md), [SDK guide](../../plugin-sdk/README.md) | Standalone SDK and persistence |
-| M2 part 2 | `74c4076`, `79eb6c6`, `ee1a268`, `ab7e694`, Mac and Pi 4 M2 IPF4 | [Directory tests, physical trial and rollback](M2.md) | Physical cold start, recovery after interruption and loaded measurements |
+| M2 part 2 | `74c4076`, `79eb6c6`, `ee1a268`, `ab7e694`, Mac and Pi 4 M2 IPF4 | [Directory tests, physical trial and rollback](M2.md) | Further recovery checks below |
+| M2 recovery | `4eb5c7d`, Mac and Pi 4 M2R IPF4 | [Interrupted scan, startup block and return to review](M2.md#interrupted-discovery-on-pi-4) | Full power cycle and loaded measurements |
+| Upstream integration | `1f172c0` merged in `fb65da3` | [Regression checks and three regular kernel builds](M2.md#upstream-integration) | Board tests used the earlier base |
