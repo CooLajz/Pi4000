@@ -16,8 +16,10 @@ changes or rebuild.
 cover a simulated cold start with `disabled.flag` already present and
 recovery from an interrupted load. Verify these on a test board. Keep
 the limited M1 profile until the pre-release exercises in section 6 establish
-what the public interface needs. Direct deployment from a development
-computer covers test builds. A separate OTA channel in M4 is deferred and
+what the public interface needs. Include [WebDAV](#webdav-reference-package)
+in those exercises to cover long-running requests and removable storage.
+Direct deployment from a development computer covers test builds.
+A separate OTA channel in M4 is deferred and
 does not block M2 or M3.
 
 ## 1. Keep changes small and easy to adopt
@@ -101,6 +103,7 @@ and any upstream changes since the common ancestor in the review.
 | Kernel build | One option, a source list and a no-op adapter when disabled | Both variants for targets 3, 4 and 500 |
 | `machine/Emu68/src/aarch64/start.c` | Initialize after storage becomes available and service bounded work | Core 2 time and disk latency |
 | `machine/arm/bm_fat.h` | Use existing directory and file reads through the storage owner | FAT32, exFAT, missing and corrupt files |
+| `machine/arm/bm_net.c`, `bm_fat_usb.h` | Evaluate restricted request handling and read-only access to selected folders | Slow clients, occupied ports, media swaps and active images |
 | `machine/arm/aga_hvs.c` | One F11 entry and generic controls | Unchanged menu with no packages, long text and navigation |
 | `machine/arm/bm_led.c`, `aga_glue.c` | Reuse signal sources independently of LED pin allocation | Verify with all physical LEDs disabled |
 | `machine/arm/bm_cfg.c`, `bm_sd.c`, `bm_xhci.c` | Distinguish shutdown requests from confirmed storage completion | Failure, reboot, update and power-off |
@@ -182,9 +185,9 @@ each value. Distinguish an unknown value from zero.
 | Amiga | Power, filter, aggregate drive activity and floppy motor | DF0–DF3, medium, track, read/write, separate HDD and CD |
 | Events | Initial snapshot, changes, reset and shutdown | Video, FPS, AGA/RTG, memory, audio and input |
 | Hardware | GPIO output and reservations | GPIO input, PWM, I²C, SPI, UART and board-specific USB |
-| Network | Optional UDP service | TCP and controlled inter-plugin data sharing |
+| Network | Optional UDP service | TCP, authenticated HTTP requests, bounded response streaming and controlled inter-plugin data sharing |
 | User interface | F11, toggle, number, pin selector and test | Submenus, translations, dependencies and diagnostics |
-| Storage | Bounded settings for the plugin's own ID | Quotas, export and recovery |
+| Storage | Bounded settings for the plugin's own ID | Quotas, export and recovery, separate grants for volume discovery, directory listings and chunked reads |
 | Control | Read-only Amiga state initially | Separate grants for pause, media, restart and power-off requests |
 
 In base 2.08, `bm_hd_last_req` represents combined drive and CD activity.
@@ -199,15 +202,16 @@ messages and the time spent on each service pass.
 
 ### Before stabilizing the first API
 
-Before M3, simulate the three distinct use cases from section 7 with the same
-package manager, permissions and settings. Replace only the sources of data
-and physical outputs. Record results before promising public compatibility.
+Before M3, simulate all four use cases from section 7 with the same package
+manager, permission model and settings. Substitute simulated devices, clients
+and volumes. Record results before promising public compatibility.
 
 | Example | What the interface must support |
 |---|---|
 | Indicator LED | Bind a signal, select an available pin and choose polarity without hand-writing Wasm instructions |
 | Display | Select several fields in the menu, receive a first snapshot, capture short pulses, limit refresh rate and recover after disconnect |
 | Fan | Retain state across calls, use a timer and hysteresis, handle a missing sensor, denied reservation and transfer failure |
+| WebDAV | Handle an incoming request, list an approved folder, stream a large file with bounded memory and cancel on disconnect or removal |
 
 Check simultaneous operation and removal of one plugin while the others
 continue. Authors should work with service names and SDK types. Keep bit
@@ -216,7 +220,7 @@ The M2 profile covers only part of these requirements. If state or a general
 message transport is needed, revise the profile and adapter before release
 while keeping common package and service checks independent.
 
-## 7. Hardware and safe shutdown
+## 7. Shared resources, safe shutdown and reference packages
 
 The resource manager must account for devices already owned by Pi4000.
 Review [GPIO joysticks](../GPIO_ATARI.md), [LEDs](../LEDS.md), serial I/O,
@@ -263,6 +267,50 @@ while waiting for the SD lock can skip synchronization.
    changes. Test reconnects and packet loss. Keep emulation responsive
    when the display is slow or disconnected. Exclude inbound control
    commands from this example.
+4. **WebDAV.** Exercise a stateful service that needs both networking and
+   file access. Simulate it before M3. Defer a live server to a separate
+   trial after the interface and resource limits have been measured.
+
+### WebDAV reference package
+
+The user selects a folder on the data partition or an attached FAT32 or
+exFAT USB volume in F11 and connects from Finder. Start with read-only
+browsing and downloads. The current [USB support](../USB-STICK.md) exposes
+one volume for file reads. The ability to update sectors inside an HDF
+does not grant permission to modify the USB filesystem.
+
+Keep WebDAV methods and XML in the package. Evaluate a separate, versioned
+profile for stateful requests. Preserve the limits and behavior of
+`wasm.tick.v1` and keep its existing fixtures unchanged. Reuse the same
+package validation, review, revocation and emergency stop for both profiles.
+These are design requirements. The preview SDK offers no server or file
+access to plugin code today.
+
+- **Host responsibilities.** Own the listener, TLS, authentication, session
+  limits and filesystem operations. Deliver bounded requests and short-lived
+  handles. Grant a specific endpoint, volume, folder and operation separately.
+  Keep the service off until approved. Never pass raw sectors, kernel
+  pointers, credentials or unrestricted paths to a plugin.
+- **Storage boundaries.** Resolve paths inside the approved root. Exclude
+  boot files, secrets, packages, private settings and mounted disk images.
+  Invalidate handles when a volume is ejected, unplugged or replaced, even
+  when the next volume has the same label. Cancel outstanding work on
+  revocation, restart, shutdown or update.
+- **Pre-M3 simulation.** Exercise discovery, `OPTIONS`, `PROPFIND` at depths
+  0 and 1, `HEAD` and `GET`. Reject writes, out-of-root paths, malformed and
+  oversized requests. Test denied grants, a busy port, a slow reader, a
+  dropped connection, a partial directory read and USB replacement mid-read.
+  Verify that no stale handle can read the replacement volume.
+- **Acceptance.** Stream a file larger than the memory budget while the
+  LED, display and fan examples run. Record peak memory, queue depth, service
+  time, disk latency and frame and audio impact. Verify timely cancellation,
+  release of every handle and port, and continued operation of the other
+  examples. Test the live implementation separately with Finder over HTTPS
+  and concurrent access through the built-in web interface and SMB.
+- **Future writes.** Require a separate design and grant for SD uploads.
+  Prove conflict detection, safe replacement, full-volume handling and
+  recovery from an interrupted transfer before enabling writes. General
+  USB writes require independent support in the storage driver.
 
 ## 8. Documentation for users, developers and AI assistants
 
@@ -331,6 +379,9 @@ Update status only with evidence.
   packages under one kernel with manifest checks, timer dispatch, logging,
   activation control and an emergency rescan. No physical pin access.
   Cold-start recovery and interrupted startup still require board verification.
+- [ ] **Before M3 – four reference simulations.** Record the results for
+  the LED, Waveshare display, Argon ONE fan and WebDAV service together.
+  Resolve profile and permission gaps before committing to an API.
 - [ ] **M3 – first public fork interface.** F11, persistent settings, signal
   subscriptions, GPIO, simulator and an LED example built with the standalone
   SDK. Replace plugins without replacing the kernel. Verify conflicts and
@@ -340,7 +391,8 @@ Update status only with evidence.
   edits separate from the generic code.
 - [ ] **M5 – more devices.** Extend services in response to concrete use
   cases. Test I²C and the fan, safe shutdown and UDP independently. Give
-  each interface tests and documentation.
+  each interface tests and documentation. Run the read-only WebDAV trial
+  separately once the host can enforce its resource and permission limits.
 - [ ] **M6 – demonstration and handoff.** Provide a stability record,
   performance comparison, installation demonstration, board matrix,
   upstream discussion and a series of small buildable, testable patches.
