@@ -202,6 +202,7 @@ static err_t nif_init(struct netif *n)
     n->flags = NETIF_FLAG_BROADCAST | NETIF_FLAG_ETHARP | NETIF_FLAG_ETHERNET | NETIF_FLAG_IGMP;
     return ERR_OK;
 }
+uint32_t bm_net_nobuf;                       /* dropped, no buffer: for bm_netsvc.c's lines in log.txt */
 static void eth_in(const uint8_t *d, uint32_t n)
 {
     if (!nif_added) return;
@@ -209,7 +210,7 @@ static void eth_in(const uint8_t *d, uint32_t n)
     { extern int bm_anet_from_wlan(const uint8_t *eth, uint32_t n);   /* v1.43: answers for the Amiga */
       if (bm_anet_from_wlan(d, n)) return; }
     struct pbuf *p = pbuf_alloc(PBUF_RAW, (u16_t)n, PBUF_POOL);
-    if (!p) return;
+    if (!p) { bm_net_nobuf++; return; }
     pbuf_take(p, d, (u16_t)n);
     if (nif.input(p, &nif) != ERR_OK) pbuf_free(p);
 }

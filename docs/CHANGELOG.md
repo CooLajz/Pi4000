@@ -5,6 +5,8 @@ Newest version at the top. Each section can be copied as it is into the text of 
 ## v2.08
 
 - **A fast mouse no longer jumps back or sticks** (all models; [#112](https://github.com/simplemusic-repo/Pi4000/issues/112), log by EmaP77). The Amiga's mouse counter has 8 bits and is read once a picture: more than 127 steps in between, and it goes round. A USB mouse of today makes more when it is moved fast; the pointer then jumped back or stood still. Now what does not fit waits for the next reading (two or three pictures at most, so the pointer does not run on). Slower movements go in at once, as before. Not with a GPIO joystick adapter in the mouse port. `log.txt` now counts the mouse's reports on the Pi 4, 400, 500 and 5 too, and how many were too fast. Test: `tests/test_v208_mousecount.c`; not tried on a real Pi yet.
+- **Deleting a large file over the network no longer stops the network; copies onto the card read less** (all models, cards with exFAT). For every 32 KB of a file the card driver went back and forth between two tables of the file system. Deleting a file of 52 MB read 108 MB and took 16 seconds, and as long nothing was heard from the Pi on the network. Now each table has its own buffer: 32 accesses to the card instead of 6700 for that file, and a copy of it onto the card needs 39 reads instead of 5000. Tests: `tools/tests/fat` (random use, then the whole file system checked), `tools/tests/smb`; not tried on a real Pi yet.
+- **`log.txt` says why a copy over the network stands still** (all models): after 5 seconds without a request, and when the connection ends in the middle of a copy, it notes what is waiting on the Pi's side and when the PC was last heard.
 
 ## v2.07
 

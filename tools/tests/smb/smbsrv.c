@@ -33,6 +33,7 @@ int bm_sd_init(void){ return 0; }
 int bm_sd_read(uint32_t lba, uint32_t n, void *b){ sd_cmds++; if(sd_cmd_us) usleep(getenv("SINGLE") ? (useconds_t)n*sd_cmd_us/20 : sd_cmd_us/4+ (useconds_t)n*sd_sec_us/4); fseeko(sd_img,(off_t)lba*512,SEEK_SET); return fread(b,512,n,sd_img)==n?0:-2; }
 int bm_sd_write(uint32_t lba, uint32_t n, const void *b){ sd_cmds++; sd_secs+=n; if(sd_cmd_us) usleep(getenv("SINGLE") ? (useconds_t)n*sd_cmd_us : sd_cmd_us+(useconds_t)n*sd_sec_us); fseeko(sd_img,(off_t)lba*512,SEEK_SET); int r=fwrite(b,512,n,sd_img)==n?0:-2; fflush(sd_img); return r; }
 void bm_sd_set_shared(int on){} uint32_t bm_sd_sectors(void){ return 0; }
+uint32_t bm_net_nobuf;
 int bm_smb_in_use(const char *path){ return 0; }
 uint64_t bm_smb_unix_now(void){ return (uint64_t)time(0); }
 const char *bm_smb_password(void){ return "amiga"; }

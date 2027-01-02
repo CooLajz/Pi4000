@@ -54,10 +54,24 @@ typedef struct {
     uint8_t *out; uint32_t olen, opos;
     uint32_t push_ms;
     uint32_t owed;                                       /* taken from lwIP, not yet given back to the window */
+    uint32_t req_ms;                                     /* the last whole request */
+    int quiet;                                           /* told in the log already */
 } sc_t;
 
 static sc_t *sconn[SMB_MAXCONN];
 
+/* v2.08: log.txt says why a copy stands still: what waits on our side, and when
+   the other side was last heard (pcb->tmr, in steps of half a second) */
+extern uint32_t bm_net_nobuf;                            /* bm_net.c: frames dropped, no buffer */
+static void sc_tell(const sc_t *c, const char *what)
+{
+    const struct tcp_pcb *p = c->pcb;
+    uint32_t heard = p ? (uint32_t)(tcp_ticks - p->tmr) * TCP_SLOW_INTERVAL : 0;
+    kprintf("[SMB] %s: last request %u ms ago, %u KB moved in open files, %u bytes of a request here, %u of an answer not taken\n",
+            what, bm_wlan_ms() - c->req_ms, bm_smb_moving(c->s), c->inlen, c->olen - c->opos);
+    if (p) kprintf("[SMB]   last packet from there %u ms ago, unsent %u, not acknowledged %u (sent again %u times), window %u, no buffer %u times\n",
+                   heard, (unsigned)!!p->unsent, (uint32_t)(p->snd_nxt - p->lastack), (unsigned)p->nrtx, (unsigned)p->rcv_wnd, bm_net_nobuf);
+}
 static void sc_free(sc_t *c)
 {
     for (int i = 0; i < SMB_MAXCONN; i++) if (sconn[i] == c) sconn[i] = 0;
@@ -102,6 +116,7 @@ static int sc_work(sc_t *c)
         if (c->in[0] == 0 && len) {
             uint32_t r = bm_smb_process(c->s, c->in + 4, len, c->out, BM_SMB_OUTCAP);
             c->olen = r; c->opos = 0;
+            c->req_ms = bm_wlan_ms(); c->quiet = 0;
         }
         memmove(c->in, c->in + 4 + len, c->inlen - 4 - len);
         c->inlen -= 4 + len;
@@ -126,7 +141,7 @@ static err_t sc_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err)
     sc_t *c = arg;
     (void)err;
     if (!c) { if (p) pbuf_free(p); return ERR_OK; }
-    if (!p) { sc_close(c); return ERR_OK; }
+    if (!p) { if (bm_smb_moving(c->s)) sc_tell(c, "the PC has closed the connection in the middle of a copy"); sc_close(c); return ERR_OK; }
     if (c->inlen + p->tot_len > SMB_INCAP) return ERR_MEM;       /* does not happen: sc_window */
     pbuf_copy_partial(p, c->in + c->inlen, p->tot_len, 0);
     c->inlen += p->tot_len;
@@ -153,9 +168,9 @@ static err_t sc_sent(void *arg, struct tcp_pcb *pcb, u16_t len)
 static void sc_err(void *arg, err_t err)
 {
     sc_t *c = arg;
-    (void)err;
     if (!c) return;
     c->pcb = 0;                                          /* already gone */
+    if (bm_smb_moving(c->s)) sc_tell(c, err == ERR_RST ? "the PC has reset the connection in the middle of a copy" : "the connection broke off in the middle of a copy");
     sc_free(c);
 }
 static err_t sc_accept(void *arg, struct tcp_pcb *pcb, err_t err)
@@ -175,6 +190,7 @@ static err_t sc_accept(void *arg, struct tcp_pcb *pcb, err_t err)
     }
     if (!c) { tcp_abort(pcb); return ERR_ABRT; }
     c->pcb = pcb;
+    c->req_ms = bm_wlan_ms();
     sconn[slot] = c;
     tcp_arg(pcb, c);
     tcp_recv(pcb, sc_recv);
@@ -523,6 +539,10 @@ void bm_netsvc_poll(void)
             sc_window(c);
         }
         if (!c->olen && c->pcb->refused_data) tcp_process_refused_data(c->pcb);
+        if (sconn[i] == c && c->pcb && !c->quiet && now - c->req_ms >= 5000 && bm_smb_moving(c->s)) {
+            c->quiet = 1;
+            sc_tell(c, "a copy stands still");
+        }
     }
     if (wsd_hello_left && bm_wlan_ms() - wsd_hello_at >= 1000) {
         wsd_hello_at = bm_wlan_ms();

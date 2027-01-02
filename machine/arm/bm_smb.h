@@ -4,6 +4,8 @@
 #include <stdint.h>
 typedef struct smb_conn smb_conn_t;
 smb_conn_t *bm_smb_new(void);
+/* KB moved in files that are open right now: 0 = no copy under way */
+uint32_t bm_smb_moving(const smb_conn_t *c);
 void bm_smb_free(smb_conn_t *c);
 /* one NetBIOS session message (without its 4 length bytes) -> the answer,
    with them, into out; 0 = no answer */

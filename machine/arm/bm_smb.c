@@ -180,6 +180,12 @@ static void h_free(handle_t *h)
     if (h->pipe_out) SMB_FREE(h->pipe_out);
     memset(h, 0, sizeof *h);
 }
+uint32_t bm_smb_moving(const smb_conn_t *c)
+{
+    uint64_t n = 0;
+    for (int i = 0; c && i < MAXH; i++) if (c->h[i].used && c->h[i].kind == 2) n += c->h[i].wr_bytes + c->h[i].rd_bytes;
+    return (uint32_t)(n >> 10);
+}
 void bm_smb_free(smb_conn_t *c)
 {
     if (!c) return;

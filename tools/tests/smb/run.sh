@@ -38,6 +38,8 @@ echo "== $FS, clusters $CL"
 start 0 0
 python3 wintest.py | tail -10
 python3 drop.py w; sleep 0.5; python3 drop.py r
+python3 still.py; sleep 0.5
+grep -q "a copy stands still" "$T/smb.log" && grep -q "in the middle of a copy" "$T/smb.log" && echo "log lines OK" || echo "log lines MISSING"
 python3 fileid.py | tail -1
 bash macdir.sh "$T"
 for cond in "0 0" "2000 0" "3000 20"; do

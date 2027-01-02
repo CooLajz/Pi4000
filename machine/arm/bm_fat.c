@@ -43,8 +43,38 @@ static inline void put16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)v; p[1] = (ui
 static inline void put32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24); }
 static inline void put64(uint8_t *p, uint64_t v) { put32(p, (uint32_t)v); put32(p + 4, (uint32_t)(v >> 32)); }
 
+/* v2.08, exFAT: a sector of the FAT and one of the allocation bitmap have places
+   of their own. They took turns in the one above for every cluster: to delete a
+   file of 53 MB read 108 MB and wrote 3500 times - 16 s in which the network
+   (the same core) stood still - and a copy onto the card read twice what it
+   wrote. FAT32 keeps to the one sector (two copies of the FAT, free_fat32). */
+struct side { uint32_t lba; int dirty; uint8_t b[512] __attribute__((aligned(8))); };
+static struct side side_bmp = { 0xffffffffu, 0, { 0 } }, side_fat = { 0xffffffffu, 0, { 0 } };
+static int side_flush(struct side *x)
+{
+    if (x->dirty) {
+        if (bm_sd_write(x->lba, 1, x->b)) return -1;
+        x->dirty = 0;
+    }
+    return 0;
+}
+static uint8_t *side_load(struct side *x, uint32_t lba)
+{
+    if (lba == x->lba) return x->b;
+    if (side_flush(x)) return NULL;
+    if (bm_sd_read(lba, 1, x->b)) { x->lba = 0xffffffffu; return NULL; }
+    x->lba = lba;
+    return x->b;
+}
+static void side_drop(void)
+{
+    side_bmp.lba = side_fat.lba = 0xffffffffu;
+    side_bmp.dirty = side_fat.dirty = 0;
+}
+
 static int flush(void)
 {
+    if (side_flush(&side_bmp) || side_flush(&side_fat)) return -1;   /* before the entry that names them */
     if (sec_dirty) {
         if (bm_sd_write(sec_lba, 1, sec)) return -1;
         sec_dirty = 0;
@@ -70,7 +100,7 @@ static struct { uint32_t first, idx, clus; } pos[4];
 static int pos_next;
 static void pos_drop(void) { memset(pos, 0, sizeof pos); }
 
-static void fat_invalidate_nl(void) { sec_lba = 0xffffffffu; sec_dirty = 0; pos_drop(); }
+static void fat_invalidate_nl(void) { sec_lba = 0xffffffffu; sec_dirty = 0; side_drop(); pos_drop(); }
 
 static uint32_t cbytes(void) { return f_spc * 512u; }
 static uint32_t clus_lba(uint32_t c) { return f_data + (c - 2) * f_spc; }
@@ -80,7 +110,7 @@ static int is_eoc(uint32_t c) { return c < 2 || c >= (f_exfat ? 0xfffffff7u : 0x
 
 static uint32_t fat_get(uint32_t c)
 {
-    uint8_t *s = load(f_fat + c / 128u);
+    uint8_t *s = f_exfat ? side_load(&side_fat, f_fat + c / 128u) : load(f_fat + c / 128u);
     if (!s) return EOC;
     uint32_t v = le32(s + (c % 128u) * 4u);
     if (f_exfat) return v;
@@ -92,7 +122,7 @@ static int fat_set(uint32_t c, uint32_t v)
 {
     uint32_t n_fats = f_exfat ? 1u : f_nfats;    /* exFAT: only the active (first) FAT */
     for (uint32_t n = 0; n < n_fats; n++) {
-        uint8_t *s = load(f_fat + n * f_fatsz + c / 128u);
+        uint8_t *s = f_exfat ? side_load(&side_fat, f_fat + c / 128u) : load(f_fat + n * f_fatsz + c / 128u);
         if (!s) return -1;
         uint8_t *p = s + (c % 128u) * 4u;
         /* a new cluster or one more at a chain's end leaves the positions kept
@@ -101,7 +131,7 @@ static int fat_set(uint32_t c, uint32_t v)
         if (!v || (old && old < (f_exfat ? 0xfffffff7u : 0x0ffffff8u))) pos_drop();
         if (f_exfat) put32(p, v);
         else put32(p, (le32(p) & 0xf0000000u) | (v & 0x0fffffffu));
-        sec_dirty = 1;
+        if (f_exfat) side_fat.dirty = 1; else sec_dirty = 1;
     }
     return 0;
 }
@@ -165,10 +195,10 @@ static int bmp_set(uint32_t c, int used)
 {
     uint32_t lba, by; uint8_t m;
     if (bmp_bit(c, &lba, &by, &m)) return -1;
-    uint8_t *s = load(lba);
+    uint8_t *s = side_load(&side_bmp, lba);
     if (!s) return -1;
     if (used) s[by] |= m; else s[by] &= (uint8_t)~m;
-    sec_dirty = 1;
+    side_bmp.dirty = 1;
     return 0;
 }
 
@@ -215,6 +245,7 @@ static int fat_mount_nl(int nth)
     f_ok = 0; f_exfat = 0; f_free = -1; pos_drop();
     sec_lba = 0xffffffffu;
     sec_dirty = 0;
+    side_drop();
     uint8_t *s = load(0);
     if (!s || s[510] != 0x55 || s[511] != 0xaa) return -1;
     int seen = 0;
@@ -600,11 +631,11 @@ static uint32_t alloc_exfat(uint32_t hint)
         uint32_t c = 2 + (hint - 2 + i) % total;
         uint32_t lba, by; uint8_t m;
         if (bmp_bit(c, &lba, &by, &m)) return 0;
-        uint8_t *s = load(lba);
+        uint8_t *s = side_load(&side_bmp, lba);
         if (!s) return 0;
         if (s[by] == 0xff && m == 1 && i + 8 <= total) { i += 8; continue; }   /* a whole byte in use */
         if (!(s[by] & m)) {
-            s[by] |= m; sec_dirty = 1;
+            s[by] |= m; side_bmp.dirty = 1;
             if (fat_set(c, EOC)) return 0;
             return c;
         }
@@ -642,7 +673,7 @@ static int fat_space_nl(uint64_t *total, uint64_t *freeb)
             for (uint32_t o = 0; o < bytes; o += 512) {
                 uint32_t lba, by; uint8_t m;
                 if (bmp_bit(2 + o * 8, &lba, &by, &m)) return -2;
-                uint8_t *s = load(lba);
+                uint8_t *s = side_load(&side_bmp, lba);
                 if (!s) return -3;
                 uint32_t k = bytes - o < 512 ? bytes - o : 512;
                 for (uint32_t i = 0; i < k; i++) used += (uint64_t)__builtin_popcount(s[i]);
@@ -700,6 +731,7 @@ static void free_chain(const chain_t *ch)
 {
     uint32_t c = ch->first, i = 0;
     if (!f_exfat && !ch->contig) { free_fat32(c); return; }
+    if (flush()) return;                         /* first the entry that no longer names them */
     while (!is_eoc(c) && (!ch->contig || i < ch->nclus)) {
         uint32_t nx = chain_next(ch, c);
         free_one(c);
@@ -957,9 +989,9 @@ static int fat_mend_nl(bm_file_t *f)
     for (; !is_eoc(c) && c < f_nclus && n <= want; c = chain_next(&ch, c), n++) {
         uint32_t lba, by; uint8_t m;
         if (bmp_bit(c, &lba, &by, &m)) break;
-        uint8_t *s = load(lba);
+        uint8_t *s = side_load(&side_bmp, lba);
         if (!s) return BM_FAT_E_IO;
-        if (!(s[by] & m)) { s[by] |= m; sec_dirty = 1; bad++; if (f_free > 0) f_free--; }
+        if (!(s[by] & m)) { s[by] |= m; side_bmp.dirty = 1; bad++; if (f_free > 0) f_free--; }
     }
     if (n != want) {
         f->clus = 0; f->size = 0; f->contig = 0; bad++;
@@ -1317,7 +1349,7 @@ static int fat_alloc_run_nl(bm_file_t *f, uint64_t size, uint32_t zero_bytes)
     for (uint32_t c = 2; c < f_nclus; ) {
         uint32_t lba, by; uint8_t m;
         if (bmp_bit(c, &lba, &by, &m)) return BM_FAT_E_IO;
-        uint8_t *sp = load(lba);
+        uint8_t *sp = side_load(&side_bmp, lba);
         if (!sp) return BM_FAT_E_IO;
         if (m == 1 && sp[by] == 0xff) { run = 0; c += 8; continue; }          /* a whole byte in use */
         if (m == 1 && sp[by] == 0 && c + 8 <= f_nclus) {                       /* a whole byte free */
