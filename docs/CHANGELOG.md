@@ -2,6 +2,10 @@
 
 Newest version at the top. Each section can be copied as it is into the text of a release.
 
+## v2.09
+
+- **The start picture says "Pi 3 / 4 / 5"** instead of "Pi 3 / 4" (all models, they share the picture), and the picture in the README too. The rest looks the same. Pull request [#115](https://github.com/simplemusic-repo/Pi4000/pull/115) by pawellenart, who tried it on a Pi 5 and a Pi 500. The Pi 5 stays Beta.
+
 ## v2.08
 
 - **A fast mouse no longer jumps back or sticks** (all models; [#112](https://github.com/simplemusic-repo/Pi4000/issues/112), log by EmaP77). The Amiga's mouse counter has 8 bits and is read once a picture: more than 127 steps in between, and it goes round. A USB mouse of today makes more when it is moved fast; the pointer then jumped back or stood still. Now what does not fit waits for the next reading (two or three pictures at most, so the pointer does not run on). Slower movements go in at once, as before. Not with a GPIO joystick adapter in the mouse port. `log.txt` now counts the mouse's reports on the Pi 4, 400, 500 and 5 too, and how many were too fast. Test: `tests/test_v208_mousecount.c`; not tried on a real Pi yet.
