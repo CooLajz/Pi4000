@@ -30,4 +30,5 @@ bash tools/tests/plugins/run.sh
 bash tools/tests/fat/directory.sh
 bash tools/tests/plugins/discovery.sh
 bash tools/tests/plugins/scheduling.sh
+bash tools/tests/plugins/pi4_fan.sh
 ```

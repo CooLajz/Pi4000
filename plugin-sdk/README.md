@@ -39,8 +39,8 @@ A file named `disabled.flag` alongside the package folders blocks simulation.
 You can still use `check` to diagnose the packages.
 
 For a separate experiment with temperature and a stateful output, see the
-[Argon ONE V2 fan simulation](experimental/argon-one-v2/README.md).
-It uses a dedicated test adapter and the same restricted Wasm interpreter.
+[Argon ONE V2 fan example](experimental/argon-one-v2/README.md).
+The simulator and Pi 4B bench trial use the same restricted Wasm interpreter.
 
 ## Make the motor signal optional
 

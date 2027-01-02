@@ -38,7 +38,9 @@ Kernel-owned controllers without a shared queue must mark their pins
 occupied. The current mask represents GPIO 0–31. The Pi 4 fixture offers
 only 2–27 and reserves additional pins for synthetic system users.
 The inventory is fixed during the run. Connecting it to actual settings
-and reconciling changes in the kernel remain open work.
+and reconciling changes in the kernel were outside this first test.
+The [later Pi 4B trial](ARGON_V2.md) checks the real LED and joystick
+configuration before using GPIO 2 and 3.
 
 ## Bounded work
 
@@ -158,7 +160,8 @@ Clean regular kernel builds used the [same cross-build procedure](M2.md#upstream
 Pi 3 produced 6,905,888 bytes, Pi 4 produced 6,783,008 bytes and Pi 500
 produced 6,774,816 bytes. All three linked without the interpreter,
 service owner or test hooks. Existing build warnings remain. The updater
-and VERSION match upstream. This later merge has no board result yet.
+and VERSION match upstream. The [FAN1 board trial](ARGON_V2.md) later
+ran on this base. It did not exercise the F11 save dialog on the board.
 
 When adding F11 support, recheck all targets on configuration switches.
 Saving a named configuration must never copy an approval to a different

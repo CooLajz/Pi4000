@@ -137,9 +137,9 @@ occupied 304 bytes per instance, a selection 256 bytes, and the shared
 session counter 8 bytes. These are object sizes, excluding queues, buffers
 and stack usage. The mock owner supplies identities and generations.
 The [service owner trial](SCHEDULING.md) adds reservations, queue limits
-and cancellation on a synthetic board. Live hardware ownership, persisted
-settings, USB detach detection, protocol handling and performance under
-load still need separate tests.
+and cancellation on a synthetic board. A [Pi 4B bench trial](ARGON_V2.md)
+exercised a real I²C reservation. Persistent settings, USB detach detection,
+protocol handling and performance under load still need separate tests.
 
 ## Settings and rollback
 

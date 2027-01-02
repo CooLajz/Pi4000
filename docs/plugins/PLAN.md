@@ -4,7 +4,8 @@
 Pi 4 using Pi4000 2.08 at `61cb092`. The [service owner and fan simulation](SCHEDULING.md)
 also ran on the Pi 4 with upstream `1f172c0`. The branch includes the
 [F11 changes at `f1e087a`](SCHEDULING.md#upstream-configuration-changes),
-tested on the host and in regular builds. Review the
+tested on the host, in regular builds and in the first
+[physical Argon ONE V2 fan trial](ARGON_V2.md). Review the
 [M1 measurements](M1.md), [M2 discovery and Pi 4 results](M2.md),
 [compatibility policy](COMPATIBILITY.md) and [SDK preview](../../plugin-sdk/README.md).
 The regular build still excludes the plugin host. The public SDK and fork
@@ -15,11 +16,11 @@ partition. Developers should need only the public SDK, examples and a test
 environment. A device using available services should require no kernel
 changes or rebuild.
 
-**Next step** — prepare the Pi 4 inventory and the first hardware package,
-[Argon ONE V2 fan control](../../plugin-sdk/experimental/argon-one-v2/README.md).
-Check pin ownership, a bounded I²C adapter, read-only temperature samples
-and cooling handover on stop. Leave the existing fan control untouched
-until the board, accessory and recovery procedure are verified.
+**Next step** — take the [Pi 4B fan trial](ARGON_V2.md) from an embedded
+fixture to a reviewed external package. Keep control disabled until
+explicit selection. Define the fallback for a previously running fan,
+test handover during restart and measure real temperature transitions
+under load before offering persistent regulation.
 Complete the four behavior simulations in section 6, including a slow
 [WebDAV](#webdav-reference-package) client. Preserve the limited M1 profile.
 Measure the emulator under
@@ -98,6 +99,7 @@ bash tools/tests/plugins/run.sh
 bash tools/tests/fat/directory.sh
 bash tools/tests/plugins/discovery.sh
 bash tools/tests/plugins/scheduling.sh
+bash tools/tests/plugins/pi4_fan.sh
 ```
 
 The updater and VERSION diff should be empty. Include newly added files
@@ -268,9 +270,9 @@ while waiting for the SD lock can skip synchronization.
 
 1. **Argon ONE V2.** Make the Pi 4 fan the first physical accessory.
    The [Wasm simulation](../../plugin-sdk/experimental/argon-one-v2/README.md)
-   covers hysteresis, missing readings and transfer failure. Before enabling
-   real output, establish a reliable identification or explicit selection
-   procedure and verify cooling during startup, stop, errors and restart.
+   covers hysteresis, missing readings and transfer failure. The first
+   [physical trial](ARGON_V2.md) used manual case selection. Verify cooling
+   during startup, stop, errors and restart before enabling regular use.
    Keep fan commands separate from power commands. Address `0x1A`
    alone cannot identify the device. Test the button and actual power
    removal separately. Pi 5 and V3 require independent protocol and
@@ -448,3 +450,4 @@ and physical boards. Mark untested combinations explicitly.
 | Before M3 | `f17514b`, Mac and Cortex-A72 object checks | [Four packages, resource selection and stale requests](COMPATIBILITY.md#resource-approval-experiment) | Live volume and device changes |
 | Before M3 | `f50213c`, `fcacb72`, Mac and Pi 4 M2Q IPF4 | [Reservations, queues, shutdown and Argon ONE V2 simulation](SCHEDULING.md#verification) | Live inventory, real fan, protocols and load tests |
 | Upstream integration | `f1e087a` merged in `ba6cba6` | [F11 configuration regression and regular builds](SCHEDULING.md#upstream-configuration-changes) | Board trial predates this merge |
+| Before M3 | `70099a5`, `ad91335`, Mac and Pi 4B FAN1 IPF4 | [Physical Argon ONE V2 fan control and rollback](ARGON_V2.md) | External loading, warm-board thresholds, fallback and restart |
