@@ -2483,6 +2483,8 @@ static int welcome_sel = 1;                    /* 0 Ausschalten, 1 Weiter */
 static int help_page;                          /* F11 > Hilfe: 0 Dateien, 1 Tasten, 2 RTG */
 static void welcome_do(void);
 static int osd_confirm;             /* action waiting for a second Enter */
+static int cf_ask, cf_yes;          /* v2.09: Save asks whether the configuration that runs takes it too; the answer */
+static int cf_asking(void) { return cf_ask && !osd_level && osd_confirm == OI_ACT_SAVE; }
 static int osd_act_result;          /* last action: 1 ok, <0 error    */
 #include "bm_cfg.h"
 #include "bm_version.h"
@@ -4307,14 +4309,19 @@ static void osd_action(int item)
     if (item == OI_HELP) { welcome_mb = bm_data_mb; help_page = 0; osd_direct = 4; return; }   /* the welcome window's text */
     if (item == OI_ACT_DEFAULT) { bm_osd_defaults(); aga_hdmi_volume(0); osd_act_result = 1; return; }   /* Lautstaerke: 100 % */
     if (item == OI_ACT_SAVE && !bm_osd_sd_ok()) return;
-    if (osd_confirm != item) { osd_confirm = item; return; }   /* second Enter does it */
+    if (osd_confirm != item) {                                 /* second Enter does it */
+        osd_confirm = item;
+        if (item == OI_ACT_SAVE) { osd_cf_scan(); cf_ask = bm_cf_running() >= 0 && bm_cf_changed(); cf_yes = 1; }
+        return;
+    }
+    const int too = cf_asking() && cf_yes;
     osd_confirm = 0;
     if (item == OI_ACT_RESTART) bm_osd_restart();
     if (item == OI_ACT_OFF) power_off_start();    /* core 2 finishes it (bm_cfg.c) */
     if (item == OI_ACT_SAVE) {
         int d[BMD_N];
         osd_disp_gather(d);
-        int rc = bm_osd_save_restart(d);          /* restarts when the system changed */
+        int rc = too ? bm_cf_update_restart(d) : bm_osd_save_restart(d);          /* restarts when the system changed */
         osd_act_result = rc == 0 ? 2 : rc;
     }
 }
@@ -4475,6 +4482,7 @@ static void osd_lr(int d)
         if (flp_msg != -20) flp_msg = 0;
         return;
     }
+    if (cf_asking()) { cf_yes = !cf_yes; return; }
     if (osd_level == 0) { if (d > 0) osd_enter(); else osd_set_open(0); return; }
     osd_confirm = 0;
     osd_change(osd_item(), d);
@@ -5530,7 +5538,16 @@ static void osd_draw(const struct osd_fb *f)
     int xr = x_sep + cw;
     int rcols = (x + w - cw - xr) / cw;
     int y_list = y_top + ch / 2;
-    if (left_item < OI_CAT_SYSTEM) {
+    if (cf_asking()) {                           /* v2.09 (issue #117): Save, with a changed configuration running */
+        const char *a = bm_lang_tr(cf_yes ? (en ? "Yes" : "Ja") : en ? "No" : "Nein");
+        char v[24]; int q = 0;
+        v[q++] = '<'; v[q++] = ' '; while (*a && q < 20) v[q++] = *a++;
+        v[q++] = ' '; v[q++] = '>'; v[q] = 0;
+        osd_text(f, xr, y_list, en ? "Save it in this configuration too?" : "Auch in dieser Konfiguration speichern?", white);
+        osd_text_raw(f, xr + 2 * cw, y_list + 2 * rh, bm_cf_name(bm_cf_running()), orange);
+        osd_fill(f, xr + 2 * cw - 2, y_list + 4 * rh - 2, q * cw + 4, ch + 2, white);
+        osd_text_raw(f, xr + 2 * cw, y_list + 4 * rh, v, back);
+    } else if (left_item < OI_CAT_SYSTEM) {
         const char *l1; char l2[48];
         osd_action_lines(left_item, &l1, l2);
         osd_text(f, xr, y_list, l1, white);
@@ -5609,7 +5626,9 @@ static void osd_draw(const struct osd_fb *f)
     /* help */
     osd_fill(f, x + cw, y_bot - 3, w - 2 * cw, 1, dim);
     const char *hl;
-    if (osd_level == 0)
+    if (cf_asking())
+        hl = en ? "<> yes or no  Enter save  Esc close" : "<> ja oder nein  Enter speichern  Esc zu";
+    else if (osd_level == 0)
         hl = en ? "Up/Down choose  Enter/Right open  Esc close" : "Hoch/Runter waehlen  Enter/Rechts oeffnen  Esc zu";
     else if (osd_direct == 2)
         hl = en ? "<> model  Enter restart  Esc close" : "<> Modell  Enter Neustart  Esc zu";
@@ -5633,6 +5652,15 @@ static void osd_draw(const struct osd_fb *f)
                 int l = osd_rawlen(miss), room = (w - 2 * cw) / cw - q;
                 if (room > 70 - q) room = 70 - q;
                 for (const char *m = l > room ? miss + l - room : miss; *m; ) b[q++] = *m++;       /* its end says more */
+                b[q] = 0;
+                osd_text_raw(f, x + cw, y_bot + ch / 2, b, orange);
+            } else if (osd_confirm == it && bm_cf_running() >= 0 && bm_cf_changed()) {   /* v2.09 (issue #117) */
+                char b[72];
+                int q = 0;
+                for (const char *m = bm_lang_tr(en ? "Changes not saved in: " : "Aenderungen nicht gespeichert in: "); *m && q < 40; ) b[q++] = *m++;
+                int room = (w - 2 * cw) / cw;
+                if (room > 70) room = 70;
+                for (const char *m = bm_cf_name(bm_cf_running()); *m && q < room; ) b[q++] = *m++;
                 b[q] = 0;
                 osd_text_raw(f, x + cw, y_bot + ch / 2, b, orange);
             } else

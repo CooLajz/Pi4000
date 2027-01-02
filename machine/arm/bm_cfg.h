@@ -135,6 +135,7 @@ void bm_cf_scan(const int disp[BMD_N]);
 int  bm_cf_count(void), bm_cf_running(void), bm_cf_changed(void), bm_cf_find(const char *name);
 const char *bm_cf_name(int i);                   /* Latin-1 */
 int  bm_cf_save(const char *name, const int disp[BMD_N]), bm_cf_delete(int i);
+int  bm_cf_update_restart(const int disp[BMD_N]);   /* Save, in the one that runs too */
 const char *bm_cf_check(int i);                  /* a file it needs that is not on the card, or "" */
 const char *bm_cf_missing(void);                 /* what that found */
 void bm_cf_start(int i);                         /* change over, restarts the Pi */

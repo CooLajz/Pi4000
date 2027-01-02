@@ -53,6 +53,7 @@ static void start(void)                                       /* the Pi starts: 
     bm_kbjoy_layout = kbjoy_from_text(cfgs[cur_cfg].text); nfloppy = nfloppy_boot = kv_int(cfgs[cur_cfg].text, "nr_floppies", 4);
 }
 static int change(const char *name) { bm_cf_scan(disp); int i = cf_find(name); assert(i >= 0); restarts = cf_err = 0; scopy(cf_go, cf_names[i], sizeof cf_go); off_state = 1; if (!setjmp(restarted)) cf_change(); if (restarts) start(); return restarts; }
+static int update(void) { restarts = 0; volatile int rc = 1; if (!setjmp(restarted)) rc = bm_cf_update_restart(disp); if (restarts) start(); return rc; }   /* 1: restarted */
 static int hd(int u, const char *w) { return !strcmp(bm_hdf_drive_name(u), w); }
 int main(void)
 {
@@ -104,6 +105,25 @@ int main(void)
     char *w0 = strdup(text("amiga/config/setups/Workbench 3.2.uae"));
     disp[BMD_SCAN] = 75; assert(!bm_cf_save("a500", disp) && bm_cf_count() == 2 && !strcmp(w0, text("amiga/config/setups/Workbench 3.2.uae")) && strstr(text("amiga/config/setups/A500.uae"), "bm_scanlines=75"));
 
+    /* v2.09 (issue #117): "Save" alone leaves the configuration as it was: gone after there and back... */
+#define SETUP(n) "amiga/config/setups/" n ".uae"
+    char *old = strdup(text(SETUP("A500")));
+    disp[BMD_SCAN] = 30; assert(!save_all(disp)); start(); bm_cf_scan(disp); assert(disp[BMD_SCAN] == 30 && bm_cf_running() == cf_find("A500") && bm_cf_changed() && !strcmp(old, text(SETUP("A500"))));
+    assert(change("Workbench 3.2") && change("A500") && disp[BMD_SCAN] == 75);
+    /* ... with the answer yes it is kept, the other one untouched, and no restart for it */
+    disp[BMD_SCAN] = 30; bm_cf_scan(disp); assert(bm_cf_changed() && update() == 0 && !restarts && !bm_cf_changed() && strstr(text(UAE), "bm_scanlines=30") && !strcmp(w0, text(SETUP("Workbench 3.2"))));
+    assert(change("Workbench 3.2") && disp[BMD_SCAN] == 0 && change("A500") && disp[BMD_SCAN] == 30);
+    /* one more drive, as in the report: this restarts, and is there after there and back */
+    bm_osd_hd_scan(); for (int i = 1; i < bm_osd_hd_choices(); i++) { char b[80]; bm_osd_hd_choice_text(i, b, sizeof b); if (!strcmp(b, "WB32.hdf")) bm_osd_hd_set(2, i); }
+    bm_cf_scan(disp); assert(bm_cf_changed() && update() == 1 && restarts == 1 && hd(2, "WB32.hdf"));
+    bm_cf_scan(disp); assert(!bm_cf_changed() && change("Workbench 3.2") && hd(2, "") && change("A500") && hd(0, "Games.hdf") && hd(2, "WB32.hdf"));
+    /* a file put there by hand, its name longer than one typed here: that file, not a second one */
+    put(SETUP("A name of more than twenty-four letters"), text(SETUP("A500")), 0); assert(change("A name of more than twenty-four letters"));
+    disp[BMD_SCAN] = 35; bm_cf_scan(disp); { int n = bm_cf_count(); assert(bm_cf_changed() && update() == 0 && bm_cf_count() == n && !bm_cf_changed() && strstr(text(SETUP("A name of more than twenty-four letters")), "bm_scanlines=35")); }
+    /* the card does not write it: an error, no restart, and it goes on running as this one */
+    for (int k = 0; k < 3; k++) { disp[BMD_SCAN] = 40 + k; bm_cf_scan(disp); wr_fail = k; assert(update() < 0 && !restarts); wr_fail = -1; bm_cf_scan(disp); assert(bm_cf_running() == cf_find("A name of more than twenty-four letters") && bm_cf_changed()); }
+    assert(!bm_cf_delete(cf_find("A name of more than twenty-four letters"))); bm_cf_scan(disp); assert(bm_cf_running() < 0 && update() == -3);
+    assert(change("A500"));
     /* what is not on the card */
     bm_cf_scan(disp); int wb = cf_find("Workbench 3.2");
     assert(!strcmp(bm_cf_check(wb), "")); fs[at("amiga/hdf/WB32.hdf")].path[0] = 0;
