@@ -38,6 +38,10 @@ only the second indicator is on. The motor can run without a disk write.
 A file named `disabled.flag` alongside the package folders blocks simulation.
 You can still use `check` to diagnose the packages.
 
+For a separate experiment with temperature and a stateful output, see the
+[Argon ONE V2 fan simulation](experimental/argon-one-v2/README.md).
+It uses a dedicated test adapter and the same restricted Wasm interpreter.
+
 ## Make the motor signal optional
 
 The program defines what the plugin does. The manifest declares what it
