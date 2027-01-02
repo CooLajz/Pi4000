@@ -1,18 +1,22 @@
 # Pi4000 – plán vývoje externích pluginů
 
-**Stav: návrh na větvi `plugins`.** Výchozí stav je Pi4000 2.08,
-`simplemusic-repo/Pi4000` na commitu `61cb092`. Zatím není implementován
-zavaděč, SDK ani jiný aktualizační kanál. Názvy souborů, funkcí a formáty
-níže představují návrh. Po každé etapě zaznamenejte skutečný stav.
+**Stav: ověřený experiment M1.** Výchozí stav je Pi4000 2.08,
+`simplemusic-repo/Pi4000` na commitu `61cb092`. Na Pi 4 byly spuštěny
+dva externí moduly v jednorázovém sestavení. [Měření M1](M1.md)
+popisuje omezení a dosud neověřené scénáře. Správce balíčků, veřejné
+SDK a aktualizační kanál zatím nejsou součástí běžného sestavení.
 
 **Cíl:** uživatel přidá podporu nového zařízení zkopírováním balíčku na
 datový oddíl SD karty. Vývojáři stačí veřejné SDK, příklady a testovací
 prostředí. Pokud zařízení využívá již podporované rozhraní, jeho přidání
 nesmí vyžadovat úpravu ani nové sestavení jádra.
 
-**Nejbližší krok:** připravte srovnávací měření původní verze a samostatný
-prototyp načtení jednoho externího programu na počítači. O technologii
-rozhodněte až podle měření a zkoušky na Pi 4.
+**Nejbližší krok:** pro M2 začněte hostitelskými testy manifestu,
+nouzového vypnutí a explicitní aktivace. Zachovejte omezený profil
+Wasm z [M1](M1.md). Oddělte hledání balíčků od spuštění kódu a čtení
+jednotlivých balíčků rozložte mezi průchody servisní smyčkou.
+Přímé nasazení z Macu nyní pokrývá vývojové aktualizace. Vlastní
+kanál OTA v M4 je odložený a není podmínkou M2 ani M3.
 
 ## 1. Pravidla pro malé a převzatelné změny
 
@@ -303,8 +307,9 @@ na commit, postup zkoušky, skutečný výsledek a zbývající rizika.
 
 - [x] **M0 – základ.** Oddělená větev ze stejného základu jako autor,
   plán, pravidla a přehled integračních míst.
-- [ ] **M1 – měření a volba technologie.** Zachycená výchozí měření,
-  porovnání kandidátů, načtení externího programu a zaznamenané rozhodnutí.
+- [ ] **M1 – měření a volba technologie.** [První experiment](M1.md)
+  a volba Wasm pro M2 jsou hotové. Úplné srovnání s originálem,
+  prázdným správcem a zátěží zůstává otevřené do dostupnosti těchto variant.
 - [ ] **M2 – minimální průchod na Pi 4.** Dva různé externí balíčky se
   stejným jádrem, ověření manifestu, časovač, log, aktivační přepínač,
   diagnostika a nouzový start. Bez přístupu k fyzickým pinům.
@@ -339,3 +344,4 @@ vykazujte odděleně. Neověřenou kombinaci označte jako neověřenou.
 | Etapa | Základ a prostředí | Důkaz | Otevřené body |
 |---|---|---|---|
 | M0 | 61cb092, statická kontrola zdrojů | Tento plán a pravidla větve | Volba technologie, měření a veškeré zkoušky na deskách |
+| M1 | Pi 4, DEV1 IPF4 a M1 IPF4, Mac | [Měření a rozhodnutí](M1.md) | Úplná zátěžová matice, RAM, zvuk, doba startu a I/O |
