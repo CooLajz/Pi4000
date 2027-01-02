@@ -1,0 +1,23 @@
+name: Plugin compatibility
+on:
+  push:
+    branches: [plugins, 'feature/plugin-*']
+  pull_request:
+    branches: [plugins]
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    if: github.event.repository.fork
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check the Wasm interpreter and the standard example modules
+        run: bash plugin-sdk/experimental/m1/test.sh
+      - name: Check unchanged packages, approval, fallback and SDK examples
+        run: bash tools/tests/plugins/run.sh

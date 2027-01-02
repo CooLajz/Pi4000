@@ -1,6 +1,8 @@
 # Pi4000 – plán vývoje externích pluginů
 
-**Stav: ověřený experiment M1.** Výchozí stav je Pi4000 2.08,
+**Stav vývoje** – M1 byl vyzkoušen na Pi 4, M2 má první
+[testy kompatibility na počítači](COMPATIBILITY.md) a
+[pracovní nástroj SDK](../../plugin-sdk/README.md). Výchozí stav je Pi4000 2.08,
 `simplemusic-repo/Pi4000` na commitu `61cb092`. Na Pi 4 byly spuštěny
 dva externí moduly v jednorázovém sestavení. [Měření M1](M1.md)
 popisuje omezení a dosud neověřené scénáře. Správce balíčků, veřejné
@@ -11,10 +13,11 @@ datový oddíl SD karty. Vývojáři stačí veřejné SDK, příklady a testova
 prostředí. Pokud zařízení využívá již podporované rozhraní, jeho přidání
 nesmí vyžadovat úpravu ani nové sestavení jádra.
 
-**Nejbližší krok:** pro M2 začněte hostitelskými testy manifestu,
-nouzového vypnutí a explicitní aktivace. Zachovejte omezený profil
-Wasm z [M1](M1.md). Oddělte hledání balíčků od spuštění kódu a čtení
-jednotlivých balíčků rozložte mezi průchody servisní smyčkou.
+**Další krok M2** – nad vyzkoušenou kontrolou balíčku připravte čtení
+více složek přes stávající FAT rozhraní. Ověřte nouzové vypnutí před
+prvním načtením, kolize ID, neúplné čtení a souběh vadného a platného
+balíčku. Oddělte hledání od spuštění a čtení rozložte mezi průchody
+servisní smyčkou. Zachovejte omezený profil Wasm z [M1](M1.md).
 Přímé nasazení z Macu nyní pokrývá vývojové aktualizace. Vlastní
 kanál OTA v M4 je odložený a není podmínkou M2 ani M3.
 
@@ -43,6 +46,9 @@ kanál OTA v M4 je odložený a není podmínkou M2 ani M3.
 8. Pro každou změnu původního souboru evidujte důvod, zvažovanou cestu bez
    zásahu, vlastníka dat, náklady při nečinnosti a regresní test. Před PR
    odstraňte nepotřebné zásahy a prověřte celý rozdíl proti autorovu main.
+9. Dodržujte [pravidla kompatibility](COMPATIBILITY.md). Po každém sloučení
+   od autora ověřte nezměněné starší balíčky a původní oprávnění. Selhání
+   vyřešte před předáním. Nepřepisujte vzorový balíček podle nového chování.
 
 ## 2. Větve, aktualizace a předání autorovi
 
@@ -64,7 +70,8 @@ Změny OTA nikdy neslučujte zpět do obecné větve. Rozpracované funkce
 z jiných větví forku nepřibírejte jako skryté závislosti.
 
 Při přípravě PR vyjděte z aktuálního main autora a přeneste pouze příslušné
-commity. Vynechte tento interní plán, [pravidla větve](README.md), případný katalog,
+commity. Vynechte tento interní plán, [pravidla větve](README.md),
+automatizaci forku `.github/workflows/plugin-compatibility.yml`, případný katalog,
 značku edice, vlastní čísla verzí i adresu forku. Dokumentaci určenou autorovi
 připravte v jazyce projektu. Ověřte sestavení z čistého klonu bez souborů
 z pracovního adresáře. Podle [CONTRIBUTING.md](../../CONTRIBUTING.md)
@@ -80,9 +87,11 @@ git log --oneline upstream/main..HEAD
 git diff --stat upstream/main...HEAD
 git diff --check upstream/main...HEAD
 git diff upstream/main...HEAD -- machine/arm/bm_update.c scripts/make-update.sh VERSION
+bash plugin-sdk/experimental/m1/test.sh
+bash tools/tests/plugins/run.sh
 ```
 
-Poslední rozdíl má být pro obecnou podporu pluginů prázdný. Při kontrole
+Rozdíl v aktualizacích a souboru VERSION má být prázdný. Při kontrole
 nezapomeňte na jiné změny autora od společného předka a na nové soubory.
 
 ## 3. Hranice mezi jádrem, správcem a pluginem
@@ -125,36 +134,26 @@ bez operačního systému, zarovnání a pořadí bajtů.
 
 ## 5. Balíčky, aktivace a zotavení
 
-Navržené rozložení na datovém oddílu:
+Nástroj pro M2 zpracovává dva soubory v jedné složce. Na datovém oddílu
+je pro ně navrženo následující umístění.
 
 ```text
 amiga/plugins/<id>/plugin.ini
-amiga/plugins/<id>/<program>
-amiga/plugins/<id>/settings.ini
-amiga/plugins/<id>/lang/<jazyk>.ini
-amiga/dat/plugins/<id>/config.ini
+amiga/plugins/<id>/plugin.wasm
 ```
 
-Konfigurace patří uživateli a přežije výměnu balíčku. Příklad manifestu
-pro návrh testů, bez závazku konkrétního binárního formátu:
-
-```ini
-[plugin]
-id=org.example.driveled
-name=Drive LED
-version=0.1.0
-api=1.0
-
-[requires]
-events=drives.activity
-hardware=gpio.output
-```
+Spustitelný příklad manifestu a postup zkoušky udržujte na jednom místě
+v [návodu SDK](../../plugin-sdk/README.md). Před přidáním `settings.ini`
+a `lang/<jazyk>.ini` vyřešte jejich kontrolu při schvalování balíčku.
+Uživatelskou konfiguraci uchovávejte mimo balíček v
+`amiga/dat/plugins/<id>/config.ini`, aby přežila jeho výměnu.
 
 1. **Objevení:** před načtením kódu zkontrolujte délky, počet balíčků,
    velikosti, shodu ID s adresářem, kolize bez ohledu na velikost písmen,
    oddělovače cest, verze a dostupné funkce. Neprovádějte kód při skenování.
 2. **Schválení:** nový plugin je vypnutý. Zobrazte původ, verzi a požadované
-   prostředky. Při rozšíření oprávnění vyžádejte nové potvrzení.
+   prostředky. Schválení se vztahuje na konkrétní obsah a prostředky.
+   Po změně balíčku či rozšíření oprávnění vyžádejte nové potvrzení.
 3. **Detekce:** ověřte kompatibilitu desky a volné prostředky před detekcí.
    Neprovádějte plošné skenování sběrnic ani zkušební řídicí zápisy.
    Nedostupné zařízení skryjte z běžného menu, důvod ponechte v diagnostice.
@@ -199,6 +198,26 @@ Fronty musí mít horní mez. Slučujte opakované indikace aktivity, krátké
 impulzy zachyťte časem poslední aktivity nebo čítačem. Při ztrátě změn
 vyžádejte nový snímek. Kritické přechody vypnutí nevoďte přes ztrátovou
 frontu. Omezte počet obsloužených zpráv i čas na jeden průchod.
+
+### Před stabilizací prvního API
+
+Ještě před M3 ověřte v simulátoru tři rozdílné způsoby použití ze sekce 7.
+Použijte stejnou správu balíčků, oprávnění a konfigurace. Nahraďte jen
+zdroje dat a fyzické výstupy. Výsledek zaznamenejte před vyhlášením
+kompatibility pro veřejné pluginy.
+
+| Příklad | Co musí rozhraní unést |
+|---|---|
+| LED | Jednoduchá vazba signálu, volba volného pinu a polarita bez ručního psaní instrukcí Wasm |
+| Displej | Výběr více údajů v menu, první snímek, krátký impulz, omezení četnosti a obnova po odpojení |
+| Ventilátor | Stav mezi voláními, časovač, hystereze, chybějící čidlo, zamítnutá rezervace a chyba přenosu |
+
+Ověřte vzájemné soužití a odebrání jednoho pluginu za provozu ostatních.
+Vývojář musí vystačit s názvy služeb a typy ze SDK. Číslování bitů,
+vnitřní struktury ani ruční úprava binárního souboru do běžného návodu
+nepatří. Profil M2 zatím pokrývá jen část těchto scénářů. Pokud bude
+nutné přidat stav nebo obecný přenos zpráv, změňte před vydáním profil
+a jeho adaptér. Zachovejte společnou kontrolu balíčků a služeb.
 
 ## 7. Hardware a bezpečné vypínání
 
@@ -345,3 +364,4 @@ vykazujte odděleně. Neověřenou kombinaci označte jako neověřenou.
 |---|---|---|---|
 | M0 | 61cb092, statická kontrola zdrojů | Tento plán a pravidla větve | Volba technologie, měření a veškeré zkoušky na deskách |
 | M1 | Pi 4, DEV1 IPF4 a M1 IPF4, Mac | [Měření a rozhodnutí](M1.md) | Úplná zátěžová matice, RAM, zvuk, doba startu a I/O |
+| M2, část 1 | 8a08555, Mac a křížový překlad objektů pro Pi 4 | [Testy kompatibility](COMPATIBILITY.md), [návod SDK](../../plugin-sdk/README.md) | Čtení více balíčků z karty, souhlas a obnova na Pi, časovač, log, měření |

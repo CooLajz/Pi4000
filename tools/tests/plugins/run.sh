@@ -42,6 +42,16 @@ EXPECTED
 touch "$d/DISABLED.FLAG"
 reject 'Simulation disabled' simulate "$p"
 unlink "$d/DISABLED.FLAG"
+# Run the optional-service exercise from the SDK guide with the same Wasm.
+python3 - "$p/plugin.ini" <<'PY'
+from pathlib import Path
+import sys
+ini = Path("plugin-sdk/README.md").read_text().split("```ini\n", 1)[1].split("```", 1)[0]
+Path(sys.argv[1]).write_text(ini.replace("floppy.motor=1.0", "floppy.motor=2.0"))
+PY
+preview simulate "$p" >"$d/result"
+grep -q 'optional floppy.motor 2.0 unavailable' "$d/result"
+grep '^drive=' "$d/result" | awk '{print $NF}' | paste -sd ',' - | grep -q '^0,1,0,1$'
 for source in drive motor; do
     preview new "$d/org.example.$source" --source "$source"
     preview simulate "$d/org.example.$source" >"$d/result"
@@ -51,8 +61,9 @@ for source in drive motor; do
         grep -q '^drive=1 motor=1 -> 2$' "$d/result"
     fi
 done
-printf 'missing.service=1.0\n' >>"$p/plugin.ini"
-reject 'missing.service 1.0' check "$p"
+sed '/^\[optional\]$/d' "$p/plugin.ini" >"$d/required"
+cp "$d/required" "$p/plugin.ini"
+reject 'floppy.motor 2.0' check "$p"
 unlink "$p/plugin.ini"
 reject 'regular file' check "$p"
 ln -s "$d/org.example.drive/plugin.ini" "$p/plugin.ini"
