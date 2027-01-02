@@ -8,6 +8,8 @@
 void card_format(int exfat);
 uint32_t card_cluster_lba(uint32_t cluster);
 extern unsigned card_reads, card_writes;
+extern uint32_t card_watch_lba;
+extern unsigned card_hits;
 extern uint32_t card_fail_lba, card_fat_lba;
 extern uint8_t card[][512];
 

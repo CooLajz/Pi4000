@@ -24,6 +24,8 @@ typedef struct {
 } m2_package;
 
 extern const p4_adapter m2_preview;
+p4_status m2_prepare(m2_tick *t, const m2_package *pkg, const p4_adapter *catalog, size_t count);
+p4_status m2_load(m2_tick *t, const m2_package *pkg);
 p4_status m2_inspect(m2_tick *t, int disabled, const m2_package *pkg,
                      const p4_adapter *catalog, size_t count);
 p4_status m2_start(m2_tick *t, const p4_approval *approval);

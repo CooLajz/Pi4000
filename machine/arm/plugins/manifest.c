@@ -30,15 +30,26 @@ static int identifier(const char *s, size_t limit)
     return !start;
 }
 
-static int directory_matches(const char *dir, const char *id)
+static char lower(char c) { return c >= 'A' && c <= 'Z' ? (char)(c + 'a' - 'A') : c; }
+
+int p4_same_name(const char *a, const char *b)
 {
-    /* FAT can return uppercase short names. The manifest stays canonical. */
-    while (*id) {
-        char c = *dir++;
-        if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
-        if (c != *id++) return 0;
-    }
-    return !*dir;
+    while (*a && lower(*a) == lower(*b)) { ++a; ++b; }
+    return !*a && !*b;
+}
+
+static int plugin_id(const char *id)
+{
+    return identifier(id, P4_ID_MAX) && strchr(id, '.') && strcmp(id, "disabled.flag");
+}
+
+int p4_folder_id(const char *name)
+{
+    char id[P4_ID_MAX + 1];
+    size_t n = strlen(name);
+    if (n > P4_ID_MAX) return 0;
+    for (size_t i = 0; i <= n; ++i) id[i] = lower(name[i]);
+    return plugin_id(id);
 }
 
 static int numbers(const char *s, uint16_t *out, unsigned count)
@@ -78,8 +89,7 @@ static p4_status field(p4_manifest *m, const char *key, const char *value, unsig
     case FORMAT:
         return !strcmp(value, "1") ? P4_OK : P4_FORMAT;
     case ID:
-        if (!identifier(value, P4_ID_MAX) || !strchr(value, '.') ||
-            !strcmp(value, "disabled.flag")) return P4_ID;
+        if (!plugin_id(value)) return P4_ID;
         strcpy(m->id, value);
         return P4_OK;
     case NAME:
@@ -166,5 +176,5 @@ p4_status p4_parse(p4_manifest *out, const char *directory, const uint8_t *ini,
     *line = 0;
     unsigned required = (1u << CONFIG) - 1u;
     if ((fields & required) != required) return P4_MISSING;
-    return directory_matches(directory, out->id) ? P4_OK : P4_ID;
+    return p4_same_name(directory, out->id) ? P4_OK : P4_ID;
 }

@@ -10,6 +10,8 @@
 enum { SECTORS = 66560 };
 uint8_t card[SECTORS][512] = {{0}};
 unsigned card_reads, card_writes;
+uint32_t card_watch_lba;
+unsigned card_hits;
 uint32_t card_fail_lba, card_fat_lba;
 static uint32_t data_lba, sectors_per_cluster;
 
@@ -21,6 +23,7 @@ uint32_t bm_sd_sectors(void) { return SECTORS; }
 int bm_sd_read(uint32_t lba, uint32_t n, void *out)
 {
     ++card_reads;
+    if (lba <= card_watch_lba && card_watch_lba - lba < n) ++card_hits;
     if (lba >= SECTORS || n > SECTORS - lba) return -1;
     if (lba <= card_fail_lba && card_fail_lba - lba < n) return -1;
     memcpy(out, card[lba], n * 512u);
@@ -53,7 +56,8 @@ static uint32_t get32(const uint8_t *p)
 void card_format(int exfat)
 {
     memset(card, 0, sizeof card);
-    card_fail_lba = UINT32_MAX;
+    card_fail_lba = card_watch_lba = UINT32_MAX;
+    card_hits = 0;
     uint8_t *b = card[0];
     if (exfat) {
         assert(!bm_mkfs_exfat(0, SECTORS, "TEST", 1));

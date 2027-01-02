@@ -21,11 +21,9 @@ static uint32_t input_bit(const p4_requirement *r)
     return 0;
 }
 
-p4_status m2_inspect(m2_tick *t, int disabled, const m2_package *pkg,
-                     const p4_adapter *catalog, size_t count)
+p4_status m2_prepare(m2_tick *t, const m2_package *pkg, const p4_adapter *catalog, size_t count)
 {
     memset(t, 0, sizeof *t);
-    if (disabled) return P4_DISABLED;
     p4_status rc = p4_parse(&t->manifest, pkg->directory, pkg->ini, pkg->ini_len, &t->line);
     if (rc != P4_OK) return rc;
     if (strcmp(t->manifest.profile, m2_preview.profile)) return P4_PROFILE;
@@ -43,16 +41,34 @@ p4_status m2_inspect(m2_tick *t, int disabled, const m2_package *pkg,
         }
         binding.available &= ~(1u << i);
     }
-    if (m1_load(&t->program, pkg->wasm, pkg->wasm_len) != M1_OK) return P4_PROGRAM;
-    p4_digest(pkg->ini, pkg->ini_len, pkg->wasm, pkg->wasm_len, t->digest);
     t->binding = binding;
     return P4_OK;
+}
+
+p4_status m2_load(m2_tick *t, const m2_package *pkg)
+{
+    if (!t->binding.adapter || t->program.size) return P4_PROGRAM;
+    if (m1_load(&t->program, pkg->wasm, pkg->wasm_len) != M1_OK) return P4_PROGRAM;
+    p4_digest(pkg->ini, pkg->ini_len, pkg->wasm, pkg->wasm_len, t->digest);
+    return P4_OK;
+}
+
+p4_status m2_inspect(m2_tick *t, int disabled, const m2_package *pkg,
+                     const p4_adapter *catalog, size_t count)
+{
+    if (disabled) {
+        memset(t, 0, sizeof *t);
+        return P4_DISABLED;
+    }
+    p4_status rc = m2_prepare(t, pkg, catalog, count);
+    return rc == P4_OK ? m2_load(t, pkg) : rc;
 }
 
 p4_status m2_start(m2_tick *t, const p4_approval *approval)
 {
     t->running = 0;
     t->inputs = 0;
+    if (!t->program.size) return P4_REVIEW;
     uint32_t granted;
     p4_status rc = p4_authorize(&t->binding, t->digest, approval, &granted);
     if (rc != P4_OK) return rc;

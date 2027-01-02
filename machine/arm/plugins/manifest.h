@@ -28,8 +28,12 @@ typedef struct {
 typedef enum {
     P4_OK, P4_LIMIT, P4_SYNTAX, P4_DUPLICATE, P4_MISSING, P4_FORMAT, P4_ID,
     P4_PROFILE, P4_API, P4_SERVICE, P4_UPGRADE_CONFIG, P4_NEWER_CONFIG,
-    P4_DISABLED, P4_REVIEW, P4_PROGRAM, P4_BUDGET
+    P4_DISABLED, P4_REVIEW, P4_PROGRAM, P4_BUDGET, P4_IO, P4_PENDING
 } p4_status;
+
+/* ASCII case folding for directory and package names on FAT. */
+int p4_same_name(const char *a, const char *b);
+int p4_folder_id(const char *name);
 
 /* Directory is a single component from the parent listing, not a path.
  * Only use the output on P4_OK. A zero line indicates a file-level error. */
