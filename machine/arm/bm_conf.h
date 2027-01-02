@@ -9,7 +9,8 @@
  * Pi4000 itself still starts with A4000.uae and nothing else. Changing over
  * copies the file there once the Amiga's drives are quiet, and restarts the
  * Pi. A4000.uae's bm_setup= says where it came from. A configuration changes
- * only when it is saved again under its name. Included by bm_cfg.c.
+ * only when it is saved again under its name, or when "Save" is told to
+ * (v2.09, bm_cf_update_restart). Included by bm_cfg.c.
  * SPDX-License-Identifier: MIT
  */
 #define CF_MAX   16
@@ -153,12 +154,13 @@ int bm_cf_changed(void) { return cf_diff; }
 int bm_cf_find(const char *name) { return cf_find(name); }
 int bm_cf_error(void) { return cf_err; }
 
+static int cf_store(const char *nm, const int disp[BMD_N]);
 /* Everything as "Save" does it, and a copy under this name. No restart: what
    needs one waits for it, as the menu says. 0, -1 no name, -2 all places
    taken, below that: not written */
 int bm_cf_save(const char *name, const int disp[BMD_N])
 {
-    char nm[CF_NAME + 1], p[PATH_N];
+    char nm[CF_NAME + 1];
     int n = 0;
     while (*name == ' ' || *name == '.' || *name == '_') name++;      /* such files are hidden */
     for (; *name && n < CF_NAME; name++) if ((uint8_t)*name >= 32 && !strchr("\\/:*?\"<>|", *name)) nm[n++] = *name;
@@ -167,6 +169,24 @@ int bm_cf_save(const char *name, const int disp[BMD_N])
     if (!n) return -1;
     if (!bm_osd_sd_ok() || cur_cfg < 0) return -3;
     if (cf_find(nm) < 0 && cf_n >= CF_MAX) return -2;
+    return cf_store(nm, disp);
+}
+/* v2.09 (issue #117): "Save" for the configuration that runs as well, and a
+   restart if the system changed, as bm_osd_save_restart. Its file's own name,
+   which may be longer than one typed here. Below 0: not written */
+int bm_cf_update_restart(const int disp[BMD_N])
+{
+    char nm[NAME_N];
+    if (!bm_osd_sd_ok() || cur_cfg < 0 || cf_run < 0) return -3;
+    scopy(nm, cf_names[cf_run], sizeof nm);                 /* cf_store reads the list again */
+    int rc = cf_store(nm, disp);
+    if (rc || !bm_osd_needs_restart()) return rc;
+    kprintf("[BM-CFG] restarting\n");
+    bm_pi_reboot();
+}
+static int cf_store(const char *nm, const int disp[BMD_N])
+{
+    char p[PATH_N];
     cfg_t *c = &cfgs[cur_cfg];
     char *t = bm_alloc(CFG_CAP);
     if (!t) return -4;
@@ -189,7 +209,7 @@ int bm_cf_save(const char *name, const int disp[BMD_N])
         cf_path(p, sizeof p, nm);
         if (len > CFG_CAP - 1024u) rc = -8;
         else if (bm_fat_find(p, &f)) {
-            char fn[CF_NAME + 8];
+            char fn[NAME_N + 8];
             path2(fn, sizeof fn, nm, ".uae");
             if (bm_fat_find(CF_DIR, &f)) bm_fat_create("amiga/config", "setups", 1, &f);
             if (bm_fat_create(CF_DIR, fn, 0, &f)) rc = -9;

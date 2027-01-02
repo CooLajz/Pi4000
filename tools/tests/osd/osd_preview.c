@@ -62,6 +62,7 @@ int main(int argc,char**argv){
   if(getenv("OSD_PAD")){ if(getenv("OSD_CD32")) bm_pad_cd32=1;  bm_ps_key=0x045e028e; bm_ps_kind=1; }
   if(getenv("OSD_ALL")){ ps_begin(OI_PS_UP,1); ps_dev=bm_ps_key; for(int i=0;i<10;i++){ ps_src[ps_index(osd_learn)]=i<4?31-i%2:i-3; ps_next(); } osd_row=3+osd_learn-OI_PS_UP; }
   if(getenv("OSD_CONF")){ osd_show(1,OI_CAT_CONF,row); if(getenv("OSD_YES")) osd_confirm=osd_item(); if(getenv("OSD_NAME")) cf_open(); if(getenv("OSD_CFGO")) osd_direct=5; }
+  if(getenv("OSD_ASK")){ osd_show(0,0,0); while(osd_item()!=OI_ACT_SAVE) osd_row++; osd_action(OI_ACT_SAVE); if(atoi(getenv("OSD_ASK"))==0) osd_lr(1); }   /* Save asks about the configuration (with OSD_CFCH=1) */
   osd_draw(&f);
   if(getenv("OSD_MEAS")){ struct osd_meas m={1<<30,1<<30,-(1<<30),-(1<<30),0}; struct osd_fb g=f; g.m=&m; osd_draw(&g);
     printf("%s %d %d\n",argv[5]?argv[5]:"o",m.x1-m.x0,m.y1-m.y0); }

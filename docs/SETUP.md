@@ -405,9 +405,14 @@ display settings, stereo and audio filter, what the controller's buttons do.
 **The same for all:** WLAN, Bluetooth, language, sound output, volumes, mouse speed,
 Pi clock, the buttons learned from your controller, log and LEDs.
 
-- A configuration changes only when you save it again under its name. **running
-  (changed)** means that something is set differently now. Disks and CDs you change
-  while playing do not count.
+- **running (changed)** means that something is set differently now than in the
+  configuration. Disks and CDs you change while playing do not count.
+- **Save** then asks whether the configuration takes the changes too *(since v2.09,
+  Beta)*: **Yes** keeps them in it, **No** (Left/Right) saves them only for now, and they are
+  gone once you change to another configuration and back. **Save as** with the same
+  name does the same as Yes.
+- If you change to another one and the changes are not saved in the configuration
+  that runs, the line at the bottom says so before the second Enter.
 - **Delete**: choose which one with Left/Right, then Enter twice. The Amiga goes on
   as it is.
 - If a Kickstart, a hard disk image or a folder is missing, the menu says which one
