@@ -6,7 +6,7 @@
 #include "../machine/Emu68/include/boards.h"
 #define kprintf(...) ((void)0)
 #include "frf_fakeid_host.c"
-uint32_t bm_boot_fakeid;
+int bm_boot_ntsc; uint32_t bm_boot_fakeid;
 
 /* a byte of the ExpansionRom as expansion.library puts it together: two
    nibbles, inverted except for er_Type */

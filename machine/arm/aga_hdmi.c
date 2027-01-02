@@ -870,6 +870,7 @@ static void edid_log(const uint8_t *e, int nb)
    -2: no HDMI picture to touch. Pi 3: PixelValve 2 and the HDMI block at
    0x7E902000; Pi 4: PixelValve 2 at 0x7E20A000 and HDMI0's core at
    0x7EF00700 (vc4_hdmi_regs.h: HORZB 0x0c8 / 0x0e8, packet RAM). */
+int aga_hdmi_was50;                                      /* v2.08: HDMI sent 50 Hz before the last change */
 int aga_hdmi_retime(int ntsc)
 {
     /* 2W_Amiga: on composite there is no HDMI to retime - and reading its
@@ -909,6 +910,7 @@ int aga_hdmi_retime(int ntsc)
         return -1;
     }
     uint32_t nf = ntsc ? f60 : f50;
+    aga_hdmi_was50 = hfp == f50;
     if (hfp != nf) {
         wr(pv + 0x10, ((nf / ppc) << 16) | hact);
         if (p3) wr(horzb, (hb & ~0x3ffu) | nf);

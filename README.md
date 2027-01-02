@@ -125,7 +125,7 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
 - **A faster chipset core and faster sprites** with exactly the same picture – by nobody
 - Chip RAM 512 KB / 1 MB / 2 MB, about 1 GB Fast RAM (128 MB Zorro III plus the
   Pi's RAM that Emu68 adds), AGA or ECS
-- PAL at 50 Hz (default), NTSC at 60 Hz – the HDMI rate follows the setting;
+- PAL at 50 Hz (default), NTSC at 60 Hz, in every resolution and with Picasso96 too – the HDMI rate follows the setting;
   with 720p and 1080p the video standard can be switched while running
 - A picture on every monitor, also through HDMI-DVI adapters; HDMI output
   automatic (at most 720p) or fixed 720p, 1080p or the monitor's resolution

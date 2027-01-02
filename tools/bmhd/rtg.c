@@ -74,6 +74,7 @@ extern volatile ULONG bmhd_page;
 #define MI_Width 18
 #define MI_Height 20
 #define MI_Depth 22
+#define MI_Flags 23               /* bit 1 interlace, bit 2 double scan */
 #define MI_HorTotal 24
 #define MI_HorBlankSize 26
 #define MI_HorSyncStart 28
@@ -209,7 +210,7 @@ static const UWORD modes[][3] = {
 };
 #define NMODES (sizeof modes / sizeof modes[0])
 
-static void fill_mode(UBYTE *mi, ULONG w, ULONG h, ULONG depth)
+static void fill_mode(UBYTE *mi, ULONG w, ULONG h, ULONG depth, ULONG hz)
 {
     W(mi, MI_Active) = 1;
     W(mi, MI_Width) = (UWORD)w;
@@ -225,7 +226,7 @@ static void fill_mode(UBYTE *mi, ULONG w, ULONG h, ULONG depth)
     W(mi, MI_VerSyncSize) = 2;
     B(mi, MI_Numerator) = 98;
     B(mi, MI_Denominator) = 14;
-    L(mi, MI_PixelClock) = (w + HOR_BLANK) * (h + VER_BLANK) * 50u;
+    L(mi, MI_PixelClock) = (w + HOR_BLANK) * (h + VER_BLANK) * hz;
 }
 
 static void name_mode(char *d, ULONG w, ULONG h)
@@ -296,7 +297,7 @@ static ULONG pen_fix(ULONG pen, ULONG fmt) { (void)fmt; return pen; }
    RAM - measured at the same address in 16 and 32 bit). Planar2Direct
    learns its address; after that every 32-bit fill/text/copy repairs it,
    so icons drawn before the first Planar2Direct come out right too.
-   The address lives in the shared page (cursor.pad[0]): the card is ROM. */
+   The address lives in the shared page (cursor.pad): the card is ROM. */
 static ULONG p2d_colour(APTR bi, const UBYTE *cim, ULONG i);
 static ULONG cim_repair(APTR bi, UBYTE *cim)
 {
@@ -318,8 +319,8 @@ static void cim_check(APTR bi, ULONG fmt)
 {
     if (!cim_fmt(fmt)) return;
     volatile struct bmhd_shared *m = page_of(bi);
-    if (!m || !m->cursor.pad[0]) return;
-    UBYTE *cim = (UBYTE *)m->cursor.pad[0];
+    if (!m || !m->cursor.pad) return;
+    UBYTE *cim = (UBYTE *)m->cursor.pad;
     cim_repair(bi, cim);
 }
 
@@ -585,7 +586,7 @@ ULONG rtgc_blitp2d(ULONG sx, ULONG sy, ULONG dx, ULONG dy, ULONG w, ULONG h, ULO
     volatile struct bmhd_shared *m = page_of(bi);
     if (!m || !bm || !ri || !cim) return 0;
     ULONG rf = L(ri, RI_RGBFormat);
-    if (cim_fmt(rf)) m->cursor.pad[0] = (ULONG)cim;
+    if (cim_fmt(rf)) m->cursor.pad = (ULONG)cim;
     if (rf != RGBFB_A8R8G8B8) {          /* 16 bit: repair the table, Picasso96 draws */
         if (cim_fmt(rf)) cim_repair(bi, cim);
         return 0;
@@ -599,7 +600,7 @@ ULONG rtgc_blitp2d(ULONG sx, ULONG sy, ULONG dx, ULONG dy, ULONG w, ULONG h, ULO
     if (SX < 0 || SY < 0 || X < 0 || Y < 0) return 0;
     ULONG depth = B(bm, BM_Depth);
     if (depth > 8) depth = 8;
-    m->cursor.pad[0] = (ULONG)cim;
+    m->cursor.pad = (ULONG)cim;
     /* v1.34: repair Picasso96's own table in place (it is in RAM), so its
        other drawing paths for this screen get the right colours too */
     ULONG fixed = 0;
@@ -718,10 +719,11 @@ LONG rtgc_initcard(APTR bi)
     m->cursor.on = 0;
     m->rtg.pad1[0] = 0;                  /* v1.71: fill_log's last colour */
     m->rtg.pad1[1] = 0;                  /* v1.34: the colour table's log lines; v1.71: fill_log's */
-    m->cursor.pad[0] = 0;                 /* v1.34: Picasso96 colour table, learnt later */
+    m->cursor.pad = 0;                 /* v1.34: Picasso96 colour table, learnt later */
     drawing_hooks(bi);
 
     /* the resolutions, each with a 16-bit and a 32-bit mode */
+    ULONG hz = m->reserved[0] & BMHD_OPT_NTSC ? 60u : 50u;      /* v2.08: as the machine */
     ULONG vram = m->rtg.vram_size, n = 0, maxw = 0, maxh = 0;
     UBYTE *mem = AllocMem(NMODES * (LR_SIZE + 3 * MI_SIZE), MEMF_PUBLIC | MEMF_CLEAR);
     if (!mem) return 0;
@@ -738,9 +740,9 @@ LONG rtgc_initcard(APTR bi)
         W(lr, LR_Width) = (UWORD)w;
         W(lr, LR_Height) = (UWORD)h;
         W(lr, LR_Flags) = P96F_PUBLIC;
-        fill_mode(m8, w, h, 8);
-        fill_mode(m16, w, h, 16);
-        fill_mode(m32, w, h, 32);
+        fill_mode(m8, w, h, 8, hz);
+        fill_mode(m16, w, h, 16, hz);
+        fill_mode(m32, w, h, 32, hz);
         L(lr, LR_Modes + 4 * M_CHUNKY) = (ULONG)m8;
         L(lr, LR_Modes + 4 * M_HICOLOR) = (ULONG)m16;
         L(lr, LR_Modes + 4 * M_TRUEALPHA) = (ULONG)m32;
@@ -799,6 +801,12 @@ void rtgc_setgc(APTR bi, UBYTE *mi, ULONG border)
     volatile struct bmhd_shared *m = page_of(bi);
     if (!m || !mi) return;
     ULONG w = W(mi, MI_Width), h = W(mi, MI_Height);
+    /* v2.08: the picture rate of the mode - ours say 50, Picasso96Mode can make others */
+    ULONG t = (ULONG)W(mi, MI_HorTotal) * (ULONG)W(mi, MI_VerTotal), hz = t ? (L(mi, MI_PixelClock) + t / 2u) / t : 0;
+    if (B(mi, MI_Flags) & 4) hz /= 2u;
+    if (B(mi, MI_Flags) & 2) hz *= 2u;
+    if (hz != m->cursor.rtg_hz) { dbg("[UAEGFX] SetGC: the mode asks for "); dbg_dec(hz); dbg(" Hz\n"); }
+    m->cursor.rtg_hz = hz;
     if (w != m->rtg.width || h != m->rtg.height) {
         dbg("[UAEGFX] SetGC "); dbg_dec(w); dbg("x"); dbg_dec(h); dbg("x"); dbg_dec(B(mi, MI_Depth)); dbg("\n");
     }

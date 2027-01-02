@@ -111,7 +111,8 @@ struct bmhd_rtg {                                /* 0x140, 64 bytes */
 struct bmhd_cursor {
     uint32_t seq, on, w, h;                          /* seq: ++ when image or colours changed */
     int32_t  x, y;
-    uint32_t pad[2];
+    uint32_t pad;
+    uint32_t rtg_hz;                                 /* v2.08, SetGC: the picture rate the mode asks for, 0 = not known (bm_rtgrate.h) */
     uint32_t col[4];                                 /* 0x00RRGGBB; [0] unused (clear) */
     uint8_t  img[BMHD_CUR_MAX * BMHD_CUR_MAX];
 };
@@ -147,6 +148,7 @@ struct bmhd_cursor {
 #define BMHD_NET_OFF       2u           /* the Pi's WLAN is switched off: nothing to wait for */
 /* v1.47: shared->reserved[0], the kernel's options for the 68k driver */
 #define BMHD_OPT_CD0   1u   /* mount CD0 (ODFileSystem, unit 4) at the start - F11 Drives "CD0 automatic" */
+#define BMHD_OPT_NTSC  4u   /* v2.08: the machine is NTSC - uaegfx.card's modes say 60 Hz instead of 50 */
 #define BMHD_OPT_UAE   2u   /* add uae.resource (tools/bmhd/ahi.c) - F11 System "Compatibility" on UAE */
 #define BMHD_CD_MAXSEC (BMHD_CHUNK / 2048u)   /* sectors in one BMHD_CD_READ */
 #define BMHD_CD_TRACKS 99u
@@ -255,6 +257,7 @@ void bm_hd_service(void);
 
 /* RTG: uaegfx.card's wishes, 0 without a page */
 volatile struct bmhd_rtg *bm_hd_rtg(void);
+uint32_t bm_hd_rtg_hz(void);                         /* the picture rate the Picasso96 mode asks for */
 
 /* v1.42, the CD drive (bm_cd.c). Boot: the .uae's cdimage0 line. */
 void bm_cd_boot(const char *uae_text);

@@ -2210,8 +2210,33 @@ int  bm_osd_ntsc_pending(void) { return msys.ntsc != msys_boot.ntsc; }   /* v1.1
    anything but 50 Hz */
 static volatile int ntsc_live_req;
 void bm_osd_ntsc_set(int on) { msys.ntsc = !!on; ntsc_live_req = 1; }
+/* v2.08: a Picasso96 screen runs at the machine's rate, or all of it at 60 Hz
+   when its mode says so (bm_rtgrate.h) */
+#include "bm_rtgrate.h"
+#include "bm_hd.h"
+static void rtg_rate_service(void)
+{
+    static struct rtgrate st;
+    extern int aga_hdmi_retime(int ntsc), aga_hdmi_was50;
+    extern void aga_glue_rtg_beam(int ntsc);
+    volatile struct bmhd_rtg *r = bm_hd_rtg();
+    if (!r || r->magic != BMHD_RTG_MAGIC) return;
+    uint64_t t, f;
+    __asm__ volatile("mrs %0, cntvct_el0" : "=r"(t)); __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(f));
+    uint32_t hz = bm_hd_rtg_hz();
+    int todo = rtgrate_step(&st, !bm_boot_ntsc, r->on != 0, hz, t, f);
+    if (!todo) return;
+    if (todo & (RTGRATE_BEAM50 | RTGRATE_BEAM60)) {
+        aga_glue_rtg_beam((todo & RTGRATE_BEAM60) != 0);
+        kprintf("[RTG] the Picasso96 mode asks for %u Hz, the Amiga runs at %d\n", hz, todo & RTGRATE_BEAM60 ? 60 : 50);
+    }
+    /* back to 50 only where HDMI sent 50 before: a monitor without it stays at 60 */
+    if (todo & RTGRATE_HDMI60) st.hdmi = aga_hdmi_retime(1) == 0 && aga_hdmi_was50;
+    if (todo & RTGRATE_HDMI50) { aga_hdmi_retime(0); st.hdmi = 0; }
+}
 void bm_ntsc_service(void)                 /* core 2 */
 {
+    rtg_rate_service();
     if (!ntsc_live_req) return;
     ntsc_live_req = 0;
     if (msys.ntsc == msys_boot.ntsc) return;

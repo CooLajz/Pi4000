@@ -2111,11 +2111,32 @@ static inline void chip7_wait(uint64_t far, int size)
 #endif
 }
 
+/* v2.08: BEAMCON0 while a Picasso96 screen is up (bm_rtgrate.h) */
+#include "bm_rtgrate.h"
+#include "bm_hd.h"
+static uint16_t rtg_beamcon0(uint16_t v)
+{
+    volatile struct bmhd_rtg *r = bm_hd_rtg();
+    if (aga_start_ntsc || (v & 0x20u) || !r || r->magic != BMHD_RTG_MAGIC || !r->on) return v;
+    uint32_t pc = emu68_get_pc(), room = 0x100000u - (pc & 0xfffffu);   /* RAM comes in whole MB */
+    if (pc & 1u) return v;
+    const uint8_t *p = pc < 0x200000u ? chip_va + pc : (const uint8_t *)(uintptr_t)pc;   /* it runs there, so it is mapped */
+    return rtgrate_beamcon0(v, 1, 1, bm_hd_rtg_hz(), rtgrate_find(p, room < 96u ? room : 96u));
+}
+void aga_glue_rtg_beam(int ntsc)                          /* core 2, bm_cfg.c */
+{
+    if (!aga) return;
+    lock();
+    aga_write(aga, 0x1DCu, ntsc ? 0u : 0x20u, 2);
+    unlock();
+}
+
 /* ---- CPU trap path (core 0) ----------------------------------------------- */
 int aga_trap_write(uint64_t far, int size, uint64_t value, uint64_t value2)
 {
     if (!aga_enabled || far < 0xDFF000 || far >= 0xE00000) return 0;
     uint32_t reg = (uint32_t)far & 0x1FF;
+    if ((reg & 0x1FE) == 0x1DC && size == 2) value = rtg_beamcon0((uint16_t)value);
     last_trap_pc = emu68_get_pc();
     last_wr = (reg << 16) | (uint16_t)value;
     /* WHDLoad takeover signature seen in the v0.10.15 film. Re-arm on every
