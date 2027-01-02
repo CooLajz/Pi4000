@@ -21,3 +21,7 @@ jobs:
         run: bash plugin-sdk/experimental/m1/test.sh
       - name: Check unchanged packages, approval, fallback and SDK examples
         run: bash tools/tests/plugins/run.sh
+      - name: Check directory read errors and the two-plugin trial
+        run: |
+          bash tools/tests/fat/directory.sh
+          bash tools/tests/plugins/discovery.sh
