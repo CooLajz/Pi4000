@@ -1031,8 +1031,10 @@ static void card_load(void)
 #ifdef BM_GPIO_JOY
             extern volatile int bm_gpio_joy_req;
             bm_gpio_joy_req = v;
+            extern char bm_gpio_joy_pins[64];         /* v2.08: bmc64, retropie or numbers (#113) */
+            kv_get(ini_text, "gpiojoypins", bm_gpio_joy_pins, sizeof bm_gpio_joy_pins);
 #else
-            if (v) kprintf("[BM-CFG] gpiojoy=%d: GPIO joysticks are there on the Pi 4 and 400 only - ignored\n", v);
+            if (v) kprintf("[BM-CFG] gpiojoy=%d: GPIO joysticks are not there on the Pi 3 - ignored\n", v);
 #endif
         }
         kv_get(ini_text, "usbauto", c, sizeof c);     /* v1.57: mount a USB stick when plugged in */

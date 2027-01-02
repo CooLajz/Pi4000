@@ -27,6 +27,7 @@
 #define USB_AT(n)       (0x200000u + (n) * 0x100000u)
 
 static uintptr_t rp1;                                    /* 0: not found */
+uintptr_t bm_rp1_base(void) { return rp1; }              /* for bm_gpio_joy.c */
 
 /* Where the RP1 is depends on the bootloader (stage 1): the port's windows
    tell. Core 0, before the other cores run: mmu_map has no lock. */
