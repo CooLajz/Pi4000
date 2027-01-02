@@ -108,14 +108,23 @@ static uint32_t clus_lba(uint32_t c) { return f_data + (c - 2) * f_spc; }
 #define EOC 0xffffffffu
 static int is_eoc(uint32_t c) { return c < 2 || c >= (f_exfat ? 0xfffffff7u : 0x0ffffff8u); }
 
-static uint32_t fat_get(uint32_t c)
+static int fat_link(uint32_t c, uint32_t *next)
 {
     uint8_t *s = f_exfat ? side_load(&side_fat, f_fat + c / 128u) : load(f_fat + c / 128u);
-    if (!s) return EOC;
+    if (!s) return -1;
     uint32_t v = le32(s + (c % 128u) * 4u);
-    if (f_exfat) return v;
-    v &= 0x0fffffffu;
-    return v >= 0x0ffffff8u ? EOC : v;
+    if (!f_exfat) {
+        v &= 0x0fffffffu;
+        if (v >= 0x0ffffff8u) v = EOC;
+    }
+    *next = v;
+    return 0;
+}
+
+static uint32_t fat_get(uint32_t c)
+{
+    uint32_t n;
+    return fat_link(c, &n) ? EOC : n;
 }
 
 static int fat_set(uint32_t c, uint32_t v)
@@ -291,7 +300,7 @@ static void dpos_init(struct dpos *p, const chain_t *ch)
     p->ch = *ch; p->clus = ch->first; p->si = 0; p->off = 0; p->slot = 0;
 }
 static uint32_t dpos_lba(const struct dpos *p) { return clus_lba(p->clus) + p->si; }
-/* 0 = moved on, 1 = the directory ended (clus stays the last one) */
+/* 0 = moved on, 1 = the directory ended, -1 = the next link was unreadable */
 static int dpos_next(struct dpos *p)
 {
     p->slot++;
@@ -300,7 +309,9 @@ static int dpos_next(struct dpos *p)
     p->off = 0;
     if (++p->si < f_spc) return 0;
     p->si = 0;
-    uint32_t n = chain_next(&p->ch, p->clus);
+    uint32_t n;
+    if (p->ch.contig) n = chain_next(&p->ch, p->clus);
+    else if (fat_link(p->clus, &n)) return -1;
     if (is_eoc(n)) return 1;
     p->clus = n;
     return 0;
@@ -402,7 +413,8 @@ static int walk_fat32(const bm_file_t *dir, walk_fn cb, void *ctx, int all)
                 if (cb(&f, ctx)) return count;
             }
         }
-        if (dpos_next(&p)) return count;
+        int step = dpos_next(&p);
+        if (step) return step < 0 ? -1 : count;
     }
 }
 
@@ -427,9 +439,9 @@ static int walk_exfat(const bm_file_t *dir, walk_fn cb, void *ctx, int all)
             f.dirent_off = (uint16_t)p.off;
             f.slot_first = p.slot;
             fill_parent(&f, &ch, dir->clus);
-            int namelen = 0, got = 0, ok = 1, end = 0;
+            int namelen = 0, got = 0, ok = 1;
             for (int i = 1; i <= nsec; i++) {
-                if (dpos_next(&p)) { end = 1; ok = 0; break; }
+                if (dpos_next(&p)) return -1;   /* incomplete entry set */
                 uint8_t *e = dpos_ent(&p);
                 if (!e) return -1;
                 if (i == 1) {
@@ -446,13 +458,13 @@ static int walk_exfat(const bm_file_t *dir, walk_fn cb, void *ctx, int all)
                 }
             }
             f.slot_short = p.slot;
-            if (end) return count;
             if (ok && (all || f.name[0] != '.')) {
                 count++;
                 if (cb(&f, ctx)) return count;
             }
         }
-        if (dpos_next(&p)) return count;
+        int step = dpos_next(&p);
+        if (step) return step < 0 ? -1 : count;
     }
 }
 
@@ -826,10 +838,11 @@ static int short_exists(const chain_t *dch, const uint8_t *n11)
     dpos_init(&p, dch);
     for (;;) {
         uint8_t *d = dpos_ent(&p);
-        if (!d) return 1;
+        if (!d) return -1;
         if (d[0] == 0) return 0;
         if (d[0] != 0xe5 && d[11] != 0x0f && !memcmp(d, n11, 11)) return 1;
-        if (dpos_next(&p)) return 0;
+        int step = dpos_next(&p);
+        if (step) return step < 0 ? -1 : 0;
     }
 }
 
@@ -853,9 +866,11 @@ static int make_short(const chain_t *dch, const char *name, uint8_t out[11])
         memcpy(out, b, 11);
         int at = n < 8 - tl ? n : 8 - tl;
         for (int i = 0; i < 8; i++) if (i >= at) out[i] = i - at < tl ? (uint8_t)t[i - at] : ' ';
-        if (!short_exists(dch, out)) return 0;
+        int found = short_exists(dch, out);
+        if (found < 0) return BM_FAT_E_IO;
+        if (!found) return 0;
     }
-    return -1;
+    return BM_FAT_E_EXISTS;
 }
 
 /* exFAT's up-case table, for the code points the Amiga can write (Latin-1) */
@@ -1033,7 +1048,9 @@ static int find_slots(bm_file_t *dir, uint32_t need, uint32_t *first)
             if (!run) start = p.slot;
             if (++run == need) { *first = start; return 0; }
         } else run = 0;
-        if (dpos_next(&p)) {
+        int step = dpos_next(&p);
+        if (step < 0) return BM_FAT_E_IO;
+        if (step) {
             int r = grow_dir(dir, &p);
             if (r) return r;
         }
@@ -1088,9 +1105,10 @@ static int add_entry(bm_file_t *dir, const char *name, uint8_t attr, uint32_t cl
     /* FAT32: long name pieces, then the 8.3 entry */
     uint8_t n11[11];
     chain_t dch = chain_of_dir(dir);
-    if (make_short(&dch, name, n11)) return BM_FAT_E_EXISTS;
+    int r = make_short(&dch, name, n11);
+    if (r) return r;
     int nlfn = (L + 12) / 13;
-    int r = find_slots(dir, (uint32_t)nlfn + 1, &first);
+    r = find_slots(dir, (uint32_t)nlfn + 1, &first);
     if (r) return r;
     dch = chain_of_dir(dir);
     struct dpos p;
@@ -1177,7 +1195,8 @@ static int dir_empty(const bm_file_t *dir)
             int dots = d[0] == '.' && (d[1] == ' ' || (d[1] == '.' && d[2] == ' '));
             if (!dots) return 0;
         }
-        if (dpos_next(&p)) return 1;
+        int step = dpos_next(&p);
+        if (step) return step > 0;
     }
 }
 
