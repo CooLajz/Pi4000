@@ -1034,10 +1034,14 @@ static uint8_t frf_vcia_port_read_locked(struct frf_vcia *c, int is_a, unsigned 
         else tmp = (uint8_t)((tmp & ~0x80u) | (ext_buttons & 0x80u));
         return tmp;
     }
-    if (!is_a && port == 0u) return 0u;
+    /* Pi4000 v2.09 (issue #121): joysticks 3 and 4 on the parallel port; only with the adapter on */
+    extern int aga_virtual_par_pins(int ctrl, uint8_t *pins);
+    uint8_t pins;
+    if (!is_a && port == 0u) return aga_virtual_par_pins(1, &pins) ? (uint8_t)(((c->pra & c->ddra) | (pins & (uint8_t)~c->ddra)) & 7u) : 0u;
     {
         uint8_t data = port ? c->prb : c->pra;
         uint8_t dir  = port ? c->ddrb : c->ddra;
+        if (is_a && aga_virtual_par_pins(0, &pins)) return (uint8_t)((data & dir) | (pins & (uint8_t)~dir));
         return (uint8_t)((data & dir) | (0xffu & (uint8_t)~dir));
     }
 }

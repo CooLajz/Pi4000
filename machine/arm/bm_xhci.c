@@ -337,7 +337,7 @@ static unsigned now_ctl;
 static struct {
     uint8_t *buf, *query;
     volatile struct trb *ring, *out_ring;
-} pad_dma[2];
+} pad_dma[PADS];
 #endif
 struct hidep {
 #ifdef BM_USB_PAD
@@ -1291,7 +1291,7 @@ static void dev_remove(int slot)
 #ifdef BM_USB_PAD
     /* Do not recycle buffers still potentially owned by the controller. */
     if (c != 1) {
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < PADS; i++)
             if (!pads[i].slot) memset(&pad_dma[i], 0, sizeof(pad_dma[i]));
     }
 #endif

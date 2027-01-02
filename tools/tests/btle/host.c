@@ -14,7 +14,7 @@ static int tx(const uint8_t *b, int n);
 static int radio, menu; static const char *file;
 static uint64_t now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000u + t.tv_nsec / 1000000u; }
 static int tx(const uint8_t *b, int n) { return write(radio, b, n) == n ? 0 : -1; }
-volatile int bm_pad_port1, bm_gpio_joy_mode;
+volatile int bm_pad_port1, bm_gpio_joy_mode, bm_joy4;
 static uint32_t R; static uint16_t J;
 uint32_t bm_pad_setup(uint32_t k, int kind, int first, uint32_t raw, uint16_t *j) { R = raw; J = *j; printf("PAD %x %04x\n", R, J); return raw; }
 uint32_t bm_pad_map(uint32_t raw, int f, int *u, int *a) { *u = *a = 0; return raw; }
@@ -43,7 +43,7 @@ int main(int c, char **v)
     for (;;) {
         struct pollfd p = { radio, POLLIN };
         if (poll(&p, 1, 2) > 0) { uint8_t b[512]; int n = read(radio, b, sizeof b); if (n <= 0) return 0; for (int i = 0; i < n; i++) rx_byte(b[i]); }
-        bt_step(); if (pad_shown) pad_out();
+        bt_step(); for (int i = 0; i < MAXCONN; i++) if (pv[i].shown) { pad_out(); break; }
         char s[80]; bm_bt_status(s, 1);
         if (strcmp(s, was)) printf("STATUS %s\n", strcpy(was, s));
         char m;

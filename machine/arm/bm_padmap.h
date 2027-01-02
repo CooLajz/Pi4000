@@ -44,6 +44,20 @@ static void pm_count(void)
     bm_pad_own = n;
 }
 
+/* v2.09 (issue #118), for the log: what the buttons of the controller that is used now do */
+static void pm_text(const struct padmap *m, char *t);
+static void pm_say(uint32_t key)
+{
+    static int said;
+    char t[64] = "none";
+    const struct padmap *m = pm_find(key);
+    if (said >= 12) return;
+    said++;
+    if (m) pm_text(m, t);
+    kprintf("[PAD] controller %08x: fire %d, fire 2 %d, up %d, autofire %d, menu %d, port %d, CD32 %d, setup %s\n",
+            (unsigned)key, bm_pad_fire, bm_pad_fire2, bm_pad_up, bm_pad_auto, bm_pad_menu, bm_pad_port1 ? 1 : 2, bm_pad_cd32, t);
+}
+
 /* a controller's buttons and directions on their way to bm_pad_map() */
 uint32_t bm_pad_setup(uint32_t key, int kind, int first, uint32_t raw, uint16_t *joy)
 {
@@ -51,6 +65,7 @@ uint32_t bm_pad_setup(uint32_t key, int kind, int first, uint32_t raw, uint16_t 
     unsigned l = j >> 9 & 1u, r = j >> 1 & 1u, u = l ^ (j >> 8 & 1u), d = r ^ (j & 1u);
     uint32_t bits = (raw & 0x0fffffffu) | l << 28 | r << 29 | u << 30 | d << 31;
     if (first) pm_first_key = key;
+    if (bits && key != bm_ps_key) pm_say(key);
     if (bits || key == bm_ps_key) { bm_ps_kind = kind; bm_ps_key = key; bm_ps_bits = bits; }
     const struct padmap *m = pm_find(key);
     if (!m) return (raw & 0x0fffffffu) | PM_F_KIND(kind);
@@ -64,6 +79,11 @@ uint32_t bm_pad_setup(uint32_t key, int kind, int first, uint32_t raw, uint16_t 
     }
     /* what the setup does not know: further buttons keep their numbers, the stick its directions */
     out |= bits & ~used & 0x0fffe000u;
+    /* v2.09 (issue #118): and so does one of the first 13 that was left out, if
+       no other button has that name. "Assign all" stopped after the stick, or
+       Enter pressed in between, and the fire button was dead for the Amiga
+       though the setup saw it. */
+    for (int i = 0; i < PM_BUTTONS; i++) if (!m->src[i] && !(used >> i & 1u)) out |= bits & 1u << i;
     dirs |= (bits & ~used) >> 28;
     l = dirs & 1u; r = dirs >> 1 & 1u; u = dirs >> 2 & 1u; d = dirs >> 3 & 1u;
     if (l && r) l = r = 0;

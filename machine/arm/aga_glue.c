@@ -34,6 +34,7 @@ extern volatile struct frf_um_shared *frf_um_host;
 #endif
 
 #include "frf_potgor_model.h"
+#include "bm_joy4.h"
 #include "frf_cd32pad.h"
 void aga_hdmi_voice_gains(int *on, int32_t gl[4], int32_t gr[4]);
 void aga_hdmi_voices(const uint32_t *v, int n, const aga_voice_t info[4], uint32_t rate);
@@ -283,7 +284,7 @@ static uint16_t joy1_with_keys(uint16_t pad)
 static volatile uint8_t pad_auto_bits;
 void aga_virtual_pad_auto(int port, int held)
 {
-    if ((unsigned)port > 1u) return;
+    if ((unsigned)port > 3u) return;
     uint8_t bit = (uint8_t)(1u << port);
     if (held) __atomic_fetch_or(&pad_auto_bits, bit, __ATOMIC_ACQ_REL);
     else      __atomic_fetch_and(&pad_auto_bits, (uint8_t)~bit, __ATOMIC_ACQ_REL);
@@ -323,8 +324,28 @@ uint8_t aga_virtual_ciaa_buttons(void)
     __atomic_fetch_add(&frf_guest_ciaa_reads,1u,__ATOMIC_RELAXED);
     return cd32_fire_lines(frf_virtual_ciaa_buttons_value(port1_buttons()));
 }
+/* v2.09 (issue #121): joysticks 3 and 4, on the parallel port (bm_joy4.h); ports 2 and 3 here */
+static volatile uint8_t par_dirs[2], par_fire[2];
+extern volatile int bm_joy4;
+/* CIA-A's port B (ctrl 0) or CIA-B's port A (ctrl 1) is read: the pins, 0 when there is no adapter */
+int aga_virtual_par_pins(int ctrl, uint8_t *pins)
+{
+    if (!bm_joy4) return 0;
+    if (!ctrl) { *pins = joy4_data(par_dirs[0], par_dirs[1]); return 1; }
+    uint8_t ab = __atomic_load_n(&pad_auto_bits, __ATOMIC_ACQUIRE);
+    int ph = (ab & 12u) ? autofire_phase() : 0;
+    *pins = joy4_ctrl(par_fire[0] || ((ab & 4u) && ph), par_fire[1] || ((ab & 8u) && ph));
+    return 1;
+}
 void aga_virtual_joy_set(int port, uint16_t joydat, int fire)
 {
+    if (port == 2 || port == 3) {
+        extern int bm_osd_off_state(void); extern int bm_upd_busy(void) __attribute__((weak));
+        int off = bm_osd_off_state() || (bm_upd_busy && bm_upd_busy());
+        __atomic_store_n(&par_dirs[port - 2], (uint8_t)(off ? 0 : joy4_dirs(joydat)), __ATOMIC_RELEASE);
+        __atomic_store_n(&par_fire[port - 2], (uint8_t)(!off && fire), __ATOMIC_RELEASE);
+        return;
+    }
     if ((unsigned)port > 1u) return;
     {   extern int bm_osd_off_state(void); extern int bm_upd_busy(void) __attribute__((weak));   /* v1.94 */
         if (bm_osd_off_state() || (bm_upd_busy && bm_upd_busy())) { joydat = 0; fire = 0; }   /* switching off: no more input */

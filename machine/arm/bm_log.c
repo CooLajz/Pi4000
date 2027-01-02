@@ -148,7 +148,7 @@ static char *lstr(char *p, const char *s) { while (*s) *p++ = *s++; return p; }
 
 static void drain(void)
 {
-    char l[160];
+    char l[400];
     for (;;) {
         struct ev *e = &ring[ev_rd & (EV_N - 1u)];
         if (__atomic_load_n(&e->seq, __ATOMIC_ACQUIRE) != ev_rd + 1u) break;
@@ -223,6 +223,14 @@ static void drain(void)
             any = 0;
             for (int i = 0; i < 13; i++) if (c.val & (1u << i)) { *p++ = ' '; p = num(p, (uint32_t)i + 1u, 1); any = 1; }
             if (!any) p = lstr(p, " -");
+            if (c.val & 0x1fffu) {                  /* v2.09 (issue #118): and what it is for the Amiga */
+                static const char *const an[14] = { " Feuer", " Feuer 2", " Feuer 3", " gruen", " gelb", " vor", " zurueck", " Play",
+                                                    " L2", " R2", " Select", " Home", " Sprung", " Autofeuer" };
+                p = lstr(p, " -> Amiga:");
+                any = 0;
+                for (int i = 0; i < 14; i++) if (c.val & 1u << (16 + i)) { p = lstr(p, an[i]); any = 1; }
+                if (!any) p = lstr(p, " nichts");
+            }
             break;
         }
         default:

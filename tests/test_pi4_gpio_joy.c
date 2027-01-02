@@ -28,7 +28,7 @@ static void aga_virtual_joy_set(int port, uint16_t data, int fire)
     joy[port] = data;
     fire_state[port] = fire;
 }
-volatile int bm_gpio_joy_mode;
+volatile int bm_gpio_joy_mode, bm_joy4;
 volatile int bm_led_pin[4] = { -1, -1, -1, -1 };
 #include "bm_gpio_joy.c"
 

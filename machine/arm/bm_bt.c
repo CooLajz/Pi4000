@@ -60,6 +60,7 @@ extern int aga_fw_gpio_set(uint32_t gpio, uint32_t state);
 extern uint32_t aga_fw_clock(uint32_t id);
 extern int aga_fw_gpio_out(uint32_t gpio, uint32_t state);
 extern void emu68_serial_off(void);
+#include "bm_joy4.h"
 extern void aga_virtual_joy_set(int port, uint16_t joydat, int fire);
 extern void aga_virtual_pad_buttons(int port, uint32_t buttons);
 extern void aga_virtual_pad_auto(int port, int held);
@@ -872,16 +873,16 @@ static void on_signal(conn_t *c, const uint8_t *s, int n)
 #define D_D (1u << 19)
 #define HOLD_MS 60u
 static conn_t *pad_cur;                           /* the controller being read */
-static uint32_t pad_shown;                        /* what the Amiga sees */
-static uint32_t pad_on_t[20];                     /* when each bit came on */
+/* what the Amiga sees of them: all together in place 0, or (v2.09, the 4 player
+   adapter, bm_joy4.h) each in its own place */
+static struct { uint32_t shown, on_t[20]; int port; } pv[MAXCONN];      /* on_t: when each bit came on; port: with the adapter, + 1 */
 static uint32_t bt_rep_n, bt_chg_n;               /* for the log, per second */
 extern void bm_log_ev(int type, int code, int aux, uint32_t val);
 
-static void pad_out(void)
+static void port_free(int port) { aga_virtual_joy_set(port, 0, 0); aga_virtual_pad_auto(port, 0); aga_virtual_pad_buttons(port, 0); }
+static void pad_out_one(int v, uint32_t want, const conn_t *who, int first, int p2)
 {
-    uint32_t want = 0;
-    for (int i = 0; i < MAXCONN; i++) if (conns[i].used) want |= conns[i].want;
-    uint32_t t = (uint32_t)now_ms(), sh = pad_shown;
+    uint32_t t = (uint32_t)now_ms(), sh = pv[v].shown;
     uint32_t on = want & ~sh;
     /* a new direction ends a held opposite one at once */
     if (on & D_L) sh &= ~(D_R & ~want);
@@ -890,29 +891,28 @@ static void pad_out(void)
     if (on & D_D) sh &= ~(D_U & ~want);
     for (int b = 0; b < 20; b++) {
         uint32_t m = 1u << b;
-        if (on & m) { sh |= m; pad_on_t[b] = t; }
-        else if ((sh & m) && !(want & m) && t - pad_on_t[b] >= HOLD_MS) sh &= ~m;
+        if (on & m) { sh |= m; pv[v].on_t[b] = t; }
+        else if ((sh & m) && !(want & m) && t - pv[v].on_t[b] >= HOLD_MS) sh &= ~m;
     }
-    if (sh == pad_shown) return;
-    pad_shown = sh;
+    if (sh == pv[v].shown) return;
+    pv[v].shown = sh;
     bt_chg_n++;
-    bm_log_ev(10, 0, (int)(sh >> 16), sh & 0xffffu);
 
     uint32_t raw = sh & 0x1fffu;
     int left = !!(sh & D_L), right = !!(sh & D_R), up = !!(sh & D_U), down = !!(sh & D_D);
     int jump = 0, autof = 0;
     {   /* v1.70: F11 -> Controller setup, by the controller's name */
         uint32_t id = 2166136261u;
-        for (const char *n = pad_cur ? pad_cur->name : ""; *n; n++) id = (id ^ (uint8_t)*n) * 16777619u;
+        for (const char *n = who ? who->name : ""; *n; n++) id = (id ^ (uint8_t)*n) * 16777619u;
         uint16_t j = (uint16_t)((left ? 0x0200u : 0u) | ((left ^ up) ? 0x0100u : 0u) |
                                 (right ? 0x0002u : 0u) | ((right ^ down) ? 0x0001u : 0u));
-        raw = bm_pad_setup(id | 1u, 2, 1, raw, &j);          /* 2: BM_PADKIND_NAMED */
+        raw = bm_pad_setup(id | 1u, 2, first, raw, &j);      /* 2: BM_PADKIND_NAMED */
         left = !!(j & 0x0200u); right = !!(j & 0x0002u);
         up = left ^ !!(j & 0x0100u); down = right ^ !!(j & 0x0001u);
     }
-    uint32_t l = bm_pad_map(raw, 1, &jump, &autof);
+    uint32_t l = bm_pad_map(raw, first, &jump, &autof);
+    bm_log_ev(10, 0, (int)(sh >> 16), (sh & 0x1fffu) | (l & 0xfffu) << 16 | (jump ? 1u << 28 : 0u) | (autof ? 1u << 29 : 0u));
     if (jump) up = 1, down = 0;
-    int p2 = bm_pad_port1 ? 0 : 1;               /* like the first USB pad */
     uint16_t joy = (uint16_t)((left ? 0x0200u : 0u) | ((left ^ up) ? 0x0100u : 0u) |
                               (right ? 0x0002u : 0u) | ((right ^ down) ? 0x0001u : 0u));
     {   /* v1.57: a port with a GPIO joystick on it is the stick's (PR #33) -
@@ -920,11 +920,50 @@ static void pad_out(void)
            JOY1DAT and fire while the menu is open */
         extern volatile int bm_gpio_joy_mode;
         int g = __atomic_load_n(&bm_gpio_joy_mode, __ATOMIC_ACQUIRE);
-        if (g && (p2 == 1 || g == 2)) return;
+        if (p2 < 0 || (p2 < 2 && g && (p2 == 1 || g == 2))) return;
     }
     aga_virtual_joy_set(p2, joy, (l & 1u) != 0u);
     aga_virtual_pad_auto(p2, autof);
     aga_virtual_pad_buttons(p2, l);
+}
+
+static void pad_out(void)
+{
+    extern volatile int bm_joy4, bm_gpio_joy_mode;
+    extern unsigned bm_usb_pad_mask(void) __attribute__((weak));
+    static int four;
+    if (four != !!bm_joy4) {                          /* switched: nobody holds anything for a moment */
+        for (int i = 0; i < MAXCONN; i++) {
+            if (four ? pv[i].port > 0 : pv[i].shown != 0) port_free(four ? pv[i].port - 1 : bm_pad_port1 ? 0 : 1);
+            pv[i].shown = 0; pv[i].port = 0;
+        }
+        four = !!bm_joy4;
+    }
+    if (!four) {
+        uint32_t want = 0;
+        for (int i = 0; i < MAXCONN; i++) if (conns[i].used) want |= conns[i].want;
+        pad_out_one(0, want, pad_cur, 1, bm_pad_port1 ? 0 : 1);     /* like the first USB pad */
+        return;
+    }
+    unsigned usb = bm_usb_pad_mask ? bm_usb_pad_mask() : 0;
+    int place[MAXCONN];
+    for (int i = 0, k = 0; i < MAXCONN; i++) {        /* first everybody off the places they had */
+        place[i] = -1;
+        if (!conns[i].used || conns[i].audio) {       /* gone: at once, somebody else may have its place now */
+            if (pv[i].port) port_free(pv[i].port - 1);
+            pv[i].shown = 0; pv[i].port = 0;
+            continue;
+        }
+        place[i] = joy4_free(usb, k++);
+        int port = joy4_port(place[i], bm_pad_port1, __atomic_load_n(&bm_gpio_joy_mode, __ATOMIC_ACQUIRE));
+        if (pv[i].port == port + 1) continue;         /* another one: a controller came or went */
+        if (pv[i].port) port_free(pv[i].port - 1);
+        pv[i].shown = 0; pv[i].port = port + 1;
+    }
+    for (int i = 0; i < MAXCONN; i++) {
+        const conn_t *c = &conns[i];
+        pad_out_one(i, c->used && !c->audio ? c->want : 0, c, place[i] == 0, pv[i].port - 1);
+    }
 }
 
 static void pad_publish(uint32_t raw, int left, int right, int up, int down)
@@ -1946,7 +1985,7 @@ void bm_bt_service(void)
     uint64_t a = now_ms();
     bt_step();
     if (st == ST_READY) sdp_service();
-    if (pad_shown) pad_out();                     /* held presses run out */
+    for (int i = 0; i < MAXCONN; i++) if (pv[i].shown) { pad_out(); break; }      /* held presses run out */
     uint64_t d = now_ms() - a;
     static uint64_t worst;
     if (d > 50 && d > worst) { worst = d; kprintf("[BT] one step took %u ms (state %d)\n", (unsigned)d, st); }
