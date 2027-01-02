@@ -1,7 +1,7 @@
 /* Host-only permission exercise for the four reference packages. The
  * endpoints and device identities are synthetic. No network or GPIO I/O.
  * SPDX-License-Identifier: MIT */
-#include "access.h"
+#include "dispatch.h"
 #include "card.h"
 #include "scan.h"
 #include "tick.h"
@@ -144,6 +144,71 @@ static int chunk(const request *r, unsigned page, unsigned salt)
     return 1;
 }
 
+/* Use the four discovered packages and real FAT reads. Hold the first
+ * response for delivery and leave another read waiting during replacement. */
+static void scheduled_swap(int ex)
+{
+    card_format(ex);
+    packages();
+    sample(0);
+    p4_dispatch owner = {0};
+    owner.board.header = (1u << 2) | (1u << 3) | (1u << 5);
+    owner.board.bus[1].pins = (1u << 2) | (1u << 3);
+    owner.board.bus[1].kind = P4_I2C;
+    p4_claims claims[EXAMPLES] = {0};
+    claims[LED].service[0] = (p4_resource){P4_OUTPUT, 0, 5};
+    claims[FAN].service[0] = (p4_resource){P4_I2C, 1, 0x1a};
+    claims[DAV].service[LISTEN] = (p4_resource){P4_LISTENER, 0, 8443};
+    p4_live live[EXAMPLES];
+    uint64_t sessions[EXAMPLES];
+    p4_conflict why;
+    for (unsigned i = 0; i < EXAMPLES; ++i) {
+        live[i].binding = slots[i].binding;
+        live[i].settings = slots[i].settings;
+        memcpy(live[i].digest, slots[i].digest, sizeof live[i].digest);
+        sessions[i] = p4_open(&owner, i, &live[i], &claims[i], UINT32_MAX, &why);
+        assert(p4_ready(&owner, sessions[i], 0));
+    }
+    for (unsigned i = 0; i < 2; ++i)
+        assert(p4_submit(&owner, sessions[DAV], READ, P4_ORDERED, i, 0, 100) == P4_QUEUED);
+    p4_job response, job;
+    assert(p4_poll(&owner, 1, &response) == P4_BEGIN_IO && response.session == sessions[DAV]);
+    assert(response.request.service == READ && response.request.value == 0);
+    bm_file_t file;
+    uint8_t bytes[CHUNK];
+    assert(!bm_fat_find("amiga/sample.bin", &file));
+    assert(bm_fat_read_at(&file, 0, bytes, sizeof bytes) == sizeof bytes && bytes[0] == 0);
+
+    card_format(ex);
+    put("", "amiga", NULL, 0);
+    sample(87);
+    bm_fat_invalidate();
+    unsigned reads = card_reads, writes = card_writes;
+    live[DAV].settings.by_service[READ].generation++;
+    live[DAV].settings.by_service[LIST].generation++;
+    assert(p4_poll(&owner, 2, &job) == P4_CANCEL_IO && job.ticket == response.ticket);
+    assert(!owner.clients[DAV].count && owner.clients[DAV].cancelled == 2);
+    assert(!p4_open(&owner, EXAMPLES, &live[DAV], &claims[DAV], DAV_REQUIRED, &why));
+    assert(why.owner == DAV && why.service == LISTEN);
+    for (unsigned i = 0; i < DAV; ++i) {
+        assert(p4_submit(&owner, sessions[i], 0, P4_LATEST, 1, 3, 10) == P4_QUEUED);
+        assert(p4_poll(&owner, 3, &job) == P4_BEGIN_IO && job.session == sessions[i]);
+        assert(p4_complete(&owner, job.session, job.ticket, 3));
+    }
+    assert(!p4_complete(&owner, response.session, response.ticket, 4));
+    assert(p4_poll(&owner, 4, &job) == P4_CLEANUP && job.session == sessions[DAV]);
+    assert(p4_closed(&owner, job.session, 1));
+    assert(p4_poll(&owner, 5, &job) == P4_IDLE && !p4_stopped(&owner));
+    p4_stop_all(&owner, 5);
+    for (unsigned i = 0; i < DAV; ++i) {
+        assert(p4_poll(&owner, 5, &job) == P4_CLEANUP);
+        assert(p4_closed(&owner, job.session, 1));
+    }
+    assert(p4_stopped(&owner) && card_reads == reads && card_writes == writes);
+    printf("OK: %s volume change cancelled active and queued reads, peers completed and stopped\n",
+           ex ? "exFAT" : "FAT32");
+}
+
 static void exercise(int ex)
 {
     card_format(ex);
@@ -219,5 +284,7 @@ int main(void)
 {
     exercise(0);
     exercise(1);
+    scheduled_swap(0);
+    scheduled_swap(1);
     return 0;
 }
