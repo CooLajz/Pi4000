@@ -218,6 +218,39 @@ static void collisions(int ex)
     assert(scan() == P4_LIMIT && !h.count);
 }
 
+static void interrupted(int ex)
+{
+    setup(ex);
+    bm_file_t dir = lights();
+    example("org.example.motor");
+    /* Discard the controller between each possible pair of scan steps.
+     * The same card must be usable without repair or an inherited grant. */
+    m2_begin(&h, "amiga");
+    unsigned steps = 0;
+    while (m2_discover(&h) == P4_PENDING) {
+        ++steps;
+        assert(steps < 100);
+    }
+    assert(h.count == 2 && steps > 2);
+    for (unsigned cut = 0; cut <= steps; ++cut) {
+        m2_begin(&h, "amiga");
+        for (unsigned i = 0; i < cut; ++i) assert(m2_discover(&h) == P4_PENDING);
+        assert(!h.count);
+        create(ROOT, "disabled.flag", 0);
+        assert(!bm_fat_mount(0));
+        card_watch_lba = card_cluster_lba(dir.clus);
+        card_hits = 0;
+        assert(scan() == P4_DISABLED && !h.count && !card_hits);
+        assert(!bm_fat_delete(ROOT "/disabled.flag"));
+        assert(!bm_fat_mount(0));
+        assert(scan() == P4_OK && h.count == 2);
+        unsigned i = slot(original.directory);
+        assert(h.slots[i].status == P4_REVIEW && !h.slots[i].tick.running);
+        assert(m2_control(&h, i, &original_approval) == P4_OK);
+    }
+    printf("OK: %u interrupted scans with remount and recovery\n", steps + 1);
+}
+
 int main(void)
 {
     for (int ex = 0; ex <= 1; ++ex) {
@@ -225,6 +258,7 @@ int main(void)
         emergency(ex);
         failures(ex);
         collisions(ex);
+        interrupted(ex);
     }
     printf("OK: FAT32/exFAT discovery, stop, collisions, partial reads, timer, host=%zu B\n", sizeof h);
     return 0;

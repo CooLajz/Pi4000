@@ -16,5 +16,6 @@ for flags in '-O2' '-O1 -fsanitize=address,undefined -fno-sanitize-recover=all';
             machine/arm/{bm_fat,bm_mkfs,bm_crypto}.c tools/tests/fat/card.c "$m1/vm.c" \
             "$m2/tick.c" "$m2/host.c" "tools/tests/plugins/$test.c" -o "$d/$test"
         (cd "$d" && "./$test")
+        if [[ $test == trial ]]; then (cd "$d" && ./trial cold); fi
     done
 done

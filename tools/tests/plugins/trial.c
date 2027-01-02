@@ -30,7 +30,7 @@ static void copy_file(const char *id, const char *name)
     assert(!bm_fat_rewrite(&f, bytes, (uint32_t)n));
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     card_format(1);
     create("", "amiga");
@@ -43,9 +43,17 @@ int main(void)
         copy_file(ids[i], "plugin.ini");
         copy_file(ids[i], "plugin.wasm");
     }
+    bm_file_t f;
+    if (argc == 2 && !strcmp(argv[1], "cold")) {
+        assert(!bm_fat_create(ROOT, "disabled.flag", 0, &f));
+        assert(!bm_fat_mount(0));
+        for (unsigned ms = 0; ms < 120000; ++ms) trial(ms);
+        assert(phase == DONE && host.scan.result == P4_DISABLED && !host.count && !samples);
+        puts("OK: simulated cold start with disabled.flag");
+        return 0;
+    }
     for (unsigned ms = 0; ms < 40000; ++ms) trial(ms);
     assert(phase == STOP && !errors && host.slots[drive].calls == 1500 && host.slots[motor].calls == 1400);
-    bm_file_t f;
     assert(!bm_fat_create(ROOT, "disabled.flag", 0, &f));
     for (unsigned ms = 40000; ms < 95000; ++ms) trial(ms);
     assert(phase == DONE && host.scan.result == P4_DISABLED && !host.count);
