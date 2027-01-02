@@ -136,8 +136,10 @@ With GCC 15.2.Rel1 at `-O2` for big-endian Cortex-A72, the approval record
 occupied 304 bytes per instance, a selection 256 bytes, and the shared
 session counter 8 bytes. These are object sizes, excluding queues, buffers
 and stack usage. The mock owner supplies identities and generations.
-Real reservations, persisted settings, USB detach detection, protocol
-handling and performance under load still need separate tests.
+The [service owner trial](SCHEDULING.md) adds reservations, queue limits
+and cancellation on a synthetic board. Live hardware ownership, persisted
+settings, USB detach detection, protocol handling and performance under
+load still need separate tests.
 
 ## Settings and rollback
 

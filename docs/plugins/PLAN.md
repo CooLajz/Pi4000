@@ -1,8 +1,8 @@
 # Pi4000 external plugins – development plan
 
 **Status** — M1, M2 and the interrupted discovery trial ran on a physical
-Pi 4 using Pi4000 2.08 at `61cb092`. The branch also incorporates upstream
-`1f172c0`, checked on the host and in kernel builds. Review the
+Pi 4 using Pi4000 2.08 at `61cb092`. The [service owner and fan simulation](SCHEDULING.md)
+also ran on the Pi 4 with upstream `1f172c0`. Review the
 [M1 measurements](M1.md), [M2 discovery and Pi 4 results](M2.md),
 [compatibility policy](COMPATIBILITY.md) and [SDK preview](../../plugin-sdk/README.md).
 The regular build still excludes the plugin host. The public SDK and fork
@@ -13,11 +13,14 @@ partition. Developers should need only the public SDK, examples and a test
 environment. A device using available services should require no kernel
 changes or rebuild.
 
-**Next step** — extend the [four-package permission test](COMPATIBILITY.md#resource-approval-experiment)
-with resource reservations, bounded queues and cancellation. Simulate
-the behavior of all four examples in section 6, including a slow
-[WebDAV](#webdav-reference-package) client. Keep the limited M1 profile
-intact. Measure the emulator under
+**Next step** — prepare the Pi 4 inventory and the first hardware package,
+[Argon ONE V2 fan control](../../plugin-sdk/experimental/argon-one-v2/README.md).
+Check pin ownership, a bounded I²C adapter, read-only temperature samples
+and cooling handover on stop. Leave the existing fan control untouched
+until the board, accessory and recovery procedure are verified.
+Complete the four behavior simulations in section 6, including a slow
+[WebDAV](#webdav-reference-package) client. Preserve the limited M1 profile.
+Measure the emulator under
 load before closing M1 and M2. A controlled restart with a stop marker
 passed on the board. A cold start after removing power remains unverified.
 Direct deployment from a development computer covers test builds. The
@@ -186,7 +189,7 @@ each value. Distinguish an unknown value from zero.
 | System | Board, version, monotonic clock, timer, log | Temperature, frequency and network state |
 | Amiga | Power, filter, aggregate drive activity and floppy motor | DF0–DF3, medium, track, read/write, separate HDD and CD |
 | Events | Initial snapshot, changes, reset and shutdown | Video, FPS, AGA/RTG, memory, audio and input |
-| Hardware | GPIO output and reservations | GPIO input, PWM, I²C, SPI, UART and board-specific USB |
+| Hardware | Reservations, temperature, constrained fan output and a GPIO fixture | GPIO input, PWM, general I²C, SPI, UART and board-specific USB |
 | Network | Optional UDP service | TCP, authenticated HTTP requests, bounded response streaming and controlled inter-plugin data sharing |
 | User interface | F11, toggle, number, pin selector and test | Submenus, translations, dependencies and diagnostics |
 | Storage | Bounded settings for the plugin's own ID | Quotas, export and recovery, separate grants for volume discovery, directory listings and chunked reads |
@@ -232,6 +235,11 @@ Serialize shared bus access with a timeout. Report the owner of any conflict
 before changing the electrical mode. Test conflicts with the kernel and
 two other plugins plus cleanup after failure.
 
+The [first service owner](SCHEDULING.md) covers an explicit inventory,
+per-instance FIFO queues, independent bus scheduling, cancellation and
+confirmed cleanup. The inventory and service operations are simulated.
+Connect real owners through adapters and retain the same conflict tests.
+
 ### Separate PowerOFF sequencing fix
 
 At the base revision, `bm_cfg.c` sets `off_state = 2` before `bm_log_flush()`.
@@ -256,15 +264,20 @@ while waiting for the SD lock can skip synchronization.
 
 ### Reference packages
 
-1. **External LED.** Start with one drive-activity output. Add power,
-   floppy motor, polarity and pulse duration. Let users select an available
-   pin and test it in F11. Preserve the existing built-in LED configuration.
-2. **Argon ONE.** Begin with Pi 4 and V2. Test fan control with hysteresis,
-   missing temperature readings and communication failure. Address `0x1A`
+1. **Argon ONE V2.** Make the Pi 4 fan the first physical accessory.
+   The [Wasm simulation](../../plugin-sdk/experimental/argon-one-v2/README.md)
+   covers hysteresis, missing readings and transfer failure. Before enabling
+   real output, establish a reliable identification or explicit selection
+   procedure and verify cooling during startup, stop, errors and restart.
+   Keep fan commands separate from power commands. Address `0x1A`
    alone cannot identify the device. Test the button and actual power
    removal separately. Pi 5 and V3 require independent protocol and
    firmware validation. Keep the production Home Assistant device out of
    testing.
+2. **External LED.** Keep one drive-activity output as a simple SDK and
+   GPIO test fixture. Add power, floppy motor, polarity and pulse duration.
+   Let users select an available pin and test it in F11. Preserve the
+   existing built-in LED configuration.
 3. **Waveshare.** For the network display example, send only state and
    changes. Test reconnects and packet loss. Keep emulation responsive
    when the display is slow or disconnected. Exclude inbound control
@@ -387,16 +400,19 @@ Update status only with evidence.
   the LED, Waveshare display, Argon ONE fan and WebDAV service together.
   Their shared [permission exercise](COMPATIBILITY.md#resource-approval-experiment)
   covers a volume swap, changed settings and requests after revocation.
-  Resolve profile and permission gaps before committing to an API.
+  The [scheduling trial](SCHEDULING.md#verification) covers a stalled
+  response, simultaneous jobs and fan behavior. Finish the protocol,
+  signal, disconnect and load tests before committing to an API.
 - [ ] **M3 – first public fork interface.** F11, persistent settings, signal
-  subscriptions, GPIO, simulator and an LED example built with the standalone
-  SDK. Replace plugins without replacing the kernel. Verify conflicts and
-  deactivation.
+  subscriptions, a simulator and a standalone SDK. Start with the Argon
+  ONE V2 fan on Pi 4 and keep the LED example for simple mappings.
+  Replace plugins without replacing the kernel. Verify conflicts, cooling
+  handover and deactivation.
 - [ ] **M4 – extended edition trial.** Update between two test releases
   from the fork and roll back. Record upstream merges and keep edition OTA
   edits separate from the generic code.
 - [ ] **M5 – more devices.** Extend services in response to concrete use
-  cases. Test I²C and the fan, safe shutdown and UDP independently. Give
+  cases. Test wider I²C support, safe shutdown and UDP independently. Give
   each interface tests and documentation. Run the read-only WebDAV trial
   separately once the host can enforce its resource and permission limits.
 - [ ] **M6 – demonstration and handoff.** Provide a stability record,
@@ -426,4 +442,5 @@ and physical boards. Mark untested combinations explicitly.
 | M2 part 2 | `74c4076`, `79eb6c6`, `ee1a268`, `ab7e694`, Mac and Pi 4 M2 IPF4 | [Directory tests, physical trial and rollback](M2.md) | Further recovery checks below |
 | M2 recovery | `4eb5c7d`, Mac and Pi 4 M2R IPF4 | [Interrupted scan, startup block and return to review](M2.md#interrupted-discovery-on-pi-4) | Full power cycle and loaded measurements |
 | Upstream integration | `1f172c0` merged in `fb65da3` | [Regression checks and three regular kernel builds](M2.md#upstream-integration) | Board tests used the earlier base |
-| Before M3 | `f17514b`, Mac and Cortex-A72 object checks | [Four packages, resource selection and stale requests](COMPATIBILITY.md#resource-approval-experiment) | Reservations, cancellation, protocol behavior and load tests |
+| Before M3 | `f17514b`, Mac and Cortex-A72 object checks | [Four packages, resource selection and stale requests](COMPATIBILITY.md#resource-approval-experiment) | Live volume and device changes |
+| Before M3 | `f50213c`, `fcacb72`, Mac and Pi 4 M2Q IPF4 | [Reservations, queues, shutdown and Argon ONE V2 simulation](SCHEDULING.md#verification) | Live inventory, real fan, protocols and load tests |
