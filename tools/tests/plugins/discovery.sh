@@ -11,11 +11,16 @@ for source in drive motor; do
 done
 for flags in '-O2' '-O1 -fsanitize=address,undefined -fno-sanitize-recover=all'; do
     for test in discovery trial; do
+        scanner=machine/arm/plugins/scan.c
+        # The trial counts the scanner's directory and file reads in recovery.c.
+        if [[ $test == trial ]]; then scanner=; fi
         cc -std=c11 $flags -Wall -Wextra -DBM_FAT_HOST_TEST -Imachine/arm -Imachine/arm/plugins \
-            -Itools/tests/fat -I"$m1" -I"$m2" machine/arm/plugins/{manifest,compat,scan}.c \
+            -Itools/tests/fat -I"$m1" -I"$m2" machine/arm/plugins/{manifest,compat}.c $scanner \
             machine/arm/{bm_fat,bm_mkfs,bm_crypto}.c tools/tests/fat/card.c "$m1/vm.c" \
             "$m2/tick.c" "$m2/host.c" "tools/tests/plugins/$test.c" -o "$d/$test"
         (cd "$d" && "./$test")
-        if [[ $test == trial ]]; then (cd "$d" && ./trial cold); fi
+        if [[ $test == trial ]]; then
+            (cd "$d" && ./trial cold && ./trial recovery fat32 && ./trial recovery exfat)
+        fi
     done
 done
