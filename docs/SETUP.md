@@ -382,6 +382,20 @@ right. Up to eight; the same name again replaces one, **Delete my setup** remove
 it. **Set to default** at the top puts everything back as on the first day. What
 "Assign all" learned and the menu button stay in all of them.
 
+**Four players (v2.09, Beta):** some Amiga games, such as Dynablaster, take two
+more joysticks through an adapter on the parallel port. **F11 → Controller →
+4 players** plugs such an adapter in (off by default; `joy4=on` in
+`bm-amiga.ini`; kept in a configuration too). **Save**, then restart: USB
+controllers 3 and 4 are only looked for at the next start or when they are
+plugged in. Who is who: the first controller is in port 2, the second in port 1
+(the other way round with Amiga port 1), the third and fourth are on the adapter. USB controllers
+come first, then those over Bluetooth, which are a player each then – up to four, on the
+Pi 500 and Pi 5 one. Joysticks on the GPIO pins keep their ports: with two of them,
+the first two controllers are players 3 and 4. In the game choose the adapter
+("parallel port") if it asks. The adapter has one fire button for each joystick.
+On a Pi 3, Xbox controllers with a cable are always the first player. While it is
+on, a printer program on the parallel port does not find what it expects.
+
 The three devices tested on a Pi 400 were a Microsoft receiver with an
 Xbox 360 wireless controller, an Arduino adapter using wired Xbox 360
 input and an Arduino HID joystick (`2341:8036`). Each was tested separately.

@@ -42,7 +42,7 @@ static int is_input(unsigned p)
 static uint16_t joy[2];
 static int fire_state[2];
 static void aga_virtual_joy_set(int port, uint16_t data, int fire) { joy[port] = data; fire_state[port] = fire; }
-volatile int bm_gpio_joy_mode;
+volatile int bm_gpio_joy_mode, bm_joy4;
 volatile int bm_led_pin[4] = { 10, 11, -1, -1 };
 #include "bm_gpio_joy.c"
 

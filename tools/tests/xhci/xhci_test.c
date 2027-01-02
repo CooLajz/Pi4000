@@ -33,7 +33,7 @@ void frf_vcia_keyboard_raw(uint8_t r) { (void)r; keys++; }
 void aga_virtual_mouse_update(int x, int y, unsigned b) { (void)x; (void)y; mouse_b = b; mice++; }
 int frf_vcia_wheel_pair(uint8_t c) { (void)c; return 1; }
 volatile uint64_t bm_m68k_start_tick; volatile int bm_kbjoy_layout, bm_rctrl_ramiga; int frf_vcia_osd_hotkey(uint8_t c, uint8_t u) { (void)c; (void)u; return 0; }
-volatile int bm_pad_port1, bm_gpio_joy_mode, bm_caps_on;
+volatile int bm_pad_port1, bm_gpio_joy_mode, bm_joy4, bm_caps_on;
 static uint16_t joy[2]; static int fire[2]; static uint32_t seen, seen_id; static int seen_kind;
 uint32_t bm_pad_setup(uint32_t key, int kind, int first, uint32_t raw, uint16_t *j) { (void)j; if (first) { seen = raw; seen_id = key; seen_kind = kind; } return raw; }
 uint32_t bm_pad_map(uint32_t raw, int first, int *u, int *a) { (void)first; *u = *a = 0; return raw & 3; }

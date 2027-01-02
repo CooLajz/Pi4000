@@ -5,11 +5,12 @@
 #include "../Emu68/src/frf_usb/tinyusb/frf_r19_hid_descriptor.h"
 
 #include "bm_pad_proto.h"
+#include "bm_joy4.h"
 
 enum pad_kind { PAD_RECEIVER = 3, PAD_WIRED, PAD_HID, PAD_XBOX, PAD_GIP, PAD_PS3, PAD_SWITCH,      /* v1.72: the last four */
                 KBD_ONLY };                                          /* no controller: an interface beside a boot mouse, looked at for keys only (#82) */
 
-extern volatile int bm_pad_port1, bm_gpio_joy_mode;
+extern volatile int bm_pad_port1, bm_gpio_joy_mode, bm_joy4;
 extern uint32_t bm_pad_map(uint32_t, int, int *, int *);
 extern uint32_t bm_pad_setup(uint32_t key, int kind, int first, uint32_t raw, uint16_t *joy);   /* v1.70 */
 extern void aga_virtual_joy_set(int, uint16_t, int);
@@ -30,7 +31,8 @@ struct usb_pad {
     uint32_t buttons;
     uint16_t joy;
 };
-static struct usb_pad pads[2];
+#define PADS 4                               /* v2.09: 3 and 4 only with the 4 player adapter on */
+static struct usb_pad pads[PADS];
 /* v1.70: adapters with two sockets give both controllers in one interface,
    told apart by the report ID. The second one takes the other place here
    (and with it the other Amiga port) at its first button or direction: an
@@ -51,10 +53,11 @@ uint32_t frf_tinyusb_gamepad_count(void)
 /* Reserve storage without claiming the slot until probe succeeds. */
 static struct usb_pad *pad_reserve(int slot, int two)
 {
-    struct usb_pad *p = pads[0].slot ? &pads[1] : &pads[0];
-    if (p->slot) return 0;
+    struct usb_pad *p = 0;
+    for (int i = 0; i < (bm_joy4 ? PADS : 2) && !p; i++) if (!pads[i].slot) p = &pads[i];
+    if (!p) return 0;
     /* one device, one place - except an adapter with a HID interface for each socket (v1.72) */
-    for (int i = 0; i < 2; i++) if (pads[i].slot == slot && !(two && pads[i].kind == PAD_HID)) return 0;
+    for (int i = 0; i < PADS; i++) if (pads[i].slot == slot && !(two && pads[i].kind == PAD_HID)) return 0;
     memset(p, 0, sizeof(*p));
     p->port = -1;
     return p;
@@ -181,7 +184,8 @@ static void pad_identify(struct usb_pad *p, unsigned vid, unsigned pid)
 static void pad_output(int port, uint16_t joy, uint32_t buttons, int autof)
 {
     int gpio = __atomic_load_n(&bm_gpio_joy_mode, __ATOMIC_ACQUIRE);
-    if (gpio && (port == 1 || gpio == 2)) return;
+    if (port < 0) return;
+    if (gpio && port < 2 && (port == 1 || gpio == 2)) return;
     aga_virtual_joy_set(port, joy, buttons & 1u);
     aga_virtual_pad_auto(port, autof);
     aga_virtual_pad_buttons(port, buttons);
@@ -199,16 +203,29 @@ static void pad_publish(struct usb_pad *p, int port)
     pad_output(port, joy, buttons, autof);
 }
 
-static int pad_swap;
+static int pad_swap, pad_four;
+static int pad_port(const struct usb_pad *p)
+{
+    int i = (int)(p - pads);
+    if (pad_four) return joy4_port(i, pad_swap, __atomic_load_n(&bm_gpio_joy_mode, __ATOMIC_ACQUIRE));
+    return i < 2 ? 1 ^ i ^ pad_swap : -1;
+}
+/* the places that are taken, for Bluetooth (bm_bt.c) */
+unsigned bm_usb_pad_mask(void)
+{
+    unsigned m = 0;
+    for (int i = 0; i < PADS; i++) if (pads[i].slot && pads[i].present) m |= 1u << i;
+    return m;
+}
 static void pad_route(void)
 {
-    int swap = !!bm_pad_port1;
-    if (swap == pad_swap) return;
-    pad_swap = swap;
-    for (int i = 0; i < 2; i++)
+    int swap = !!bm_pad_port1, four = !!bm_joy4;
+    if (swap == pad_swap && four == pad_four) return;
+    pad_swap = swap; pad_four = four;
+    for (int i = 0; i < PADS; i++)
         if (pads[i].slot && (pads[i].joy || pads[i].buttons) && pads[i].port >= 0) pad_output(pads[i].port, 0, 0, 0);
-    for (int i = 0; i < 2; i++)
-        if (pads[i].slot && (pads[i].joy || pads[i].buttons) && pads[i].port >= 0) pad_publish(&pads[i], 1 ^ i ^ swap);
+    for (int i = 0; i < PADS; i++)
+        if (pads[i].slot && (pads[i].joy || pads[i].buttons) && pads[i].port >= 0) pad_publish(&pads[i], pad_port(&pads[i]));
 }
 
 /* Same input signature, byte order and dead zone as Pi 3's
@@ -251,7 +268,7 @@ static void pad_x360_decode(struct usb_pad *p, const uint8_t *d)
 /* a report of the adapter's second socket: whose it is, NULL while nobody is there */
 static struct usb_pad *twin_second(struct usb_pad *p, const uint8_t *d, unsigned len)
 {
-    struct usb_pad *q = p == pads ? &pads[1] : &pads[0];
+    struct usb_pad *q = &pads[(p - pads) ^ 1];
     if (q->twin) return q;
     uint16_t joy; int fire; uint32_t b = 0, mask = 0;
     if (!frf_hid_gamepad_decode(&twin_map, d, len, &joy, &fire)) return 0;
@@ -305,7 +322,7 @@ have:
     /* Repeated idle packets must not overwrite mouse or Bluetooth input. */
     if (!(old_joy | old_buttons | p->joy | p->buttons)) return;
     pad_route();
-    pad_publish(p, (p == pads) ^ pad_swap);
+    pad_publish(p, pad_port(p));
 }
 
 static void pad_release(struct usb_pad *p)
@@ -319,7 +336,7 @@ static void pad_release(struct usb_pad *p)
 static void pad_remove(struct usb_pad *p)
 {
     if (p == twin_pad) {                     /* both sockets go with the adapter */
-        struct usb_pad *q = p == pads ? &pads[1] : &pads[0];
+        struct usb_pad *q = &pads[(p - pads) ^ 1];
         twin_pad = 0;
         if (q->twin) { pad_presence(q, 0); q->twin = 0; q->slot = 0; }
         frf_hid_gamepad_forget(&twin_map);

@@ -11,7 +11,7 @@ static int tx(const uint8_t *b, int n);
 #include <stdlib.h>
 static uint64_t ms = 100000;
 static uint64_t now_ms(void) { return ms; }
-volatile int bm_pad_port1, bm_gpio_joy_mode;
+volatile int bm_pad_port1, bm_gpio_joy_mode, bm_joy4;
 static uint32_t R; static uint16_t J;
 uint32_t bm_pad_setup(uint32_t k, int kind, int first, uint32_t raw, uint16_t *j) { (void)k; (void)kind; (void)first; R = raw; J = *j; return raw; }
 uint32_t bm_pad_map(uint32_t raw, int f, int *u, int *a) { (void)f; *u = *a = 0; return raw; }
@@ -62,15 +62,15 @@ static void peer(const uint8_t *b, int n)
     if (at + k < an) { r[l++] = 2; r[l++] = (uint8_t)((at + k) >> 8); r[l++] = (uint8_t)(at + k); } else r[l++] = 0;
     r[4] = (uint8_t)(l - 5); in(C->sdp_l, r, l);
 }
-static void run(int n) { while (n--) { ms += 10; sdp_service(); if (pad_shown) pad_out(); while (qh != qt) { peer(pq[qh & 31].b, pq[qh & 31].n); qh++; } } }
+static void run(int n) { while (n--) { ms += 10; sdp_service(); if (pv[0].shown) pad_out(); while (qh != qt) { peer(pq[qh & 31].b, pq[qh & 31].n); qh++; } } }
 static void connect_(const char *name)
 {
-    memset(conns, 0, sizeof conns); sdp_who = 0; pad_shown = 0; asked = 0; qh = qt; R = J = 0;
+    memset(conns, 0, sizeof conns); sdp_who = 0; pv[0].shown = 0; asked = 0; qh = qt; R = J = 0;
     C = &conns[0]; C->used = 1; C->handle = 0x0b; C->addr[0] = 5; strcpy(C->name, name);
     C->ctl_l = 0x50; C->ctl_r = 0x51; C->int_l = 0x52; C->int_r = 0x53; C->ctl_cfg = C->int_cfg = 3; next_cid = 0x60;
     chan_ready(C);
 }
-static void rep(const uint8_t *r, int n) { uint8_t b[80] = { 0xa1 }; memcpy(b + 1, r, n); int c = cut; cut = 0; ms += 100; in(C->int_l, b, n + 1); ms += 100; if (pad_shown) pad_out(); cut = c; }
+static void rep(const uint8_t *r, int n) { uint8_t b[80] = { 0xa1 }; memcpy(b + 1, r, n); int c = cut; cut = 0; ms += 100; in(C->int_l, b, n + 1); ms += 100; if (pv[0].shown) pad_out(); cut = c; }
 enum { L = 0x0300, RT = 0x0003, U = 0x0100, D = 0x0001 };
 
 /* ---- descriptors, put together here ---- */

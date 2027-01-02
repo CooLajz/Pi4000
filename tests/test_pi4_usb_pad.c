@@ -4,8 +4,8 @@
 #include <string.h>
 #include "../machine/arm/bm_usb_pad.h"
 
-volatile int bm_pad_port1, bm_gpio_joy_mode;
-static unsigned joy[2], buttons[2], fire[2], automatic[2], learned;
+volatile int bm_pad_port1, bm_gpio_joy_mode, bm_joy4;
+static unsigned joy[4], buttons[4], fire[4], automatic[4], learned;
 uint32_t bm_pad_map(uint32_t raw, int first, int *jump, int *autof)
 {
     if (first) learned = raw;
@@ -205,5 +205,31 @@ int main(void)
     pad_remove(a);
     a = pad_probe(5, PAD_HID, 7, twin, 101); assert(a && pad_xfer(a, 7) == 14); pad_remove(a);
     assert(!pads[0].slot);
+    /* v2.09 (issue #121): the 4 player adapter. Off: a third one gets no place, as ever */
+    struct usb_pad *q[5];
+#define PRESS(p, b) do { uint8_t r[20] = { 0, 20, 8, (b) }; pad_report(p, r, 20); } while (0)
+    for (int i = 0; i < 2; i++) { q[i] = pad_probe(20 + i, PAD_WIRED, 32, NULL, 0); assert(q[i]); pad_mounted(q[i]); }
+    assert(!pad_probe(22, PAD_WIRED, 32, NULL, 0));
+    bm_joy4 = 1;
+    for (int i = 2; i < 4; i++) { q[i] = pad_probe(20 + i, PAD_WIRED, 32, NULL, 0); assert(q[i]); pad_mounted(q[i]); }
+    assert(!pad_probe(24, PAD_WIRED, 32, NULL, 0) && bm_usb_pad_mask() == 15 && frf_tinyusb_gamepad_count() == 4);
+    static const int want[4] = { 1, 0, 2, 3 };
+    for (int i = 0; i < 4; i++) {
+        PRESS(q[i], 16);
+        for (int k = 0; k < 4; k++) assert(fire[want[k]] == (unsigned)(k <= i) && joy[want[k]] == (k <= i ? 3u : 0u));
+    }
+    /* switched off while all hold: the adapter's two let go, the others go on */
+    bm_joy4 = 0; PRESS(q[0], 16); assert(fire[1] && fire[0] && !fire[2] && !fire[3]);
+    bm_joy4 = 1; for (int i = 0; i < 4; i++) PRESS(q[i], 16); assert(fire[0] && fire[1] && fire[2] && fire[3]);
+    /* one goes, and its place is free; the others stay where they are */
+    pad_remove(q[1]); assert(!fire[0] && fire[1] && fire[2] && fire[3] && bm_usb_pad_mask() == 13);
+    q[1] = pad_probe(25, PAD_WIRED, 32, NULL, 0); assert(q[1]); pad_mounted(q[1]); PRESS(q[1], 16); assert(fire[0]);
+    /* two GPIO joysticks have the two ports: the first two controllers are players 3 and 4 */
+    for (int i = 0; i < 4; i++) pad_remove(q[i]);
+    bm_gpio_joy_mode = 2; joy[0] = joy[1] = 0x55;
+    for (int i = 0; i < 2; i++) { q[i] = pad_probe(20 + i, PAD_WIRED, 32, NULL, 0); pad_mounted(q[i]); PRESS(q[i], 16); }
+    assert(fire[2] && fire[3] && joy[0] == 0x55 && joy[1] == 0x55);
+    pad_remove(q[0]); pad_remove(q[1]); assert(!fire[2] && !fire[3]);
+    bm_gpio_joy_mode = 0; bm_joy4 = 0;
     return 0;
 }

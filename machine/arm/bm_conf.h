@@ -25,10 +25,10 @@ static char cf_go[NAME_N];                       /* changing over to this one (b
 static volatile int cf_err;                      /* the last change over: 0, else what went wrong */
 
 static const char *const cf_keys[] = { "cpu", "chipspeed", "identify", "turbo", "realfloppy", "stereo", "pseudostereo",
-                                       "stereodelay", "filter", "smoothscroll", "cd0auto", "usbauto", "rtg32",
+                                       "stereodelay", "filter", "smoothscroll", "cd0auto", "usbauto", "rtg32", "joy4",
                                        "pad_setup", "pad_named", "pad_fire", "pad_fire2", "pad_up", "pad_auto", "pad_rate", "pad_port", "pad_cd32" };
 #define CF_KEYS ((int)(sizeof cf_keys / sizeof cf_keys[0]))
-#define CF_PAD  13                               /* from here on the controller's */
+#define CF_PAD  14                               /* from here on the controller's */
 _Static_assert(CF_KEYS == CF_PAD + 9, "pad_setup is no. CF_PAD");
 /* Which of a file's controller lines count: 1 its setup, by the name in v and
    as that setup is now; 0 the rows as they are written; -1 none, as the numbers

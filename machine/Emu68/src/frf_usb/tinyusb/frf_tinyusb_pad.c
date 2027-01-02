@@ -9,6 +9,7 @@
 #include "class/hid/hid_host.h"
 #include "frf_r19_hid_descriptor.h"
 #include "bm_kbd.h"
+#include "bm_joy4.h"
 #include "frf_r27_220d.h"
 #include "frf_r33_id02.h"
 #include "../frf_joymap.h"
@@ -137,6 +138,32 @@ static struct pad_itf *find(uint8_t addr,uint8_t idx) {
    A composite HID device may have independent direction and button
    interfaces; combine their states before publishing any guest register.
    First distinct device -> port 2, second -> port 1. */
+/* Pi4000 v2.09 (issue #121): with the 4 player adapter on (bm_joy4.h) up to
+   four, 2 and 3 are its two; an X-input controller is the first one. */
+extern volatile int bm_joy4,bm_gpio_joy_mode,bm_pad_port1;
+static int frf_pad_place(uint8_t addr) {          /* -1: not one of the first four */
+    uint8_t unique[4]={0,0,0,0};
+    unsigned count=0;
+    for(unsigned i=0;i<FRF_PAD_SLOTS;i++) {
+        const uint8_t a=pads[i].addr;
+        bool exists=!a;
+        for(unsigned j=0;j<count;j++)if(unique[j]==a)exists=true;
+        if(exists)continue;
+        if(a==addr)return (int)count;
+        if(count>=4u)break;
+        unique[count++]=a;
+    }
+    return -1;
+}
+static int frf_pad_joy4_port(uint8_t addr) {
+    int n=frf_pad_place(addr);
+    if(n>=0)n+=frf_tinyusb_xpad_count()!=0;
+    return joy4_port(n,bm_pad_port1,bm_gpio_joy_mode);
+}
+unsigned bm_usb_pad_mask(void) {
+    uint32_t n=frf_tinyusb_gamepad_count();
+    return n>=4u?15u:(1u<<n)-1u;
+}
 static int frf_pad_device_port(uint8_t addr) {
     uint8_t unique[2]={0,0};
     unsigned count=0;
@@ -153,9 +180,13 @@ static int frf_pad_device_port(uint8_t addr) {
         if(unique[j]==addr)return j==0u?1:0;
     return -1;
 }
+static int pad4_was[FRF_PAD_SLOTS];               /* by slot: the port + 1 it has with the adapter on */
 static void frf_pad_publish_device(uint8_t addr) {
-    const int port=frf_pad_device_port(addr);
+    const int four=bm_joy4!=0;
+    int first;
+    const int port=four?frf_pad_joy4_port(addr):frf_pad_device_port(addr);
     if(port<0)return;
+    first=four?frf_pad_place(addr)==0:port==1;
     uint16_t joy=0;
     uint32_t buttons=0;
     int fire=0;
@@ -180,12 +211,13 @@ static void frf_pad_publish_device(uint8_t addr) {
         extern uint32_t bm_pad_setup(uint32_t key,int kind,int first,uint32_t raw,uint16_t *joy);
         uint16_t vid=0,pid=0;                         /* v1.70: F11 -> Controller setup */
         (void)tuh_vid_pid_get(addr,&vid,&pid);
-        buttons=bm_pad_setup((uint32_t)vid<<16|pid,0,port==1,buttons,&joy);
-        logical=bm_pad_map(buttons,port==1,&up,&autof);
+        buttons=bm_pad_setup((uint32_t)vid<<16|pid,0,first,buttons,&joy);
+        logical=bm_pad_map(buttons,first,&up,&autof);
     }
     {
         extern volatile int bm_pad_port1;
-        int p2=bm_pad_port1 ? 1-port : port;          /* the first pad into port 1 */
+        int p2=four ? port : bm_pad_port1 ? 1-port : port;          /* the first pad into port 1 */
+        if(four)for(unsigned i=0;i<FRF_PAD_SLOTS;i++)if(pads[i].addr==addr)pad4_was[i]=port+1;
         if(up) {                                      /* jump: up on the Amiga */
             int l=!!(joy&0x0200u),r=!!(joy&0x0002u);
             int u=l^!!(joy&0x0100u),d=r^!!(joy&0x0001u);
@@ -385,6 +417,19 @@ void frf_tinyusb_pad_unmount(uint8_t addr,uint8_t idx)
         frf_r32_receiver_addr=0;
     memset(p,0,sizeof(*p));
     if(active_pads)--active_pads;
+    if(bm_joy4){                                  /* v2.09: everybody's place may be another one now */
+        extern void aga_virtual_pad_auto(int port,int held);
+        for(unsigned i=0;i<FRF_PAD_SLOTS;i++)if(pad4_was[i]){
+            aga_virtual_joy_set(pad4_was[i]-1,0,0);
+            aga_virtual_pad_buttons(pad4_was[i]-1,0);
+            aga_virtual_pad_auto(pad4_was[i]-1,0);
+            pad4_was[i]=0;
+        }
+        if(!active_pads)frf_r32_last_buttons=0;
+        for(unsigned i=0;i<FRF_PAD_SLOTS;i++)
+            if(pads[i].addr && pads[i].published_valid)frf_pad_publish_device(pads[i].addr);
+        return;
+    }
     /* Disconnect releases direction, CIA fire and both POTGOR buttons. */
     if(oldport>=0){
         extern volatile int bm_pad_port1;

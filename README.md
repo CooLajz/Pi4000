@@ -191,6 +191,9 @@ Fusion). The actual emulator comes from **Emu68** and **AGA-Storm** – see
   BMC64-style adapter, switched on with `gpiojoy=1` or `gpiojoy=2` in
   `bm-amiga.ini`; other adapters, such as those for RetroPie, with `gpiojoypins=`
   (Beta); the second stick shares port 1 with the mouse ([docs/GPIO_ATARI.md](docs/GPIO_ATARI.md))
+- **Four players** (Beta): the 4 player adapter for the parallel port, for games such as
+  Dynablaster, with USB and Bluetooth controllers or GPIO joysticks
+  (F11 → Controller → 4 players, [how to](docs/SETUP.md#usb-controllers-on-pi-4-400-500-and-5))
 - **LEDs in your own case** (v1.54): power, drive, floppy and WLAN LEDs on the Pi's
   GPIO pins, set in `bm-amiga.ini` – the power LED dims with the audio filter,
   as on the real Amiga; the Pi 400's built-in light by mcgurk ([docs/LEDS.md](docs/LEDS.md))

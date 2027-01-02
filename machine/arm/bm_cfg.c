@@ -94,6 +94,7 @@ static int    pause_on = 1;     /* Amiga stands still while a menu is open */
    held, it fires on and off - rate 0 slow 6, 1 medium 12, 2 fast 25 shots
    a second. pad_port1: the first pad goes into Amiga port 1, not 2.
    kb_auto: the keyboard joystick's fire key fires on and off too. */
+volatile int bm_joy4;                     /* v2.09: the 4 player adapter (joy4=, bm_joy4.h) */
 volatile int bm_pad_fire = 1, bm_pad_fire2 = 2, bm_pad_up, bm_pad_auto, bm_pad_rate = 1,
              bm_pad_port1, bm_kb_auto;
 /* v1.68: the pad of the CD32 (frf_cd32pad.h). v1.71: on, the buttons lie as on
@@ -1039,6 +1040,8 @@ static void card_load(void)
         }
         kv_get(ini_text, "usbauto", c, sizeof c);     /* v1.57: mount a USB stick when plugged in */
         { extern volatile int bm_usb_auto; bm_usb_auto = ieq(c, "on") || ieq(c, "an") || ieq(c, "1"); }
+        kv_get(ini_text, "joy4", c, sizeof c);        /* v2.09: joysticks 3 and 4 on the parallel port */
+        bm_joy4 = ieq(c, "on");
         kv_get(ini_text, "rtg32", c, sizeof c);       /* v2.06: the 32-bit modes of the graphics card */
         { extern volatile int bm_rtg32; bm_rtg32 = ieq(c, "argb") ? 1 : ieq(c, "bgra") ? 2 : 0; }
         kv_get(ini_text, "usbamiga", c, sizeof c);    /* USB sockets for the Amiga */
@@ -2721,6 +2724,7 @@ static void ini_live(const char *key, char *v)
     else if (ieq(key, "smoothscroll")) scopy(v, bm_follow_on == 2 ? "hdmi" : bm_follow_on ? "on" : "off", 16);
     else if (ieq(key, "cd0auto")) scopy(v, bm_cd_auto ? "on" : "off", 16);
     else if (ieq(key, "usbauto")) scopy(v, bm_usb_auto ? "on" : "off", 16);
+    else if (ieq(key, "joy4")) scopy(v, bm_joy4 ? "on" : "off", 16);
     else if (ieq(key, "rtg32")) scopy(v, bm_rtg32 == 1 ? "argb" : bm_rtg32 == 2 ? "bgra" : "both", 16);
     else if (ieq(key, "pad_setup")) scopy(v, bm_pp_name(bm_pp_current()), 40);
     else if (ieq(key, "pad_named")) itoa_s(v, pm_named != 0);
@@ -2787,6 +2791,7 @@ static int save_all(const int disp[BMD_N])
         { extern volatile int bm_cd_auto; kv_set(ini_text, &ini_len, INI_CAP, "cd0auto", bm_cd_auto ? "on" : "off"); }
         kv_set(ini_text, &ini_len, INI_CAP, "identify", fakeid ? "uae" : "off");
         { extern volatile int bm_usb_auto; kv_set(ini_text, &ini_len, INI_CAP, "usbauto", bm_usb_auto ? "on" : "off"); }
+        kv_set(ini_text, &ini_len, INI_CAP, "joy4", bm_joy4 ? "on" : "off");
         { extern volatile int bm_rtg32; kv_set(ini_text, &ini_len, INI_CAP, "rtg32", bm_rtg32 == 1 ? "argb" : bm_rtg32 == 2 ? "bgra" : "both"); }
         { char t[USBOWN_TEXT]; usbown_text(bm_usb_own_want, t); kv_set(ini_text, &ini_len, INI_CAP, "usbamiga", t); }
     }

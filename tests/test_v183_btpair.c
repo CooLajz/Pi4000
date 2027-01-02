@@ -9,7 +9,7 @@ static int tx(const uint8_t *b, int n);
 #include <stdio.h>
 static uint64_t ms = 100000;
 static uint64_t now_ms(void) { return ms; }
-volatile int bm_pad_port1, bm_gpio_joy_mode;
+volatile int bm_pad_port1, bm_gpio_joy_mode, bm_joy4;
 uint32_t bm_pad_setup(uint32_t k, int kind, int first, uint32_t raw, uint16_t *j) { return raw; }
 uint32_t bm_pad_map(uint32_t raw, int f, int *u, int *a) { *u = *a = 0; return raw; }
 void aga_virtual_joy_set(int p, uint16_t j, int f) { }
