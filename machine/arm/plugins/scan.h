@@ -6,7 +6,7 @@
 #include "bm_fat.h"
 #include "manifest.h"
 
-enum { P4_PACKAGES = 8, P4_DIRECTORY_MAX = 256 };
+enum { P4_DIRECTORY_MAX = 256 };
 
 typedef struct {
     bm_file_t folder;

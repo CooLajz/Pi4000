@@ -17,7 +17,7 @@ for flags in '-O2' '-O1 -fsanitize=address,undefined -fno-sanitize-recover=all';
         cc -std=c11 $flags -Wall -Wextra -DBM_FAT_HOST_TEST -Imachine/arm -Imachine/arm/plugins \
             -Itools/tests/fat -I"$m1" -I"$m2" machine/arm/plugins/{manifest,compat}.c $scanner \
             machine/arm/{bm_fat,bm_mkfs,bm_crypto}.c tools/tests/fat/card.c "$m1/vm.c" \
-            "$m2/tick.c" "$m2/host.c" "$m2/access.c" "tools/tests/plugins/$test.c" -o "$d/$test"
+            "$m2/tick.c" "$m2/host.c" machine/arm/plugins/access.c "tools/tests/plugins/$test.c" -o "$d/$test"
         (cd "$d" && "./$test")
         if [[ $test == trial ]]; then
             (cd "$d" && ./trial cold && ./trial recovery fat32 && ./trial recovery exfat)

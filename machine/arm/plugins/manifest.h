@@ -6,7 +6,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { P4_INI_MAX = 2048, P4_LINE_MAX = 127, P4_ID_MAX = 63, P4_KEY_MAX = 31,
+enum { P4_PACKAGES = 8, P4_INI_MAX = 2048, P4_LINE_MAX = 127, P4_ID_MAX = 63, P4_KEY_MAX = 31,
        P4_SERVICE_MAX = 16 };
 
 typedef struct { uint16_t major, minor; } p4_version;

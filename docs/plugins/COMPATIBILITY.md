@@ -90,7 +90,7 @@ emergency disable before reading package contents.
 
 ### Resource approval experiment
 
-The [host experiment](../../plugin-sdk/experimental/m2/access.h) at
+The [host experiment](../../machine/arm/plugins/access.h) introduced at
 `f17514b` adds a second check after the existing package and service
 review. It is an in-memory prototype. The public manifest, the original
 approval record and the inputs to `wasm.tick.v1` remain unchanged.

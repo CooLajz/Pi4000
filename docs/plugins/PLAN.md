@@ -92,6 +92,7 @@ bash plugin-sdk/experimental/m1/test.sh
 bash tools/tests/plugins/run.sh
 bash tools/tests/fat/directory.sh
 bash tools/tests/plugins/discovery.sh
+bash tools/tests/plugins/scheduling.sh
 ```
 
 The updater and VERSION diff should be empty. Include newly added files

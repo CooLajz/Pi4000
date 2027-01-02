@@ -25,3 +25,5 @@ jobs:
         run: |
           bash tools/tests/fat/directory.sh
           bash tools/tests/plugins/discovery.sh
+      - name: Check reservations, bounded queues and service shutdown
+        run: bash tools/tests/plugins/scheduling.sh
