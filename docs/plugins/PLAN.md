@@ -2,7 +2,9 @@
 
 **Status** — M1, M2 and the interrupted discovery trial ran on a physical
 Pi 4 using Pi4000 2.08 at `61cb092`. The [service owner and fan simulation](SCHEDULING.md)
-also ran on the Pi 4 with upstream `1f172c0`. Review the
+also ran on the Pi 4 with upstream `1f172c0`. The branch includes the
+[F11 changes at `f1e087a`](SCHEDULING.md#upstream-configuration-changes),
+tested on the host and in regular builds. Review the
 [M1 measurements](M1.md), [M2 discovery and Pi 4 results](M2.md),
 [compatibility policy](COMPATIBILITY.md) and [SDK preview](../../plugin-sdk/README.md).
 The regular build still excludes the plugin host. The public SDK and fork
@@ -341,7 +343,8 @@ Deliver the following under `plugin-sdk/` with the first usable API.
   For unavailable services, explain the limitation and propose an API
   extension without reaching into emulator internals.
 - A template, a minimal hardware-free example, an external LED example
-  and tools for scaffolding, building, validating and simulating events.
+  and the Pi 4 fan example. Provide tools for scaffolding, building,
+  validating and simulating events.
   Test the exact examples shown in the guide.
 - A clean SDK exercise without kernel sources. A developer or AI assistant
   should create a plugin with two optional pins, build it, detect a conflict
@@ -444,3 +447,4 @@ and physical boards. Mark untested combinations explicitly.
 | Upstream integration | `1f172c0` merged in `fb65da3` | [Regression checks and three regular kernel builds](M2.md#upstream-integration) | Board tests used the earlier base |
 | Before M3 | `f17514b`, Mac and Cortex-A72 object checks | [Four packages, resource selection and stale requests](COMPATIBILITY.md#resource-approval-experiment) | Live volume and device changes |
 | Before M3 | `f50213c`, `fcacb72`, Mac and Pi 4 M2Q IPF4 | [Reservations, queues, shutdown and Argon ONE V2 simulation](SCHEDULING.md#verification) | Live inventory, real fan, protocols and load tests |
+| Upstream integration | `f1e087a` merged in `ba6cba6` | [F11 configuration regression and regular builds](SCHEDULING.md#upstream-configuration-changes) | Board trial predates this merge |

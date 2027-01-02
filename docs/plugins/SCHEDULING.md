@@ -108,6 +108,14 @@ exercises discovery, a chunked read and volume replacement. The fan test
 executes generated Wasm. A second check in Node's WebAssembly engine
 agreed on all 128 inputs.
 
+The later [host integration test](../../tools/tests/plugins/resources.c)
+in `bash tools/tests/plugins/discovery.sh` uses all four discovered
+packages with the scheduler. On both RAM-backed FAT32 and exFAT, the
+volume changed while a response awaited delivery and the next read was
+queued. Both were cancelled. The old session caused zero reads or writes
+on the replacement volume. The listener stayed reserved until cleanup.
+The three other clients finished work and then stopped normally.
+
 ### Pi 4 trial
 
 The disposable 2.08 M2Q IPF4 development image included upstream
@@ -135,3 +143,24 @@ DEV1 IPF4 boot digest, the running version and no pending activation.
 The regular build contains no scheduler hook. To omit the experiment
 from a test build, remove its extra translation units and the temporary
 core 2 call.
+
+### Upstream configuration changes
+
+The later merge at `ba6cba6` includes the upstream F11 save and
+configuration switch changes from `f1e087a`. The five [branch checks](README.md),
+LED checks and all four Copper jump cases passed on the Mac.
+The updated `test_configs.c` also passed. The first link failed on
+the optional `bm_log_flush` symbol. The disposable macOS test used
+a no-op definition for that symbol and dead stripping. It exercises
+configuration handling only. The firmware sources were unchanged.
+
+Clean regular kernel builds used the [same cross-build procedure](M2.md#upstream-integration).
+Pi 3 produced 6,905,888 bytes, Pi 4 produced 6,783,008 bytes and Pi 500
+produced 6,774,816 bytes. All three linked without the interpreter,
+service owner or test hooks. Existing build warnings remain. The updater
+and VERSION match upstream. This later merge has no board result yet.
+
+When adding F11 support, recheck all targets on configuration switches.
+Saving a named configuration must never copy an approval to a different
+physical selection. Changes that require a restart must use the same
+shutdown checks as other restarts.
