@@ -24,6 +24,8 @@
  *   DEMO_CPU=68020|68030|68040  that CPU, with a 32-bit address bus
  *   DEMO_EXEC=1         a made-up exec.library: every call returns 0, AllocMem
  *                       gives $100000 (TEK - Rampage asks for memory)
+ *   DEMO_EXE=1          the first argument is an Amiga program instead of an ADF,
+ *                       loaded to $20000 (use with DEMO_EXEC=1)
  *   DEMO_SLAVE=file     a WHDLoad slave, the first argument is its disk image
  *   DEMO_FIRE=f0,f1..   fire button of port 2, ten frames from each of these
  *   DEMO_RIGHT=f0,f1    joystick in port 2 to the right in these frames
@@ -91,6 +93,32 @@ static void whd_call(unsigned o)
             }
         }
     } else if (o != 0x20 && o != 0x34) fprintf(stderr, "resload +%02x f%d d0 %x\n", o, frame_no, d0);
+}
+/* DEMO_EXE=1 (issue #116): a program with its hunks one after another, like
+   LoadSeg. Returns where it starts, 0 if the file is none. */
+static unsigned exe_load(const uint8_t *d, unsigned len, unsigned at)
+{
+#define L(x) ((x) + 4 <= len ? (unsigned)d[x] << 24 | d[(x) + 1] << 16 | d[(x) + 2] << 8 | d[(x) + 3] : 0u)
+    unsigned base[64], n = L(8), p = 20 + n * 4, h = 0, a = at;
+    if (L(0) != 0x3F3 || L(4) || !n || n > 64) return 0;
+    for (unsigned i = 0; i < n; i++) { base[i] = a; a += (L(20 + i * 4) & 0x3FFFFFFF) * 4 + 8; }
+    if (a > CHIP_SIZE) return 0;
+    while (p < len && h < n) {
+        unsigned t = L(p) & 0x3FFFFFFF, c = L(p + 4) & 0x3FFFFFFF; p += 4;
+        if (t == 0x3E9 || t == 0x3EA) { p += 4; for (unsigned i = 0; i < c * 4 && p + i < len; i++) chip[base[h] + i] = d[p + i]; p += c * 4; }
+        else if (t == 0x3EB) p += 4;
+        else if (t == 0x3EC) {
+            while ((c = L(p))) {
+                unsigned to = L(p + 4); p += 8;
+                for (; c--; p += 4) { unsigned x = base[h] + L(p), v; if (to >= n || x + 4 > CHIP_SIZE) return 0;
+                    v = r32(x) + base[to]; chip[x] = v >> 24; chip[x + 1] = v >> 16; chip[x + 2] = v >> 8; chip[x + 3] = v; }
+            }
+            p += 4;
+        } else if (t == 0x3F2) h++;
+        else return 0;
+    }
+#undef L
+    return base[0];
 }
 void demo_instr_hook(unsigned pc)
 {
@@ -384,7 +412,8 @@ int main(int argc, char **argv)
     static uint8_t adf[901120];
     FILE *f = fopen(argv[1], "rb");
     if (f && getenv("DEMO_SLAVE")) { whd_len = (unsigned)fread(whd_disk, 1, sizeof whd_disk, f); rewind(f); }
-    if (!f || (fread(adf, 1, sizeof adf, f) != sizeof adf && !whd_len)) { fprintf(stderr, "no ADF\n"); return 1; }
+    size_t got = f ? fread(adf, 1, sizeof adf, f) : 0;
+    if (!f || (got != sizeof adf && !whd_len && !getenv("DEMO_EXE"))) { fprintf(stderr, "no ADF\n"); return 1; }
     fclose(f);
 
     aga_config_t cfg = { .ntsc = 0, .blit_immediate = 0, .collisions = 0, .render = 1 };
@@ -417,6 +446,8 @@ int main(int argc, char **argv)
         pc = SLV + r16(SLV + 0x18);
         chip[4] = pc >> 24; chip[5] = pc >> 16; chip[6] = pc >> 8; chip[7] = pc;
     }
+    unsigned exe = 0;
+    if (getenv("DEMO_EXE") && !(exe = exe_load(adf, (unsigned)got, 0x20000))) { fprintf(stderr, "no program\n"); return 1; }
     m68k_init();
     if (getenv("DEMO_OPS")) sscanf(getenv("DEMO_OPS"), "%d,%d", &ops_f0, &ops_f1);
     m68k_set_cpu_type(M68K_CPU_TYPE_68000);
@@ -436,6 +467,7 @@ int main(int argc, char **argv)
         chip[4] = ex >> 24; chip[5] = ex >> 16; chip[6] = ex >> 8; chip[7] = ex;
         m68k_set_reg(M68K_REG_A6, ex);
     }
+    if (exe) m68k_set_reg(M68K_REG_PC, exe);
     /* Kickstart's strap runs the bootblock in a task: user mode, interrupts on */
     m68k_set_reg(M68K_REG_SR, 0x0000);
     m68k_set_reg(M68K_REG_ISP, 0x1EFFF0);      /* setting SR does not keep it */
