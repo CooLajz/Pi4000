@@ -13,6 +13,7 @@ unsigned card_reads, card_writes;
 uint32_t card_watch_lba;
 unsigned card_hits;
 uint32_t card_fail_lba, card_fat_lba;
+int card_fail_once;
 static uint32_t data_lba, sectors_per_cluster;
 
 int bm_osd_lang_en(void) { return 1; }
@@ -25,7 +26,13 @@ int bm_sd_read(uint32_t lba, uint32_t n, void *out)
     ++card_reads;
     if (lba <= card_watch_lba && card_watch_lba - lba < n) ++card_hits;
     if (lba >= SECTORS || n > SECTORS - lba) return -1;
-    if (lba <= card_fail_lba && card_fail_lba - lba < n) return -1;
+    if (lba <= card_fail_lba && card_fail_lba - lba < n) {
+        if (card_fail_once) {
+            card_fail_lba = UINT32_MAX;
+            card_fail_once = 0;
+        }
+        return -1;
+    }
     memcpy(out, card[lba], n * 512u);
     return 0;
 }
@@ -57,6 +64,7 @@ void card_format(int exfat)
 {
     memset(card, 0, sizeof card);
     card_fail_lba = card_watch_lba = UINT32_MAX;
+    card_fail_once = 0;
     card_hits = 0;
     uint8_t *b = card[0];
     if (exfat) {
