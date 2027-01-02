@@ -1,4 +1,4 @@
-"""Build the simulation package with Python 3 and the experimental Wasm encoder."""
+"""Build the fan policy for the simulator or the separate Pi 4 bench trial."""
 # SPDX-License-Identifier: MIT
 import argparse
 from pathlib import Path
@@ -30,10 +30,12 @@ def hysteresis(boost_at, hold_from):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--trial", action="store_true", help="Use the private Pi 4 trial profile")
     parser.add_argument("parent", type=Path, help="Existing output directory")
     args = parser.parse_args()
     program = hysteresis(boost_at=60, hold_from=55)
     package = args.parent / "org.example.argon-one-v2"
     package.mkdir()
-    (package / "plugin.ini").write_bytes((HERE / "plugin.ini").read_bytes())
+    manifest = "trial.ini" if args.trial else "plugin.ini"
+    (package / "plugin.ini").write_bytes((HERE / manifest).read_bytes())
     (package / "plugin.wasm").write_bytes(program)

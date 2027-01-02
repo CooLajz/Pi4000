@@ -5,9 +5,11 @@ import subprocess
 import sys
 import tempfile
 
+if sys.argv[1:] not in ([], ["--trial"]):
+    raise SystemExit("Expected no arguments or --trial.")
 with tempfile.TemporaryDirectory() as out:
     subprocess.run([sys.executable, "-B", "plugin-sdk/experimental/argon-one-v2/build.py",
-                    out], check=True)
+                    out, *sys.argv[1:]], check=True)
     package = Path(out) / "org.example.argon-one-v2"
     for suffix in ("ini", "wasm"):
         data = (package / ("plugin." + suffix)).read_bytes()

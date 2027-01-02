@@ -27,3 +27,5 @@ jobs:
           bash tools/tests/plugins/discovery.sh
       - name: Check reservations, bounded queues and service shutdown
         run: bash tools/tests/plugins/scheduling.sh
+      - name: Check Pi 4 fan policy, register access and faults on a simulated board
+        run: bash tools/tests/plugins/pi4_fan.sh
