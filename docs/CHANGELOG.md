@@ -4,6 +4,7 @@ Newest version at the top. Each section can be copied as it is into the text of 
 
 ## v2.09
 
+- **The demo Chaosland no longer comes apart** (all models; [#116](https://github.com/simplemusic-repo/Pi4000/issues/116), reported by mcgurk). In the zoomer and the squeezed pictures parts of the picture were torn, or turned into stripes. The copper jumps twice in every line there and uses every free moment of the bus, and our copper took one step too many for a jump when the picture itself had the bus right after it. It fell behind a little with every line. Now a jump takes as long as on the real chips (measured against WinUAE's source and FS-UAE's pictures). Six other games and demos (State of the Art, Turrican 1, 2 and 3, Gods, Superfrog) give exactly the same pictures as before. The coloured stripes at the edge and the coarse look of the rotating part belong to the demo. Test: `tests/test_v209_copjump.c`; not tried on a real Pi yet.
 - **The start picture says "Pi 3 / 4 / 5"** instead of "Pi 3 / 4" (all models, they share the picture), and the picture in the README too. The rest looks the same. Pull request [#115](https://github.com/simplemusic-repo/Pi4000/pull/115) by pawellenart, who tried it on a Pi 5 and a Pi 500. The Pi 5 stays Beta.
 
 ## v2.08

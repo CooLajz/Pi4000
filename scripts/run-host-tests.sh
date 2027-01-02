@@ -87,7 +87,7 @@ for src in tests/*.c; do
             U=machine/Emu68/third_party/tinyusb/src
             sed 's/\([a-z0-9]*->[^ ]*hcint\)  *= \(.*\);/w1c(\&\1, \2);/' $U/portable/synopsys/dwc2/hcd_dwc2.c > "$T/hcd_dwc2_host.c"
             extra="-DFRF_USB_TINYUSB=1 -I$T -Imachine/Emu68/src/frf_usb/tinyusb -I$U -I$U/portable/synopsys/dwc2" ;;
-        test_v181_copskip|test_v181_copblit|test_v182_blitbeam|test_v186_planes) extra="-DFRF_VIRTUAL_AGA=1 $CORE" ;;
+        test_v181_copskip|test_v209_copjump|test_v181_copblit|test_v182_blitbeam|test_v186_planes) extra="-DFRF_VIRTUAL_AGA=1 $CORE" ;;
         test_bt_pi500)                                                          # the same as the Pi 500 kernel has it, its UART a piece of memory
             sed 's/__asm__ volatile(/ASMSTUB(/g' machine/arm/pi500_btuart.h > "$T/pi500_btuart.h"
             sed 's/__asm__ volatile(/ASMSTUB(/g; s/^static uint64_t now_ms(void)$/static uint64_t now_ms_real(void)/; s/^static void spin_us(uint32_t us)$/static void spin_us_real(uint32_t us)/; s/^static int tx(const uint8_t \*b, int n)$/static int tx_real(const uint8_t *b, int n)/' machine/arm/bm_bt.c > "$T/bm_bt_host.c"

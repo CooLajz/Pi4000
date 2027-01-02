@@ -42,15 +42,8 @@ void cop_strobe(aga_t *a, int which)
     copper_t *c = &a->cop;
     c->ignore_next = 0;
     if (c->in_move) {
-        /* Upisao ga je sam copper: hardver je već dohvatio sljedeću instrukcijsku
-           riječ, pa se izvrši točno još jedna instrukcija iz stare liste prije
-           nego skok stupi na snagu (WinUAE zapisi: Castlevania redak 52 i
-           Turrican 2 redak 194 pokazuju COPJMP2, zatim još jednu instrukciju
-           pročitanu iz stare liste, pa novu listu). Izvršavanje te instrukcije
-           kvari svaku listu koja nakon skoka završava WAIT terminatorom, pa se
-           dohvaća i odbacuje. */
+        /* Upisao ga je sam copper: cop_sync prelazi u COP_jump. */
         c->strobe = which;
-        c->ignore_next = 1;       /* ta se instrukcija dohvaća, ali ne izvršava */
         return;
     }
     /* Upisao ga je CPU: stupa na snagu odmah, nakon jednog ciklusa mirovanja.
@@ -99,6 +92,7 @@ void cop_start_line(aga_t *a)
        očitovalo kao pomak od jedne instrukcijske riječi po retku kad god dugi
        copper niz nije bio prekinut WAIT-om (vidi docs/VALIDATION-FINDINGS.md). */
     a->cop.last_hpos = 1;
+    a->cop.strobe_from = 0;      /* a COPJMP of the last line is in effect at 2 */
 }
 
 void cop_blitter_done(aga_t *a)
@@ -224,12 +218,6 @@ void cop_sync(aga_t *a, int until)
             c->pc += 2;
             if (c->ignore_next) {
                 c->ignore_next = 0;
-                if (c->strobe) {
-                    /* odbačena instrukcija nakon COPJMP-a koji je upisao copper */
-                    c->pc = (c->strobe == 1) ? c->cop1lc : c->cop2lc;
-                    c->strobe = 0;
-                    c->reload = 0;
-                }
                 c->state = COP_read1;
                 break;
             }
@@ -251,11 +239,33 @@ void cop_sync(aga_t *a, int until)
                     aga_custom_wput(a, reg, c->i2);
                     c->in_move = 0;
                     c->state = COP_read1;
+                    if (c->strobe) { c->state = COP_jump; c->strobe_from = c_hpos + 3; }
                 } else {
                     c->state = COP_stop;   /* nedopušten pristup: staje do sljedećeg strobea/vblanka, kvragu */
                     c->last_hpos = until;
                     return;
                 }
+            }
+            break;
+        case COP_jump:
+            /* Pi4000 (issue #116): a COPJMP the copper wrote in cycle c is in
+               effect three colour clocks later (WinUAE COPJMP/generate_copper:
+               the strobe goes through two stages), bus free or not. The first
+               free slot from there on still reads a word of the old list and
+               throws it away, the one after it reads the new list. Before, two
+               words of the old list were always read: the same with a free bus
+               (Castlevania line 52, Turrican 2 line 194), but one slot too many
+               when a bitplane has the slot right after the COPJMP. Chaosland
+               jumps twice a line and uses every slot: its copper fell behind
+               by one slot a line, and the picture came apart. */
+            if (pf_is_bpl_slot(a, c_hpos)) break;
+            aga_trace_at(a, c_hpos, AGA_DMA_COPPER, 0x8C, c->pc);
+            c->pc += 2;
+            if (c_hpos >= c->strobe_from) {
+                c->pc = (c->strobe == 1) ? c->cop1lc : c->cop2lc;
+                c->strobe = 0;
+                c->reload = 0;
+                c->state = COP_read1;
             }
             break;
         case COP_wait_in2:

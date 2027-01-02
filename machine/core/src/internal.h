@@ -44,6 +44,7 @@ enum {
     COP_strobe_delay,   /* COPJMP upisan: restart nakon ciklusa dohvaćanja */
     COP_skip_idle,      /* SKIP: second cycle without a fetch */
     COP_skip_read,      /* SKIP: compares while it fetches the next instruction */
+    COP_jump,           /* the copper's own COPJMP: old list until it takes effect */
 };
 
 typedef struct copper {
@@ -55,7 +56,7 @@ typedef struct copper {
     int      danger;            /* COPCON CDANG */
     int      enabled_line;      /* copper DMA aktivan na ovom retku */
     int      strobe;            /* COPJMP1/2 na čekanju koji je upisao sam copper (1/2), 0 = nijedan */
-    int      strobe_count;      /* instrukcija koje još treba dovršiti prije nego stupi na snagu */
+    int      strobe_from;       /* ... and the colour clock from which it is in effect (COP_jump) */
     int      in_move;           /* cop_sync izvršava MOVE (aga_custom_wput je u tijeku) */
     int      reload;            /* 1/2: uzmi pc iz COP1LC/COP2LC na sljedećem dohvaćanju (vblank, CPU COPJMP) */
     int      ignore_next;
